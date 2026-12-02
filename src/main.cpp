@@ -28,9 +28,9 @@ void opcontrol() {
 
     heading_correction = false; //possibly remove
     pros::Controller master(pros::E_CONTROLLER_MASTER);
-    pros::adi::DigitalOut wrist('C');
-    pros::adi::DigitalOut claw('B');
-    pros::Distance distance_sensor(3);
+    pros::adi::DigitalOut wrist(WRIST_PISTON);
+    pros::adi::DigitalOut claw(CLAW_PISTON);
+    pros::Distance distance_sensor(GRAB_SENSOR);
 
     bool wrist_retracted = true;
     bool claw_extended = false;
@@ -108,7 +108,7 @@ void opcontrol() {
         // 7. Autograb: only runs while armed, grabs once, then disarms itself
         if (autograb_armed) {
             int32_t d = distance_sensor.get();
-            if (d > 0 && d < 51) {
+            if (d > 0 && d < GRAB_DISTANCE_MM) {
                 claw_extended = true;
                 wrist_retracted = true;
                 claw.set_value(claw_extended);

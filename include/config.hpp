@@ -21,7 +21,14 @@ inline constexpr double LIFT_PRESETS[] = {300, 600, 900};  // TODO: measure
 // Intake. Moved off port 16 to avoid clashing with LIFT_RIGHT.
 inline constexpr std::int8_t INTAKE = 5;
 
-// PTO piston's 3-wire port (the claw is B, the wrist C).
+// Claw and wrist pistons (3-wire ports). Claw: true = closed. Wrist: true = up.
+inline constexpr char CLAW_PISTON = 'B';
+inline constexpr char WRIST_PISTON = 'C';
+// Distance sensor in the claw. Anything closer than this gets grabbed.
+inline constexpr std::uint8_t GRAB_SENSOR = 3;
+inline constexpr int GRAB_DISTANCE_MM = 51;
+
+// PTO piston's 3-wire port.
 // TODO: make this the port the PTO solenoid is really plugged into.
 inline constexpr char PTO_PISTON = 'A';
 // The solenoid value that slides the gear onto the winch (LIFT). LIFT pulls the

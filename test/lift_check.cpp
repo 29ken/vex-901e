@@ -228,10 +228,30 @@ static void holding_still_for_a_shift_is_not_the_top() {
     std::printf("  held still 400 ms for a PTO shift, then up %.0f with no false top\n", s.liftHeight());
 }
 
+static void auton_heights() {
+    Sim s = zeroedAtBottom();
+
+    // liftTo(): straight to a height, up or down, and it holds there. Coming
+    // down it coasts a few degrees past, with gravity helping.
+    for (double height : {700.0, 250.0}) {
+        s.c.goTo(height, s.raw(), s.now);
+        s.run(4000);
+        assert(std::fabs(s.liftHeight() - height) <= LIFT_TOLERANCE);
+        std::printf("  liftTo %.0f -> %.1f\n", height, s.liftHeight());
+    }
+
+    // Asked to go below the bottom: stops at the bottom limit instead.
+    s.c.goTo(-200, s.raw(), s.now);
+    s.run(4000);
+    assert(s.neverUnwoundPastBottom() && s.liftHeight() <= LIFT_BOTTOM + 3);
+    std::printf("  liftTo -200: stopped %.1f above the bottom\n", s.liftHeight());
+}
+
 int main() {
     lifttop_basics();
     holding_still_for_a_shift_is_not_the_top();
     presets_and_the_bottom_limit();
+    auton_heights();
     rezero_when_started_with_the_lift_up();
     preset_above_the_top();
     too_heavy_stops_short_and_says_so();

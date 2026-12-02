@@ -328,6 +328,7 @@ class MotorGroup {
   int32_t tare_position(uint8_t index = 0) { if (index < sims_.size()) rwsim::motorSetPositionDeg(sims_[index], 0); return 1; }
   int32_t tare_position_all() { for (int32_t p : sims_) rwsim::motorSetPositionDeg(p, 0); return 1; }
   double get_actual_velocity(uint8_t index = 0) const { return index < sims_.size() ? rwsim::motorRpm(sims_[index]) : PROS_ERR_F; }
+  std::vector<double> get_temperature_all() const { return std::vector<double>(sims_.size(), 30); }
   std::vector<double> get_actual_velocity_all() const {
     std::vector<double> velocities;
     for (int32_t p : sims_) velocities.push_back(rwsim::motorRpm(p));

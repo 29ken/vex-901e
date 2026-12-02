@@ -136,6 +136,13 @@ void liftDown() {
     control.down(raw, pros::millis());
 }
 
+void liftTo(double height) {
+    double raw;
+    if (!readSensor(raw)) return;
+    std::lock_guard<pros::Mutex> hold(mutex);
+    control.goTo(height, raw, pros::millis());
+}
+
 void liftDownButton(bool held) {
     double raw;
     if (!readSensor(raw)) return;

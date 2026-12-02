@@ -4,6 +4,7 @@
 // A PROS project (sim/run-sim.sh builds it with the stand-in PROS API in sim/pros/pros-sim.h)
 #include "main.h"
 #include "rw/api.h"
+#include "autons.hpp"  // this project's own auton list (src/auton/autonroutes.cpp)
 #else
 #include "vex.h"
 #include "motor-control.h"
@@ -43,12 +44,12 @@ namespace {
 #ifdef RW_SIM_PROS
 const char* auton_function = "autonomous";
 void startRobot() { initialize(); }
-void runAuton() { autonomous(); }
+void runAutonomousPeriod() { autonomous(); }
 void waitMsec(int msec) { pros::delay(msec); }
 #else
 const char* auton_function = "runAutonomous";
 void startRobot() { runPreAutonomous(); }
-void runAuton() { runAutonomous(); }
+void runAutonomousPeriod() { runAutonomous(); }
 void waitMsec(int msec) { vex::wait(msec, vex::msec); }
 #endif
 
@@ -66,7 +67,7 @@ struct Options {
 void usage() {
   std::printf(
     "Usage: sh sim/run-sim.sh [auton name] [options]\n"
-    "  --list                 List the autons added with addAuton()\n"
+    "  --list                 List the autons\n"
     "  --start X,Y,HEADING    Where the robot starts (field-centered inches, compass degrees)\n"
     "  --time SECONDS         Stop after this long (default 15, use 60 for skills)\n"
     "  --ideal                No wheel slip, IMU error, or sensor noise\n"
@@ -175,7 +176,29 @@ int main(int argc, char** argv) {
     drive_type = "H-drive";
   }
 
-  if (opt.list || (auton_count == 0 && !opt.auton.empty())) {
+#ifdef RW_SIM_PROS
+  // No addAuton() list: pick from the project's own, like tapping it on the brain screen
+  bool own_list = auton_count == 0;
+  if (own_list && opt.list) {
+    for (int i = 0; i < autonCount; i++) std::printf("  %s\n", autons[i].name);
+    std::fflush(stdout);
+    std::_Exit(0);
+  }
+  if (own_list && !opt.auton.empty()) {
+    int found = -1;
+    for (int i = 0; i < autonCount; i++) if (opt.auton == autons[i].name) found = i;
+    if (found < 0) {
+      std::fprintf(stderr, "No auton named \"%s\". Autons:\n", opt.auton.c_str());
+      for (int i = 0; i < autonCount; i++) std::fprintf(stderr, "  %s\n", autons[i].name);
+      std::_Exit(1);
+    }
+    selectedAuton = found;
+  }
+#else
+  bool own_list = false;
+#endif
+
+  if (!own_list && (opt.list || (auton_count == 0 && !opt.auton.empty()))) {
     if (auton_count == 0) std::printf("No autons were added with addAuton(), so %s() decides what runs.\n", auton_function);
     for (int i = 0; i < auton_count; i++) std::printf("  %s\n", auton_names[i]);
     std::fflush(stdout);
@@ -210,7 +233,7 @@ int main(int argc, char** argv) {
 
   rwsim::startRecording(name, opt.viewer, output);
   rwsim::setCompetition(true, true);
-  runAuton();
+  runAutonomousPeriod();
   // Keep watching a moment so the replay shows the robot settle
   waitMsec(1000);
   rwsim::finishRun("auton finished");

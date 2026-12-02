@@ -17,6 +17,8 @@ void liftManual(int power);
 void liftNextPreset();
 // Goes down to height 0 and stops there.
 void liftDown();
+// For autons: goes to this height, in sensor degrees above the bottom.
+void liftTo(double height);
 // A re-zero button (not on the controller right now), called every loop with
 // whether it's held. A tap is liftDown(). Holding it lowers the lift slowly past
 // height 0; let go when it touches the bottom and that becomes the new 0. Use it
@@ -145,6 +147,13 @@ struct LiftControl {
                 return;
             }
         }
+    }
+
+    // Straight to a height, up or down. Never below the bottom limit.
+    void goTo(double height_, double raw, std::uint32_t now) {
+        if (!zeroed || backwards) return;
+        height_ = std::max(height_, LIFT_BOTTOM);
+        if (std::fabs(height_ - height(raw)) > LIFT_TOLERANCE) driveTo(height_, raw, now);
     }
 
     void down(double raw, std::uint32_t now) {
