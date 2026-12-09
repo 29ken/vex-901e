@@ -1,4 +1,5 @@
 #include "main.h"
+#include "rw-config.h"
 #include "drivetrain.hpp"
 #include "autons.hpp"
 #include "config.hpp"
@@ -9,7 +10,20 @@
 #include "watch.hpp"
 #include "toggle.hpp"
 
+// Caps every motor at TEST_VOLTAGE_MV (config.hpp). At 0 it sets the full
+// 12 V back, in case the motors kept a cap from an earlier test run.
+static void limitMotorVoltage() {
+#ifndef RW_SIM_PROS  // the simulator has no voltage limits
+    const int mv = TEST_VOLTAGE_MV ? TEST_VOLTAGE_MV : 12000;
+    left_chassis.set_voltage_limit_all(mv);
+    right_chassis.set_voltage_limit_all(mv);
+    lift.set_voltage_limit_all(mv);
+    if (RATCHET_MOTOR) pros::c::motor_set_voltage_limit(RATCHET_MOTOR, mv);
+#endif
+}
+
 void initialize() {
+    limitMotorVoltage();
     initDrive();
     initLift();
     initClaw();
@@ -67,12 +81,12 @@ void opcontrol() {
             clawToggle();
         }
 
-        // 4. Toggle (include/toggle.hpp). R1: flips the toggle next to the
-        // flapper to our colour if it isn't already. Held, it keeps watching
-        // and flips it back whenever it stops being ours. R2, held: turns the
-        // flapper by hand.
+        // 4. Toggle (include/toggle.hpp). R1: one flip of the flapper. R2,
+        // held: turns the flapper by hand.
         toggleManual(master.get_digital(pros::E_CONTROLLER_DIGITAL_R2));
-        toggleHold(master.get_digital(pros::E_CONTROLLER_DIGITAL_R1), blueAlliance());
+        if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R1)) {
+            flipToggleAsync();
+        }
 
         pros::delay(10);  // inside da loop
     }

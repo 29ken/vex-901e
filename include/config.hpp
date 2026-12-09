@@ -5,6 +5,10 @@
 // tuning, are in src/rw-config.cpp. Negative port = motor is reversed. Port 15
 // is the radio.
 
+// Caps every motor for testing, in millivolts (3000 = 3 V of 12). The brain
+// screen shows "TEST" while it is on. 0 = no cap: set it to 0 before a match.
+inline constexpr int TEST_VOLTAGE_MV = 3000;
+
 // Claw piston (3-wire port letter) and the autograb distance sensor under it.
 inline constexpr char CLAW_PORT = 'B';
 inline constexpr std::int8_t AUTOGRAB_SENSOR = 3;
@@ -17,21 +21,19 @@ inline constexpr int AUTOGRAB_CLEAR_MM = 90;
 inline constexpr int AUTOGRAB_REARM_MS = 250;
 
 // Cascade lift. If the two sides fight each other, flip the sign on one.
-inline constexpr std::int8_t LIFT_LEFT  = -17;
-inline constexpr std::int8_t LIFT_RIGHT = 16;
-
-// Rotation sensor on the lift. Raising the lift should make "Lift" on the
-// brain screen go up; if it goes down, make this -4.
-inline constexpr std::int8_t LIFT_SENSOR = 4;
+inline constexpr std::int8_t LIFT_LEFT  = 9;
+inline constexpr std::int8_t LIFT_RIGHT = -1;
 
 // Ratchet motor (drives the toggle flapper, and the winch one way: see
-// toggle.hpp), the rotation sensor on the toggle shaft, and the optical sensor
-// that looks at the field toggle. 0 = not plugged in yet. TODO: practice
+// toggle.hpp) and the optical sensor that looks at the field toggle. 0 = not
+// plugged in yet. TODO: practice
 // Positive power on the ratchet motor must be the way its pawls catch; if a
 // flip moves the lift instead of the flapper, make RATCHET_MOTOR negative.
-inline constexpr std::int8_t RATCHET_MOTOR = 0;
-inline constexpr std::int8_t TOGGLE_SENSOR = 0;
-inline constexpr std::int8_t TOGGLE_OPTICAL = 0;
+inline constexpr std::int8_t RATCHET_MOTOR = 10;
+// The ratchet motor's cartridge: 100 red, 200 green (or a 5.5W motor), 600
+// blue. Its encoder is how the code knows where the flapper is, and the wrong
+// cartridge here makes every flip stop in the wrong place. TODO: check
+inline constexpr int RATCHET_MOTOR_RPM = 200;
 
 // liftNextPreset() steps up through these heights, lowest first, in sensor
 // degrees above the bottom. It isn't on a button yet. To find one: raise the

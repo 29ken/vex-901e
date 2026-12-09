@@ -139,7 +139,7 @@ void skills() {
     Pt wall = at({-6, -WALL + BACK + 0.5});
     moveToPoint(wall.x, wall.y, -1, msFor(12), true, 6);
     resetNearWalls();
-    setToggle(blue);
+    flipToggle();
     step("toggle");
     driveTo(OFF_WALL, msFor(OFF_WALL));
     step("off the wall");
@@ -181,10 +181,6 @@ const Auton autons[] = {
 };
 const int autonCount = sizeof(autons) / sizeof(autons[0]);
 int selectedAuton = 0;
-
-bool blueAlliance() {
-    return std::strncmp(autons[selectedAuton].name, "Blue", 4) == 0;
-}
 
 void runAuton() {
     // Hold so the robot stops dead at the end of each move instead of rolling on.

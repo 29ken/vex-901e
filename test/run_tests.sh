@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the off-robot checks on this computer: the lift (presets, bottom limit,
-# re-zeroing, top and backwards-sensor detection) against a simulated winch.
+# re-zeroing, top detection) against a simulated winch.
 # Rerun after changing include/lift.hpp.
 set -uo pipefail
 cd "$(dirname "$0")/.."

@@ -6,10 +6,8 @@
 #include <cmath>
 #include <cstdio>
 
-// Made in initToggle(), and only for ports that are set (see toggle.hpp).
+// Made in initToggle(), only if RATCHET_MOTOR is set (see toggle.hpp).
 static pros::Motor* motor = nullptr;
-static pros::Rotation* sensor = nullptr;
-static pros::Optical* optical = nullptr;
 
 static std::atomic<bool> flipping{false};
 static pros::Mutex flipMutex;  // one flip at a time
@@ -18,29 +16,31 @@ static std::atomic<bool> byHand{false};  // R2 is turning the flapper (toggleMan
 void initToggle() {
 #ifndef RW_SIM_PROS
     if (RATCHET_MOTOR) {
-        motor = new pros::Motor(RATCHET_MOTOR);
+        pros::MotorGearset cartridge = RATCHET_MOTOR_RPM == 100 ? pros::MotorGearset::red
+                                     : RATCHET_MOTOR_RPM == 600 ? pros::MotorGearset::blue
+                                     : pros::MotorGearset::green;
+        motor = new pros::Motor(RATCHET_MOTOR, cartridge, pros::MotorUnits::degrees);
         motor->set_brake_mode(pros::E_MOTOR_BRAKE_COAST);  // the lift drags it when it lowers
-    }
-    if (TOGGLE_SENSOR) sensor = new pros::Rotation(TOGGLE_SENSOR);
-    if (TOGGLE_OPTICAL) {
-        optical = new pros::Optical(TOGGLE_OPTICAL);
-        optical->set_led_pwm(TOGGLE_LED_PERCENT);
+        motor->tare_position();  // where the flapper is now is its rest angle (toggle.hpp)
     }
 #endif
 }
 
-// Toggle shaft, degrees turned since power-on (keeps counting past 360).
-static bool shaftTurned(double& degrees) {
-    std::int32_t c = sensor->get_position();
-    degrees = c / 100.0;
-    return c != PROS_ERR;
+// Flapper, degrees turned since the program started, from the ratchet motor's
+// encoder. + is the way a flip turns it (the motor runs in reverse to flip);
+// the lift lowering turns it the other way. Keeps counting past 360.
+static bool flapperTurned(double& degrees) {
+    double motorDegrees = motor->get_position();
+    if (!std::isfinite(motorDegrees)) return false;  // PROS_ERR_F
+    degrees = -motorDegrees / RATCHET_TURNS_PER_FLAP_TURN;
+    return true;
 }
 
-// Toggle shaft, 0-360. This one is the same after a restart.
-static bool shaftAngle(double& degrees) {
-    std::int32_t c = sensor->get_angle();
-    degrees = c / 100.0;
-    return c != PROS_ERR;
+// How far the flapper is past the last rest angle, 0 to TOGGLE_FLAP_SPACING.
+// The rest angles are every TOGGLE_FLAP_SPACING from where it started.
+static double pastRest(double turned) {
+    double past = std::fmod(turned, TOGGLE_FLAP_SPACING);
+    return past < 0 ? past + TOGGLE_FLAP_SPACING : past;
 }
 
 static void stopFlapper() {
@@ -62,122 +62,48 @@ static bool turnFlapper(double minTravel) {
     motor->move(-TOGGLE_FLIP_POWER);
     bool ok = false;
     double start;
-    if (!sensor || !shaftTurned(start)) {
-        // No sensor: by time.
+    if (!flapperTurned(start)) {
+        // The encoder can't be read: by time.
         pros::delay(TOGGLE_FLIP_MS);
         ok = true;
     } else {
-        double goal = -1;  // degrees to turn in all; set once the shaft shows which way it counts
+        double goal = TOGGLE_FLAP_SPACING - pastRest(start);  // degrees to turn in all: to the next rest angle
+        while (goal < minTravel - TOGGLE_PARK_TOLERANCE) goal += TOGGLE_FLAP_SPACING;
+        // Capped for testing (TEST_VOLTAGE_MV), the flapper turns slower: allow for it.
+        const std::uint32_t timeout = static_cast<std::uint32_t>(
+            TOGGLE_FLIP_TIMEOUT_MS * (TEST_VOLTAGE_MV ? 12000.0 / TEST_VOLTAGE_MV : 1.0));
         std::uint32_t began = pros::millis();
-        while (pros::millis() - began < static_cast<std::uint32_t>(TOGGLE_FLIP_TIMEOUT_MS)) {
-            double now, angle;
-            if (!shaftTurned(now) || !shaftAngle(angle)) break;
-            double moved = now - start;
-            if (goal < 0 && std::fabs(moved) >= 5) {
-                double way = moved > 0 ? 1 : -1;
-                double past = std::fmod(way * (angle - TOGGLE_REST_DEG), TOGGLE_FLAP_SPACING);
-                if (past < 0) past += TOGGLE_FLAP_SPACING;       // how far past the last rest angle
-                goal = std::fabs(moved) + (TOGGLE_FLAP_SPACING - past);
-                while (goal < minTravel - TOGGLE_PARK_TOLERANCE) goal += TOGGLE_FLAP_SPACING;
-            }
-            if (goal >= 0 && std::fabs(moved) >= goal - TOGGLE_STOP_EARLY) {
+        while (pros::millis() - began < timeout) {
+            double now;
+            if (!flapperTurned(now)) break;
+            if (now - start >= goal - TOGGLE_STOP_EARLY) {
                 ok = true;
                 break;
             }
             pros::delay(5);
         }
-        if (!ok) say("Toggle: the flapper didn't get round in %d ms (jammed, or the sensor isn't turning)\n", TOGGLE_FLIP_TIMEOUT_MS);
+        if (!ok) say("Toggle: the flapper didn't get round in %u ms (jammed, or the motor's encoder isn't counting)\n", static_cast<unsigned>(timeout));
     }
     stopFlapper();
     flipping = false;
     return ok;
 }
 
-const char* toggleColorName(ToggleColor c) {
-    switch (c) {
-        case ToggleColor::Red: return "red";
-        case ToggleColor::Blue: return "blue";
-        case ToggleColor::Yellow: return "yellow";
-        default: return "?";
-    }
-}
-
-ToggleColor toggleColor() {
-    if (!optical) return ToggleColor::Unknown;
-    if (optical->get_saturation() < TOGGLE_MIN_SATURATION) return ToggleColor::Unknown;
-    double hue = optical->get_hue();  // 0-360: red 0, yellow 60, blue 240
-    if (hue < 25 || hue > 335) return ToggleColor::Red;
-    if (hue > 35 && hue < 80) return ToggleColor::Yellow;
-    if (hue > 190 && hue < 265) return ToggleColor::Blue;
-    return ToggleColor::Unknown;
-}
-
-bool setToggle(bool blueAlliance) {
+bool flipToggle() {
     flipMutex.take();
-    ToggleColor ours = blueAlliance ? ToggleColor::Blue : ToggleColor::Red;
     bool done = false;
     if (!motor) {
-        say("Toggle: ratchet motor not wired yet, waiting %d ms instead (%s)\n", TOGGLE_FLIP_MS,
-                    toggleColorName(ours));
+        say("Toggle: ratchet motor not wired yet, waiting %d ms instead\n", TOGGLE_FLIP_MS);
         pros::delay(TOGGLE_FLIP_MS);
-    } else if (toggleColor() == ours) {
-        // Look first: already our colour, so leave it alone.
-        say("Toggle: already %s, not flipped\n", toggleColorName(ours));
-        done = true;
     } else {
-        for (int flip = 1; flip <= TOGGLE_MAX_FLIPS && !done; flip++) {
-            if (!turnFlapper(TOGGLE_FLAP_SPACING)) break;
-            pros::delay(TOGGLE_SETTLE_MS);
-            ToggleColor seen = toggleColor();
-            if (seen == ToggleColor::Unknown) {
-                say("Toggle: flipped; can't see a colour to check\n");
-                done = true;
-            } else if (seen == ours) {
-                say("Toggle: %s after %d flip%s\n", toggleColorName(seen), flip, flip > 1 ? "s" : "");
-                done = true;
-            } else {
-                say("Toggle: still %s after flip %d\n", toggleColorName(seen), flip);
-            }
-        }
+        done = turnFlapper(TOGGLE_FLAP_SPACING);
     }
     flipMutex.give();
     return done;
 }
 
-static bool asyncBlue = false;
 static void asyncFlip(void*) {
-    setToggle(asyncBlue);
-}
-
-// R1 (toggleHold()): held, and the task that watches the toggle while it is.
-static std::atomic<bool> holdHeld{false};
-static std::atomic<bool> holdRunning{false};
-static bool holdBlue = false;
-static void holdTask(void*) {
-    ToggleColor ours = holdBlue ? ToggleColor::Blue : ToggleColor::Red;
-    setToggle(holdBlue);  // the press itself: look, and flip if it isn't ours
-    int wrong = 0;
-    while (holdHeld) {
-        // Still held: keep looking. Only a colour it can clearly see, and that
-        // isn't ours, counts (a toggle it can't read is left alone), and only
-        // after a few readings in a row, so one bad reading doesn't flip it.
-        ToggleColor seen = toggleColor();
-        wrong = (seen != ToggleColor::Unknown && seen != ours) ? wrong + 1 : 0;
-        if (wrong >= TOGGLE_HOLD_READS && !byHand) {
-            setToggle(holdBlue);
-            wrong = 0;
-        }
-        pros::delay(TOGGLE_HOLD_MS);
-    }
-    holdRunning = false;
-}
-
-void toggleHold(bool held, bool blueAlliance) {
-    holdHeld = held;
-    if (!held || holdRunning || flipping || byHand) return;
-    holdRunning = true;
-    holdBlue = blueAlliance;
-    pros::Task task(holdTask, nullptr, "Toggle hold");
+    flipToggle();
 }
 
 void toggleManual(bool held) {
@@ -191,17 +117,16 @@ void toggleManual(bool held) {
     }
 }
 
-void setToggleAsync(bool blueAlliance) {
+void flipToggleAsync() {
     if (flipping || byHand) return;
-    asyncBlue = blueAlliance;
     pros::Task task(asyncFlip, nullptr, "Toggle flip");
 }
 
 void parkToggle() {
-    if (!motor || !sensor) return;
-    double angle;
-    if (!shaftAngle(angle)) return;
-    double off = std::fabs(std::remainder(angle - TOGGLE_REST_DEG, TOGGLE_FLAP_SPACING));
+    if (!motor) return;
+    double turned;
+    if (!flapperTurned(turned)) return;
+    double off = std::fabs(std::remainder(turned, TOGGLE_FLAP_SPACING));
     if (off <= TOGGLE_PARK_TOLERANCE) return;  // already parked
     flipMutex.take();
     turnFlapper(0);
@@ -215,8 +140,11 @@ void ratchetWithLift(int liftPower) {
 }
 
 ToggleStatus toggleStatus() {
-    ToggleStatus s{motor != nullptr, sensor != nullptr, optical != nullptr, 0, ToggleColor::Unknown, flipping.load()};
-    if (sensor) shaftAngle(s.angle);
-    s.color = toggleColor();
+    ToggleStatus s{motor != nullptr, 0, flipping.load()};
+    double turned;
+    if (motor && flapperTurned(turned)) {
+        s.angle = std::fmod(turned, 360);
+        if (s.angle < 0) s.angle += 360;
+    }
     return s;
 }

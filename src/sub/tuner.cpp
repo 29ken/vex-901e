@@ -348,14 +348,11 @@ void startDistCal() {
                   return static_cast<float>(std::hypot(x_pos - startX, y_pos - startY));
               },
               [](float measured) {
-                  bool pod = using_vertical_tracker;
-                  float current = pod ? vertical_tracker_diameter : (wheel_distance_in / M_PI);
-                  distCal.label = pod ? "POD" : "WHEEL";
-                  distCal.value = current * CAL_INCHES / measured;
+                  // No tracking wheels: odom drives off the drive motors, so this tunes wheel_distance_in.
+                  distCal.label = "WHEEL";
+                  distCal.value = (wheel_distance_in / M_PI) * CAL_INCHES / measured;
                   std::printf("Dist cal: odom read %.2f in for %.0f in\n", measured, CAL_INCHES);
-                  std::printf("  paste into rw-config.cpp: %s = %.4f;\n",
-                              pod ? "vertical_tracker_diameter" : "wheel_distance_in",
-                              pod ? distCal.value : (distCal.value * M_PI));
+                  std::printf("  paste into rw-config.cpp: wheel_distance_in = %.4f;\n", distCal.value * M_PI);
               });
 }
 

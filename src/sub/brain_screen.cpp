@@ -121,7 +121,11 @@ static void draw() {
     }
     pros::lcd::print(0, "Auton: %s  (%d/%d)", autons[selectedAuton].name,
                      selectedAuton + 1, autonCount);
-    pros::lcd::print(1, "left/right: auton   mid: distance sensors");
+    if (TEST_VOLTAGE_MV) {
+        pros::lcd::print(1, "TEST: every motor capped at %.1f V", TEST_VOLTAGE_MV / 1000.0);
+    } else {
+        pros::lcd::print(1, "left/right: auton   mid: distance sensors");
+    }
 
     if (!BRAIN_UI) return;
 
@@ -132,9 +136,7 @@ static void draw() {
     LiftStatus l = liftStatus();
     char liftText[32];
     if (!l.sensorOk) {
-        std::snprintf(liftText, sizeof(liftText), "Lift sensor missing");
-    } else if (l.backwards) {
-        std::snprintf(liftText, sizeof(liftText), "Lift sensor backwards");
+        std::snprintf(liftText, sizeof(liftText), "Lift motors missing");
     } else {
         std::snprintf(liftText, sizeof(liftText), "Lift %.0f%s", l.height, l.zeroed ? "" : " (restart lift down)");
     }
@@ -143,14 +145,12 @@ static void draw() {
     // RW-Template odometry coordinates and heading
     pros::lcd::print(6, "X %.1f  Y %.1f  H %.1f", x_pos, y_pos, getInertialHeading());
 
-    // Toggle shaft angle (for TOGGLE_REST_DEG) and what the optical sensor sees.
+    // Flapper angle (from the ratchet motor's encoder; 0 is where it started).
     ToggleStatus t = toggleStatus();
     if (!t.motorWired) {
         pros::lcd::print(2, "Toggle: ratchet motor port not set");
-    } else if (!t.sensorWired) {
-        pros::lcd::print(2, "Toggle: no rotation sensor (by time)  sees %s", toggleColorName(t.color));
     } else {
-        pros::lcd::print(2, "Toggle %.0f deg  sees %s%s", t.angle, toggleColorName(t.color), t.flipping ? "  flipping" : "");
+        pros::lcd::print(2, "Toggle %.0f deg%s", t.angle, t.flipping ? "  flipping" : "");
     }
 
     // Tuned values only last until reboot, so keep them up where they're easy to copy.

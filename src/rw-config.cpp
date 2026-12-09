@@ -8,25 +8,26 @@
 
 pros::Controller controller_1(pros::E_CONTROLLER_MASTER);
 
-// Drive motors: negative port = reversed. 11W on 19/18 and 9/8, 5.5W on 20 and
-// 10; the left side is mounted backwards. 11W motors first so RW reads the drive
-// encoders from the right gearing.
+// Drive motors: negative port = reversed. Left 11/12/13, right 17/18/19 (the
+// right side reversed). If any of them are 5.5W motors, list an 11W one first
+// in each group so RW reads the drive encoders from the right gearing.
 
 pros::MotorGroup left_chassis({11, 12, 13}, pros::MotorGearset::blue);
 pros::MotorGroup right_chassis({-18,-19,-17}, pros::MotorGearset::blue);
 
-pros::Imu inertial_sensor(11);  // TODO: the IMU's real port. RW needs it for every heading
+pros::Imu inertial_sensor(14);
 
-// Tracking wheels: the V4 robot has none (using_*_tracker below are false), but
-// RW's library needs these names to exist. Nothing reads ports 6 and 7.
+// Tracking wheels: the odom pods are off the robot. RW's library
+// (firmware/RW-Template.a) won't build without these names, so they stay, but
+// using_*_tracker below are false and nothing reads ports 6 and 7.
 pros::Rotation horizontal_tracker(7);
 pros::Rotation vertical_tracker(6);
 
 // Distance reset sensors (give unused ones any free port)
-pros::Distance front_sensor(12);
-pros::Distance left_sensor(13);
-pros::Distance right_sensor(14);
-pros::Distance back_sensor(21);  // not 15: that is the radio
+pros::Distance front_sensor(21);  // NOT ON THE ROBOT: RW's library needs the name. 21 is free
+pros::Distance left_sensor(2);
+pros::Distance right_sensor(8);
+pros::Distance back_sensor(20);
 
 // ============================================================================
 // USER-CONFIGURABLE PARAMETERS (CHANGE BEFORE USING THIS TEMPLATE)
@@ -48,17 +49,15 @@ double distance_kp = 1.1, distance_ki = 0.1, distance_kd = 7;
 double turn_kp = 0.3, turn_ki = 0, turn_kd = 2.5;
 double heading_correction_kp = 0.6, heading_correction_ki = 0, heading_correction_kd = 4;
 
-// Enable or disable the use of tracking wheels. The V4 robot has none (the odom
-// pods were on the early-season robot), so odometry uses the drive motors'
-// encoders and wheel_distance_in, with the IMU for heading.
+// Tracking wheels: none (the odom pods are off the robot), so odometry uses the
+// drive motors' encoders and wheel_distance_in, with the IMU for heading.
 bool using_horizontal_tracker = false;
 bool using_vertical_tracker = false;
 
-// IGNORE THESE IF YOU ARE NOT USING TRACKING WHEELS
-// These comments are in the perspective of a top down view of the robot when the robot is facing vertical
-double horizontal_tracker_dist_from_center = -0.26;
+// Unused (no tracking wheels), but RW's library needs the names.
+double horizontal_tracker_dist_from_center = 0.0;
 double vertical_tracker_dist_from_center = 0.0;
-double horizontal_tracker_diameter = 2.125;  // "Cal dist" in the controller menu measures these
+double horizontal_tracker_diameter = 2.125;
 double vertical_tracker_diameter = 2.125;
 
 // Distance Reset setup

@@ -76,7 +76,7 @@ void startAtToggle(Pt centre, double heading, double firstLift, bool rollOff) {
     watchEnable(true);  // the distance-sensor watch: logs only
     stepStart = pros::millis();
     clawGrab();  // the preload goes in the open claw before the match
-    setToggle(blue);
+    flipToggle();
     step("toggle");
     liftTo(firstLift);  // not during the flip: the ratchet motor drives both the winch and the flapper
     if (!rollOff) return;
@@ -146,7 +146,7 @@ void aroundObstacles(Pt to) {
     }
 }
 
-// How far the lift still has to go to be within `near` of `target` (0 without its sensor).
+// How far the lift still has to go to be within `near` of `target` (0 if its encoders can't be read).
 double liftLeft(double target, double near) {
     LiftStatus s = liftStatus();
     if (!s.sensorOk || !s.zeroed) return 0;
@@ -713,7 +713,7 @@ void flipToggleAt(Pt centre, double heading, std::vector<Via> via, bool reverseI
         // wheels may creep while pressing, so the position is set afterwards.
         driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
         pros::delay(static_cast<int>(knob("TOG_PRESS_MS", TOGGLE_PRESS_MS)));
-        setToggle(blue);
+        flipToggle();
         driveChassis(0, 0);
         if (std::fabs(std::remainder(getInertialHeading() - turned(heading), 360.0)) <= 4) {
             // Back flat on the wall: the centre is BACK from it. Set that coordinate, keep the other.
@@ -724,7 +724,7 @@ void flipToggleAt(Pt centre, double heading, std::vector<Via> via, bool reverseI
             setPose(f.x, f.y, getInertialHeading());
         }
     } else {
-        setToggle(blue);
+        flipToggle();
     }
     step("toggle");
     if (!rollOff) return;  // the next move drives forward off the wall anyway

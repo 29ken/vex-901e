@@ -15,7 +15,8 @@
 // Robot numbers are from the V4 CAD.
 //
 // What these routes can't do yet:
-//  - The ratchet motor has no port yet (see toggle.hpp): setToggle() only waits.
+//  - Nothing sees the toggle's colour: each toggle gets one flip (flipToggle()),
+//    so a route has to know which way the toggle starts.
 //  - Every lift height is a placeholder (config.hpp) until practice.
 //  - The simulator can't show the wall-stack move properly: it has no robot
 //    squaring itself on a wall. It has to be proven on a field.
@@ -147,10 +148,10 @@ constexpr double FINAL_VOLTS = 9;
 constexpr double FINAL_AIM_DEG = 3;  // re-aim before the last stretch when more off than this
 constexpr double EARLY_EXIT = 1;     // moveToPoint stops about this far short: aim this far past
 constexpr double DRIVE_IPS = 35;   // rough average speed, to guess whether the lift will be up in time. TODO: practice
-constexpr double LIFT_DPS = 550;   // rough lift speed, sensor degrees per second (the simulator unloaded lift does ~600). TODO: measure at practice
+constexpr double LIFT_DPS = 550;   // rough lift speed, winch degrees per second (the simulator unloaded lift does ~600). TODO: measure at practice
 // Close enough to drive in: the lift finishes the last bit on the way. Scoring
 // only needs the piece above the goal; grabbing needs the claw right down.
-constexpr double LIFT_NEAR_SCORE = 40;  // sensor degrees. TODO: practice
+constexpr double LIFT_NEAR_SCORE = 40;  // winch degrees. TODO: practice
 constexpr double LIFT_NEAR_GRAB = 10;
 constexpr double GAP_VOLTS = 5;           // backing out to GAP_TURN: at 8 V it went an inch too far
 constexpr double LIFT_CLEAR = 2;     // the open claw is clear of a piece it let go this far back. TODO: practice

@@ -1,5 +1,5 @@
 // Runs the lift logic from lift.hpp against a simulated winch cascade. The
-// sensor counts spool turns. Unwinding past the bottom winds the string back on
+// lift motors' encoders count spool turns. Unwinding past the bottom winds the string back on
 // the other way and raises the lift again, just like the real one, so the tests
 // can check the code never does that. Run test/run_tests.sh.
 #include "lift.hpp"
@@ -11,14 +11,13 @@ struct Sim {
     double spool0 = -350;          // spool angle with the string fully unwound
     double travel = 1500;          // the top hard stop, in spool degrees above the bottom
     double spool = -350, w = 0;    // spool angle and speed (deg, deg/s)
-    int sign = 1;                  // -1 = sensor mounted backwards
     double gravity = 15;           // power it takes to hold the lift up
     bool enabled = true;
     std::uint32_t now = 1;
     double lowestSpool = 1e9;      // lowest spool angle seen, to catch over-unwinding
     LiftControl c;
 
-    double raw() const { return sign * spool; }
+    double raw() const { return spool; }
     double rpm() const { return w / 6; }
     double liftHeight() const { return std::fabs(spool - spool0); }  // what the lift really does
 
@@ -174,14 +173,14 @@ static void preset_above_the_top() {
     std::printf("  preset far above the top: learned it at %.0f and stopped\n", s.height());
 
     // Reaches the top only a little short of the preset, pushing gently: gives
-    // up after the timeout and says why, without blaming the sensor.
+    // up after the timeout and says why.
     Sim t = zeroedAtBottom();
     t.travel = 750;
     for (int i = 0; i < 3; i++) {
         t.c.nextPreset(t.raw(), t.now);
         t.run(LIFT_MOVE_TIMEOUT_MS + 500);
     }
-    assert(t.c.mode == LiftControl::IDLE && t.c.stoppedShort > 0 && !t.c.backwards);
+    assert(t.c.mode == LiftControl::IDLE && t.c.stoppedShort > 0);
     std::printf("  preset just above the top: gave up %.0f short\n", t.c.stoppedShort);
 }
 
@@ -192,25 +191,10 @@ static void too_heavy_stops_short_and_says_so() {
     s.gravity = LIFT_MIN_POWER + 5;  // now carrying more than the creep power can lift
     s.c.nextPreset(s.raw(), s.now);
     s.run(LIFT_MOVE_TIMEOUT_MS + 500);
-    // It gives up and says so, without inventing a top or blaming the sensor.
+    // It gives up and says so, without inventing a top.
     assert(s.c.mode == LiftControl::IDLE && s.c.stoppedShort > 0);
-    assert(!s.c.top.found && !s.c.backwards && s.neverUnwoundPastBottom());
-    std::printf("  too heavy: gave up %.0f short, no false top or backwards flag\n", s.c.stoppedShort);
-}
-
-static void backwards_sensor_is_caught() {
-    Sim s;
-    s.sign = -1;
-    s.c.setZero(s.raw());
-    s.c.nextPreset(s.raw(), s.now);
-    s.run(2000);
-    assert(s.c.backwards && s.c.mode == LiftControl::IDLE);
-    assert(s.neverUnwoundPastBottom() && s.liftHeight() < 100);
-    // With a backwards sensor, presets and L2 refuse to run.
-    s.c.nextPreset(s.raw(), s.now);
-    s.tapDown();
-    assert(s.c.mode == LiftControl::IDLE);
-    std::printf("  backwards sensor caught on the first preset, %.0f degrees up\n", s.liftHeight());
+    assert(!s.c.top.found && s.neverUnwoundPastBottom());
+    std::printf("  too heavy: gave up %.0f short, no false top\n", s.c.stoppedShort);
 }
 
 static void holding_still_while_disabled_is_not_the_top() {
@@ -236,6 +220,5 @@ int main() {
     rezero_when_started_with_the_lift_up();
     preset_above_the_top();
     too_heavy_stops_short_and_says_so();
-    backwards_sensor_is_caught();
     std::puts("lift check passes");
 }

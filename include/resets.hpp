@@ -64,7 +64,7 @@ inline constexpr double RESET_MAX_RANGE_IN = 30;
 inline constexpr double RESET_BACK_MAX_RANGE_IN = 12;
 
 // The front sensor sits under the claw. With the claw closed on a piece, trust
-// it only when the lift has the piece above the beam (lift sensor degrees).
+// it only when the lift has the piece above the beam (winch degrees).
 // Not measured yet, so for now never while the claw is closed.
 inline constexpr double RESET_FRONT_CLEAR_LIFT = 1e9;  // TODO: measure at practice
 

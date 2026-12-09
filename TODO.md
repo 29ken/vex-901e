@@ -36,13 +36,18 @@ runs to be off, and tune from there.
 ## 1. Ports and a first check (15 min)
 
 - [ ] Plug everything in and fill in the port numbers:
-      - `src/rw-config.cpp`: drive motors, IMU (port 11 is a guess), the four
+      - `src/rw-config.cpp`: drive motors, IMU (14), the four
         distance sensors.
-      - `include/config.hpp`: lift motors, lift sensor, `CLAW_PORT`,
-        `AUTOGRAB_SENSOR`.
-      - `include/config.hpp`: `RATCHET_MOTOR`, `TOGGLE_SENSOR` (rotation sensor
-        on the toggle shaft), `TOGGLE_OPTICAL`. While `RATCHET_MOTOR` is 0 no
-        auton flips a toggle: `setToggle()` only waits 0.6 s.
+      - `include/config.hpp`: lift motors, `CLAW_PORT`, `AUTOGRAB_SENSOR`.
+        The lift's height comes from its motors' encoders (no lift sensor), so
+        start the program with the lift down.
+      - `include/config.hpp`: `RATCHET_MOTOR` and the ratchet motor's
+        cartridge in `RATCHET_MOTOR_RPM`. While `RATCHET_MOTOR` is 0 no auton
+        flips a toggle: `flipToggle()` only waits 0.6 s.
+- [ ] **First motor test at low power:** `TEST_VOLTAGE_MV` in
+      `include/config.hpp` caps every motor (3000 = 3 V of 12). Sticks drive,
+      L1/L2 lift, R1 flips, R2 turns the flapper by hand. The brain screen
+      shows "TEST" while it is on. **Set it back to 0 afterwards.**
 - [ ] **Ratchet check, robot off:** raise the lift by hand: the toggle flapper
       should stay still (pawls clicking). Lower it by hand: the flapper should
       turn. If it is the other way round, the pawls are on backwards for the
@@ -50,12 +55,15 @@ runs to be off, and tune from there.
 - [ ] **Ratchet check, robot on:** tap R1. The flapper should turn half a turn
       and the lift should NOT move. If the lift moves, make `RATCHET_MOTOR`
       negative.
-- [ ] Turn the flapper by hand to where the flaps are clear of everything, read
-      "Toggle ... deg" on the brain screen, paste into `TOGGLE_REST_DEG` in
-      `include/toggle.hpp`.
-- [ ] Hold a red, a blue and a yellow toggle face where the optical sensor
-      looks: the brain screen should say red / blue / yellow. If it says "?",
-      tell Claude the colours it does and doesn't see.
+- [ ] **Every time, before starting the program:** turn the flapper by hand to
+      where the flaps are clear of everything. The code reads the flapper from
+      the ratchet motor's encoder, which starts at 0 with the program, so that
+      position is where every flip stops.
+- [ ] **Encoder check:** tap R1 a few times. "Toggle ... deg" on the brain
+      screen should go 0, 180, 0 ... and the flapper should really be half a
+      turn on each time. If it stops short or goes too far, `RATCHET_MOTOR_RPM`
+      is the wrong cartridge, or `RATCHET_TURNS_PER_FLAP_TURN` in
+      `include/toggle.hpp` isn't 3.
 - [ ] Does one flip (half a turn of the flapper) flip a toggle back-on? And
       side-on (the side flaps are single, so it may need a full turn)?
 - [ ] Check: the controller says MOTORS 6/6 OK. Push the robot by hand: X, Y
@@ -307,8 +315,7 @@ toggle is ours.
 - [ ] **Wall stacks** now grab as soon as the robot is within 3 degrees of
       square (`WALL_SQUARE_EXIT_DEG`), with no push (`WALL_PUSH_MS` 0). If the
       claw closes before the stack is in, raise the push to 80.
-- [ ] Toggle / ratchet / optical code is written but has never run on the
-      robot (ports are 0). `RATCHET_ASSIST` (ratchet motor helps the lift up) is
+- [ ] Toggle / ratchet code is written but has never run on the robot. `RATCHET_ASSIST` (ratchet motor helps the lift up) is
       off until the hand check passes.
 - [ ] Sensor corrections while driving: the watcher only logs. MCL after that.
 - [ ] The old failing lift test (`test/lift_check.cpp:109`).

@@ -1,30 +1,31 @@
 #include "lift.hpp"
 #include "runlog.hpp"
 #include "toggle.hpp"
+#include <cmath>
 #include <cstdio>
 #include <mutex>
 
-// Both motors drive the winch shaft directly (V4 CAD). Set the gearset to the
-// cartridges really in them (red = 100 rpm): the top and stall checks use rpm.
-pros::MotorGroup lift({LIFT_LEFT, LIFT_RIGHT}, pros::MotorGearset::red);
-static pros::Rotation sensor(LIFT_SENSOR);
+// Both motors drive the winch shaft directly (V4 CAD), so their own encoders
+// say how high the lift is: a motor degree is a winch degree. Set the gearset
+// to the cartridges really in them (red = 100 rpm): the encoders' degrees and
+// the top and stall checks depend on it.
+pros::MotorGroup lift({LIFT_LEFT, LIFT_RIGHT}, pros::MotorGearset::red, pros::MotorUnits::degrees);
 
 // The driver loop sends commands while the lift task runs the control.
 static pros::Mutex mutex;
 static LiftControl control;
 
+// The winch's angle from the lift motors' encoders, + is up. Both were zeroed
+// together in initLift(), so either one's reading will do; this keeps working
+// with one of them unplugged.
 static bool readSensor(double& raw) {
-#ifdef RW_SIM_PROS
-    // The simulator only simulates rotation sensors used as tracking wheels. The
-    // motors turn the winch shaft directly, so their position stands in for the
-    // sensor there. It has no load on it, so sim lift moves run a bit fast.
-    raw = lift.get_position(0);
-    return true;
-#else
-    std::int32_t centidegrees = sensor.get_position();
-    raw = centidegrees / 100.0;
-    return centidegrees != PROS_ERR;
-#endif
+    for (double degrees : lift.get_position_all()) {
+        if (std::isfinite(degrees)) {  // PROS_ERR_F is infinity
+            raw = degrees;
+            return true;
+        }
+    }
+    return false;
 }
 
 // The lift motors' speed, + is up. They're geared together, so either one's
@@ -37,7 +38,7 @@ static double liftRpm() {
 }
 
 static void loop() {
-    bool saidTop = false, saidBackwards = false, saidMissing = false;
+    bool saidTop = false, saidMissing = false;
     double lastZero = control.zero;
     while (true) {
         double raw;
@@ -53,7 +54,7 @@ static void loop() {
             if (ok) {
                 power = control.update(raw, rpm, !disabled, pros::millis());
             } else {
-                // No sensor: presets and the bottom limit can't work, but hand control still does.
+                // No encoder: presets and the bottom limit can't work, but hand control still does.
                 if (control.mode != LiftControl::MANUAL) control.mode = LiftControl::IDLE;
                 power = control.mode == LiftControl::MANUAL ? control.manualPower : 0;
             }
@@ -66,10 +67,6 @@ static void loop() {
                 say("Lift re-zeroed\n");
                 lastZero = control.zero;
             }
-            if (control.backwards && !saidBackwards) {
-                say("Lift sensor counts backwards; set LIFT_SENSOR to %d\n", -LIFT_SENSOR);
-                saidBackwards = true;
-            }
             if (control.stoppedShort > 0) {
                 say("Lift stopped %.0f short of a preset: either that preset is above the "
                             "top, or the lift needs a higher LIFT_MIN_POWER\n",
@@ -77,7 +74,7 @@ static void loop() {
                 control.stoppedShort = 0;
             }
             if (!ok && !saidMissing) {
-                say("Lift sensor on port %d not responding\n", std::abs(LIFT_SENSOR));
+                say("Lift motors on ports %d and %d not responding\n", std::abs(LIFT_LEFT), std::abs(LIFT_RIGHT));
                 saidMissing = true;
             }
         }
@@ -89,13 +86,17 @@ static void loop() {
 
 void initLift() {
     lift.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+    // Capped for testing, full power can crawl slowly enough to look like the
+    // top stall: don't learn a top then. The lift just pushes (gently) into it.
+    control.top.learn = TEST_VOLTAGE_MV == 0;
     // Matches start with the lift down, so wherever it is now is the bottom.
+    lift.tare_position_all();
     double raw;
     if (readSensor(raw)) {
         control.setZero(raw);
     } else {
-        say("Lift sensor on port %d not found at startup; restart with the lift down\n",
-                    std::abs(LIFT_SENSOR));
+        say("Lift motors on ports %d and %d not found at startup; restart with the lift down\n",
+                    std::abs(LIFT_LEFT), std::abs(LIFT_RIGHT));
     }
     pros::Task task(loop, "Lift");
 }
@@ -155,5 +156,5 @@ LiftStatus liftStatus() {
     double raw;
     bool ok = readSensor(raw);
     std::lock_guard<pros::Mutex> hold(mutex);
-    return {ok, control.zeroed, control.backwards, control.height(raw)};
+    return {ok, control.zeroed, control.height(raw)};
 }

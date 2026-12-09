@@ -23,24 +23,25 @@ void liftDown();
 // if the program was started with the lift up.
 void liftDownButton(bool held);
 
-// For autons. liftTo() starts a move to a height (lift sensor degrees above the
+// For autons. liftTo() starts a move to a height (winch degrees above the
 // bottom, the same units as LIFT_PRESETS) and returns straight away, so the
 // robot can drive while the lift moves. liftWait() waits for that move to end
-// and says whether the lift got within LIFT_TOLERANCE of the height. With no
-// working lift sensor, liftTo() does nothing and liftWait() returns false.
+// and says whether the lift got within LIFT_TOLERANCE of the height. If neither
+// lift motor's encoder can be read, liftTo() does nothing and liftWait()
+// returns false.
 void liftTo(double height);
 bool liftMoving();
 bool liftWait(int timeout_ms = 3500);
 
 struct LiftStatus {
-    bool sensorOk;
+    bool sensorOk;   // a lift motor's encoder can be read
     bool zeroed;
-    bool backwards;  // the sensor counts down when the lift goes up
-    double height;   // sensor degrees above the bottom
+    double height;   // winch degrees above the bottom
 };
 LiftStatus liftStatus();
 
-// Tuning, all in lift sensor degrees.
+// Tuning, all in winch degrees (the lift motors' encoders: they drive the
+// winch shaft directly, so a motor degree is a winch degree).
 inline constexpr double LIFT_KP = 0.5;            // power per degree off target
 // Auton moves (liftTo) brake later: full power until 127 / LIFT_KP_AUTON = 64
 // degrees from the target, where the driver's presets start easing in at 254.
@@ -61,11 +62,6 @@ inline constexpr double LIFT_BOTTOM = 5;
 inline constexpr std::uint32_t LIFT_REZERO_HOLD_MS = 600;
 inline constexpr int LIFT_REZERO_POWER = 30;
 
-// Moved this far the wrong way while pushing at least this hard = sensor
-// backwards. Low power doesn't count: a heavy load can sag while creeping.
-inline constexpr double LIFT_WRONG_WAY = 20;
-inline constexpr int LIFT_WRONG_WAY_POWER = 80;
-
 // The top is a real hard stop. Pushing at near-full power but barely turning
 // for this long means it's there; part power doesn't count, so a heavy load
 // hanging still mid-air isn't mistaken for the top.
@@ -82,11 +78,12 @@ inline constexpr int LIFT_SLOW_POWER = 100;
 // test/lift_check.cpp can run it against a simulated winch.
 
 // Learns where the top is from the first full-power stall going up, then slows
-// near it and stops just under it. Works in raw sensor degrees, so re-zeroing
+// near it and stops just under it. Works in raw encoder degrees, so re-zeroing
 // doesn't move it.
 // ponytail: the first stall wins, so a snag on the way up becomes the top until
 // the program restarts. Add a re-learn button if that bites.
 struct LiftTop {
+    bool learn = true;  // off while the motors are capped (TEST_VOLTAGE_MV), see initLift()
     bool found = false;
     double position = 0;
     std::uint32_t stalledSince = 0;
@@ -102,7 +99,7 @@ struct LiftTop {
             if (left < LIFT_SLOW_ZONE) return std::min(power, LIFT_SLOW_POWER);
             return power;
         }
-        if (power < LIFT_TOP_STALL_POWER || std::fabs(rpm) > LIFT_STALL_RPM) {
+        if (!learn || power < LIFT_TOP_STALL_POWER || std::fabs(rpm) > LIFT_STALL_RPM) {
             stalledSince = 0;
             return power;
         }
@@ -120,14 +117,12 @@ struct LiftControl {
     enum Mode { IDLE, MANUAL, TARGET, REZERO };
     Mode mode = IDLE;
     bool zeroed = false;
-    bool backwards = false;
-    double zero = 0;    // raw sensor reading at the bottom
+    double zero = 0;    // raw encoder reading at the bottom
     double target = 0;  // height being driven to
     double kp = LIFT_KP;  // LIFT_KP_AUTON for auton moves
     int approach = 1;   // +1 going up to the target, -1 coming down to it
     int manualPower = 0;
     double stoppedShort = 0;  // how far short the last move ran out of time
-    double startRaw = 0;
     std::uint32_t startTime = 0;
     bool downHeld = false;
     std::uint32_t downSince = 0;
@@ -150,7 +145,7 @@ struct LiftControl {
     }
 
     void nextPreset(double raw, std::uint32_t now) {
-        if (!zeroed || backwards) return;
+        if (!zeroed) return;
         double from = height(raw);
         if (mode == TARGET && approach > 0) from = std::max(from, target);
         for (double preset : LIFT_PRESETS) {
@@ -162,12 +157,12 @@ struct LiftControl {
     }
 
     void down(double raw, std::uint32_t now) {
-        if (zeroed && !backwards && height(raw) > LIFT_BOTTOM) driveTo(0, raw, now);
+        if (zeroed && height(raw) > LIFT_BOTTOM) driveTo(0, raw, now);
     }
 
     // Any height, for autons. At or under LIFT_BOTTOM means the bottom.
     void goTo(double height_, double raw, std::uint32_t now) {
-        if (!zeroed || backwards) return;
+        if (!zeroed) return;
         if (height_ <= LIFT_BOTTOM) {
             down(raw, now);
         } else {
@@ -182,7 +177,7 @@ struct LiftControl {
             downSince = now;
             down(raw, now);
         } else if (held && mode == IDLE && now - downSince >= LIFT_REZERO_HOLD_MS) {
-            begin(REZERO, raw, now);  // only once it's already down at the bottom limit
+            begin(REZERO, now);  // only once it's already down at the bottom limit
         } else if (!held && downHeld) {
             downHeld = false;
             if (mode == REZERO) {
@@ -197,7 +192,7 @@ struct LiftControl {
     int update(double raw, double rpm, bool enabled, std::uint32_t now) {
         if (!enabled) {
             top.stalledSince = 0;  // standing still on purpose isn't stalling at the top
-            begin(mode, raw, now);
+            begin(mode, now);
             return 0;
         }
         switch (mode) {
@@ -222,11 +217,6 @@ struct LiftControl {
                 }
                 double power = std::clamp(error * kp, -127.0, 127.0);
                 if (std::fabs(power) < LIFT_MIN_POWER) power = std::copysign(LIFT_MIN_POWER, error);
-                if (std::fabs(power) < LIFT_WRONG_WAY_POWER) {
-                    startRaw = raw;  // only judge direction while pushing hard
-                } else if (wentWrongWay(raw, error > 0 ? 1 : -1)) {
-                    return 0;
-                }
                 int out = bottomLimit(top.limit(static_cast<int>(power), raw, rpm, now), raw);
                 if (out == 0) mode = IDLE;  // reached the top or the bottom limit first
                 return out;
@@ -237,15 +227,14 @@ struct LiftControl {
 
   private:
     void driveTo(double height_, double raw, std::uint32_t now) {
-        begin(TARGET, raw, now);
+        begin(TARGET, now);
         kp = LIFT_KP;
         target = height_;
         approach = target > height(raw) ? 1 : -1;
     }
 
-    void begin(Mode m, double raw, std::uint32_t now) {
+    void begin(Mode m, std::uint32_t now) {
         mode = m;
-        startRaw = raw;
         startTime = now;
     }
 
@@ -256,14 +245,5 @@ struct LiftControl {
         if (h <= LIFT_BOTTOM) return 0;
         if (h < LIFT_SLOW_ZONE) return std::max(power, -LIFT_SLOW_POWER);
         return power;
-    }
-
-    // If the sensor counts the opposite way to the motors, driving to a height
-    // would run the lift into an end stop at full power. Stop and flag it.
-    bool wentWrongWay(double raw, int direction) {
-        if ((raw - startRaw) * direction > -LIFT_WRONG_WAY) return false;
-        backwards = true;
-        mode = IDLE;
-        return true;
     }
 };
