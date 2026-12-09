@@ -61,7 +61,7 @@ void driveControl() {
     // RW's driveChassis takes -12 to 12 (volts). Scale from -127..127:
     double fwd  = throttle / 127.0 * 12.0;
     double steer = currentTurn / 127.0 * 12.0;
-    driveChassis(fwd + steer, fwd - steer);
+    driveChassis(fwd - steer, fwd + steer);
 }
 
 void driveInches(float inches, int timeout, bool async) {

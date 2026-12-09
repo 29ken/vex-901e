@@ -11,8 +11,9 @@ pros::Controller controller_1(pros::E_CONTROLLER_MASTER);
 // Drive motors: negative port = reversed. 11W on 19/18 and 9/8, 5.5W on 20 and
 // 10; the left side is mounted backwards. 11W motors first so RW reads the drive
 // encoders from the right gearing.
-pros::MotorGroup left_chassis({-19, -20, -18}, pros::MotorGearset::blue);
-pros::MotorGroup right_chassis({9, 10, 8}, pros::MotorGearset::blue);
+
+pros::MotorGroup left_chassis({11, 12, 13}, pros::MotorGearset::blue);
+pros::MotorGroup right_chassis({-18,-19,-17}, pros::MotorGearset::blue);
 
 pros::Imu inertial_sensor(11);  // TODO: the IMU's real port. RW needs it for every heading
 
