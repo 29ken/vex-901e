@@ -17,7 +17,7 @@
 //  - When the lift goes down, the winch drags the flaps backward. The motor is
 //    left to coast then, so it doesn't fight the lift.
 //
-// CHECK ON THE ROBOT: hold R2. The flaps should turn and the lift should NOT
+// CHECK ON THE ROBOT: hold L2. The flaps should turn and the lift should NOT
 // move. If the lift moves instead, make RATCHET_MOTOR negative.
 
 // Zeroes the encoder. Call once from initialize().

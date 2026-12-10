@@ -46,21 +46,21 @@ runs to be off, and tune from there.
         if that changes, change the gearset in `src/sub/lift.cpp`.
 - [ ] **First motor test at low power:** `TEST_VOLTAGE_MV` in
       `include/config.hpp` caps every motor (3000 = 3 V of 12). Sticks drive,
-      L1/L2 lift (the ratchet motor helps on the way up), Down arrow lift to 0,
-      R1 or R2 (held) spins the flaps. The brain screen
+      R1/R2 lift (the ratchet motor helps on the way up), Down arrow lift to 0,
+      L1 claw, L2 (held) spins the flaps. The brain screen
       shows "TEST" while it is on. **Set it back to 0 afterwards.**
 - [ ] **Ratchet check, robot off:** raise the lift by hand: the toggle flapper
       should stay still (pawls clicking). Lower it by hand: the flapper should
       turn. If it is the other way round, the pawls are on backwards for the
       code.
-- [ ] **Ratchet check, robot on:** hold R2. The flapper should turn
+- [ ] **Ratchet check, robot on:** hold L2. The flapper should turn
       and the lift should NOT move. If the lift moves, make `RATCHET_MOTOR`
       negative.
 - [ ] **Every time, before starting the program:** turn the flapper by hand to
       where the flaps are clear of everything. The code reads the flapper from
       the ratchet motor's encoder, which starts at 0 with the program, so that
       position is where every flip stops.
-- [ ] **Encoder check:** hold R2 until "Flaps ... deg" on the brain screen
+- [ ] **Encoder check:** hold L2 until "Flaps ... deg" on the brain screen
       reads 180: the flapper should really be half a turn on, and at 360 back
       where it started. If not, `RATCHET_MOTOR_RPM` is the wrong cartridge, or `RATCHET_TURNS_PER_FLAP_TURN` in
       `include/toggle.hpp` isn't 3.
@@ -128,7 +128,7 @@ How the pieces fit together (and where the robot's weight comes in):
 
 ## 3. Lift and claw (20 min)
 
-- [ ] **Lift heights**: raise by hand with L1, read "Lift" on the brain screen.
+- [ ] **Lift heights**: raise by hand with R1, read "Lift" on the brain screen.
       Paste into `include/config.hpp`:
       - `LIFT_GRAB`, `LIFT_CARRY`
       - `LIFT_ALLIANCE_GOAL`: claw over an empty red goal
@@ -315,7 +315,7 @@ toggle is ours.
 - [ ] The lift has no slow-down or learned stop at the top any more, and
       coming down at speed it coasts a few degrees past `LIFT_BOTTOM`. Check
       the string doesn't start winding the wrong way at the bottom, and don't
-      hold L1 into the top stop.
+      hold R1 into the top stop.
 
 ## Known limits
 
