@@ -45,7 +45,6 @@
 //   moves.cpp      how the robot does each kind of move: drive, grab, score, wall stacks, toggles
 //   routes.cpp     the routes themselves, the auton list, runAuton()
 //   practice.cpp   set-up and test runs (Cal: ..., Test: ...)
-//   lab.cpp        simulator only: routes from a text script
 #pragma once
 
 #include "autons.hpp"
@@ -164,7 +163,6 @@ struct Via {
 
 // ---- moves.cpp: red or blue, small helpers, step timing ---------------------------
 extern bool blue;  // the blue autons set this and run the red route
-double knob(const char* name, double fallback);
 Pt at(Pt p);
 double turned(double heading);
 int msFor(double inches);
@@ -179,9 +177,9 @@ void settle();
 void score(Pt goal, double liftHeight, const char* name);
 
 // ---- moves.cpp: wall stacks ------------------------------------------------------
-extern double wallAimNext, wallApproachNext, wallLineupSkipNext;  // for the next wall stack only
+extern double wallAimNext, wallLineupSkipNext;  // for the next wall stack only
 void grabWallStack(Pt stack, double faceWall, int fromSide, const char* name, double nextLift = LIFT_CARRY,
-                   bool flow = false, std::vector<Via> via = {}, bool backOut = true, bool approach = true);
+                   std::vector<Via> via = {});
 
 // ---- moves.cpp: curved moves -----------------------------------------------------
 extern double TOP_IPS;  // top path speed, in/s
@@ -190,12 +188,12 @@ extern double TOP_IPS;  // top path speed, in/s
 // slows down (100 in/s^2 by default). The drive's free speed is about 65 in/s,
 // so these are within reach on paper, but nothing above 45 / 100 has been run
 // on the robot: check them against the drive log before trusting a route that
-// needs them. The simulator can still override both (TOP_IPS, ACCEL).
+// needs them.
 struct DriveLimits {
     double top = TOP_IPS, accel = profile_max_accel;
     DriveLimits(double topIps, double accelIps2) {
-        TOP_IPS = knob("TOP_IPS", topIps);
-        profile_max_accel = knob("ACCEL", accelIps2);
+        TOP_IPS = topIps;
+        profile_max_accel = accelIps2;
     }
     ~DriveLimits() {
         TOP_IPS = top;
@@ -209,7 +207,7 @@ void scoreOn(Pt goal, double liftHeight, const char* name, std::vector<Via> via 
 void backAway(double straight, std::vector<Via> then = {});
 
 // ---- moves.cpp: second toggle ----------------------------------------------------
-void flipToggleAt(Pt centre, double heading, std::vector<Via> via = {}, bool reverseIn = false, bool rollOff = true);
+void flipToggleAt(Pt centre, double heading, std::vector<Via> via = {});
 
 // ---- routes.cpp ------------------------------------------------------------------
 void none();
@@ -225,10 +223,5 @@ void calFeedforward();
 void calDriveLog();
 void testTurn();
 void testDrive();
-
-#ifdef RW_SIM_PROS
-// ---- lab.cpp (simulator only) ----------------------------------------------------
-void lab();
-#endif
 
 }  // namespace auton
