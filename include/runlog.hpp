@@ -15,8 +15,8 @@
 //                              claw (1 = closed), and the four distance sensors
 //                              (in, -1 = sees nothing)
 //   E,t,text                   every line the code prints to the terminal during
-//                              the run (step times, grabs, "Goal seat", "Dist",
-//                              "Wall contact", "Watch", ...)
+//                              the run (step times, grabs, "Goal seat",
+//                              "Wall contact", "MCL", ...)
 //
 // Put a FAT32 microSD card in the brain before turning it on, and don't pull it
 // out while a program is running.
