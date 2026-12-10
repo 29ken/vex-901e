@@ -29,7 +29,7 @@ PROS calls four functions in `src/main.cpp`:
 |---|---|---|
 | Power-on | `initialize()` | Sets the motor voltage cap, then starts every subsystem: drive, lift, claw, toggle, MCL, brain screen, controller screen. Each subsystem runs its own background task from then on. |
 | Autonomous | `autonomous()` | Turns the driver's automatic claw off and calls `runAuton()`, which runs the auton picked on the brain or controller. |
-| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, L1/L2 to the lift, B to the claw, R1/R2 to the toggle flapper. |
+| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, L1/L2 and Down to the lift, B to the claw, R1/R2 to the toggle flapper. |
 | Disabled | `disabled()`, `competition_initialize()` | Empty. |
 
 Background tasks, all started from `initialize()`:
@@ -52,6 +52,7 @@ Background tasks, all started from `initialize()`:
 | Left stick up/down | Drive forward/back |
 | Right stick left/right | Turn (`SPLIT_ARCADE` in `config.hpp`) |
 | L1 / L2 (held) | Lift up / down |
+| Down arrow | Lift back to 0 (the bottom) by itself; L1 or L2 takes over |
 | B | Open or close the claw by hand. It normally closes by itself on a piece. |
 | R1 | One flip of the toggle flapper |
 | R2 (held) | Turn the flapper by hand |
@@ -182,6 +183,7 @@ down when the program starts: that position becomes height 0.
 | `initLift()` | Zeroes the lift where it is and starts its background task. |
 | `liftManual(power)` | Hand control (L1/L2), + is up. Anything but 0 cancels a `liftTo()` move. |
 | `liftTo(height)` | Starts a move to a height and returns at once, so the robot can drive while the lift moves. |
+| `liftHome()` | Brings the lift back down to 0 by the motor encoders (the Down arrow). Same as `liftTo(0)`. |
 | `liftMoving()` | True while a `liftTo()` move is still going. |
 | `liftStatus()` | Whether the encoders can be read, whether it is zeroed, and the height. |
 | `readSensor(raw)` | Internal. Reads the lift motors' encoders; false if neither answers. |

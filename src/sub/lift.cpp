@@ -106,6 +106,8 @@ void liftTo(double height) {
     control.goTo(height, raw, pros::millis());
 }
 
+void liftHome() { liftTo(0); }
+
 bool liftMoving() {
     std::lock_guard<pros::Mutex> hold(mutex);
     return control.mode == LiftControl::TARGET;

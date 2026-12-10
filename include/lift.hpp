@@ -20,6 +20,9 @@ void liftManual(int power);
 // encoder can be read, liftTo() does nothing.
 void liftTo(double height);
 bool liftMoving();
+// Brings the lift back down to 0 (where it was when the program started),
+// by the lift motors' encoders. Returns straight away, like liftTo().
+void liftHome();
 
 struct LiftStatus {
     bool sensorOk;   // a lift motor's encoder can be read

@@ -71,6 +71,10 @@ void opcontrol() {
         } else {
             liftManual(0);
         }
+        // Down arrow: the lift goes back to 0 by itself. L1 or L2 takes over again.
+        if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN)) {
+            liftHome();
+        }
 
         // 3. B: the claw, by hand. Closed: opens it (lets go). Open: closes it.
         // Closing is usually automatic: the claw task (src/sub/claw.cpp) shuts
