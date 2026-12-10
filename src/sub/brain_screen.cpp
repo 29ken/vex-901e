@@ -149,10 +149,6 @@ static void draw() {
         pros::lcd::print(2, "Cal %s %.4f  %s %.4f", distCal.label, distCal.value,
                          turnCal.label, turnCal.value);
     }
-    if (turnTune.ok || moveTune.ok) {
-        pros::lcd::print(7, "PID T %.3g/%.2g/%.3g  M %.3g/%.2g/%.3g",
-                         turnTune.kP, turnTune.kI, turnTune.kD, moveTune.kP, moveTune.kI, moveTune.kD);
-    }
 }
 
 static void loop() {

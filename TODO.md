@@ -98,8 +98,6 @@ Controller menu: X opens it, UP steps through it, A starts.
         Raise P until it just overshoots, raise D until the overshoot is gone,
         add a little I only if it keeps ending short. Aim for: overshoot under
         about 1 deg / 0.3 in, and the shortest settle time.
-      - Don't use the numbers from the menu's Turn PID / Move PID auto-tuner:
-        they come out about ten times too high.
       - `Test: drive` reports the distance the robot measures itself, so do
         Cal dist first and check one run against a tape measure.
 - [ ] Auton **`Cal: feedforward`** (auton picker), 4 ft clear in front and
@@ -125,9 +123,8 @@ How the pieces fit together (and where the robot's weight comes in):
   limits. Most autons use 45 in/s and 100 in/s^2; the solo AWP needs 55 and
   175, which no run on the robot has confirmed yet.
 - **The PIDs** (Turn PID, Move PID): corrections for what is left over. They
-  make moves land where they should; they do not make the robot faster. The
-  on-robot auto-tuner gives gains about ten times too high: tune by hand
-  (P, then D, then I) until it is fixed.
+  make moves land where they should; they do not make the robot faster. Tune by hand
+  (P, then D, then I).
 
 ## 3. Lift and claw (20 min)
 

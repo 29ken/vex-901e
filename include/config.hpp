@@ -43,11 +43,6 @@ inline constexpr double LIFT_ALLIANCE_GOAL = 300;  // claw over a red/blue goal 
 inline constexpr double LIFT_NEUTRAL_GOAL = 450;   // claw over a black goal (5.8 in tall)
 inline constexpr double LIFT_PER_PIECE = 250;      // extra for each piece already on that goal
 
-// How close the PID tuner's test moves have to land. Tighter = more exact, but
-// slower to finish.
-inline constexpr float DRIVE_EXACT_IN = 0.25f;
-inline constexpr float TURN_EXACT_DEG = 0.5f;
-
 inline constexpr int STICK_DEADBAND = 8;
 
 // true: left stick only drives forward/back, right stick only turns.
