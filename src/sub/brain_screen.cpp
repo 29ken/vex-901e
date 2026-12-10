@@ -127,7 +127,7 @@ static void draw() {
     printSide(3, "L", left_chassis);
     printSide(4, "R", right_chassis);
     
-    // Raise the lift by hand to a pin or cone and read this number for LIFT_PRESETS.
+    // Raise the lift by hand to a pin or cone and read this number for the lift heights in config.hpp.
     LiftStatus l = liftStatus();
     char liftText[32];
     if (!l.sensorOk) {

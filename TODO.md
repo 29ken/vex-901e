@@ -138,7 +138,6 @@ How the pieces fit together (and where the robot's weight comes in):
       - `LIFT_NEUTRAL_GOAL`: claw over a black goal **with its starting yellow
         pin on it** (every black goal starts with one)
       - `LIFT_PER_PIECE`: how much higher for each piece already stacked
-      - `LIFT_PRESETS`
 - [ ] **Lift speed**: time the lift from the bottom to the third-piece height
       and back down, with a piece in the claw. Paste units per second into
       `LIFT_DPS` in `src/auton/auton.hpp` (550 is a guess).
@@ -315,10 +314,10 @@ toggle is ours.
 - [ ] **Wall stacks** now grab as soon as the robot is within 3 degrees of
       square (`WALL_SQUARE_EXIT_DEG`), with no push (`WALL_PUSH_MS` 0). If the
       claw closes before the stack is in, raise the push to 80.
-- [ ] Toggle / ratchet code is written but has never run on the robot. `RATCHET_ASSIST` (ratchet motor helps the lift up) is
-      off until the hand check passes.
+- [ ] Toggle / ratchet code is written but has never run on the robot.
 - [ ] Sensor corrections while driving: the watcher only logs. MCL after that.
-- [ ] The old failing lift test (`test/lift_check.cpp:109`).
+- [ ] The failing lift test (`stops_at_the_bottom` in `test/lift_check.cpp`): coming down at speed, the lift
+      coasts about 3 degrees past the bottom limit.
 
 ## Known limits
 

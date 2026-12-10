@@ -246,8 +246,6 @@ void initWatch() {
     pros::Task task(loop, "Watch");
 }
 
-void watchApply(bool on) { applying = on; }
-
 void watchEnable(bool on) {
     if (on) {
         for (Obstacle& o : obstacles) o.gone = false;

@@ -118,23 +118,6 @@ void flipToggleAsync() {
     pros::Task task(asyncFlip, nullptr, "Toggle flip");
 }
 
-void parkToggle() {
-    if (!motor) return;
-    double turned;
-    if (!flapperTurned(turned)) return;
-    double off = std::fabs(std::remainder(turned, TOGGLE_FLAP_SPACING));
-    if (off <= TOGGLE_PARK_TOLERANCE) return;  // already parked
-    flipMutex.take();
-    turnFlapper(0);
-    flipMutex.give();
-}
-
-void ratchetWithLift(int liftPower) {
-    if (!motor || flipping || byHand) return;
-    // Coasting at 0 lets the lift drag the axle when it lowers.
-    motor->move(RATCHET_ASSIST && liftPower > 0 ? liftPower : 0);
-}
-
 ToggleStatus toggleStatus() {
     ToggleStatus s{motor != nullptr, 0, flipping.load()};
     double turned;

@@ -34,15 +34,9 @@ inline constexpr std::int8_t RATCHET_MOTOR = 10;
 // cartridge here makes every flip stop in the wrong place. TODO: check
 inline constexpr int RATCHET_MOTOR_RPM = 200;
 
-// liftNextPreset() steps up through these heights, lowest first, in sensor
-// degrees above the bottom. It isn't on a button yet. To find one: raise the
-// lift with L1 until it lines up with the pin or cone,
-// then read "Lift" on the brain screen. The V4 winch is direct drive, so
-// heights measured on the early-season robot don't carry over.
-inline constexpr double LIFT_PRESETS[] = {300, 600, 900};  // TODO: measure
-
-// Lift heights the autons use, in the same units. TODO: every one of these is
-// a placeholder until it's read off the brain screen at practice.
+// Lift heights the autons use, in winch degrees above the bottom. To find one:
+// raise the lift with L1 until it lines up, then read "Lift" on the brain
+// screen. TODO: every one of these is a placeholder until practice.
 inline constexpr double LIFT_GRAB = 0;             // picking up from the floor or a wall stack
 inline constexpr double LIFT_CARRY = 120;          // holding something while driving
 inline constexpr double LIFT_ALLIANCE_GOAL = 300;  // claw over a red/blue goal (3.25 in tall)

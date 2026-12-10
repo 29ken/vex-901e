@@ -43,14 +43,6 @@ void flipToggleAsync();
 // way a flip does, so the lift doesn't move) for as long as it is. Ignored
 // while a flip is running.
 void toggleManual(bool held);
-// Turns the flapper (the flip direction) to its next rest angle. Lowering the
-// lift drags the flapper round, so call this if the flaps are left in the way.
-void parkToggle();
-
-// Called by the lift's task every loop with the power it is sending the winch
-// (+ up). Keeps the ratchet motor out of the lift's way, or helps it lift when
-// RATCHET_ASSIST is on.
-void ratchetWithLift(int liftPower);
 
 struct ToggleStatus {
     bool motorWired;
@@ -79,7 +71,3 @@ inline constexpr double TOGGLE_PARK_TOLERANCE = 15;
 inline constexpr double TOGGLE_STOP_EARLY = 8;
 inline constexpr int TOGGLE_FLIP_POWER = 127;
 inline constexpr int TOGGLE_FLIP_TIMEOUT_MS = 2000;   // gives up: jammed, or the motor's encoder isn't counting
-
-// true: the ratchet motor also runs forward whenever the lift goes up, adding
-// its power. Leave off until the hand check above passes.
-inline constexpr bool RATCHET_ASSIST = false;
