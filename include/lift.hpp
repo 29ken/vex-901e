@@ -37,15 +37,3 @@ inline constexpr std::uint32_t LIFT_MOVE_TIMEOUT_MS = 3000;
 // The winch has no stop at the bottom: unwound too far, it winds the string
 // the other way and lifts the lift back up. So nothing drives down below this.
 inline constexpr double LIFT_BOTTOM = 5;
-
-// The top is a hard stop, and pushing into it bends the winch axle. If the
-// lift is driven up at LIFT_STALL_POWER or more and the motors turn slower
-// than LIFT_STALL_RPM for LIFT_STALL_MS, the winch can't go any further: the
-// power is cut and that point is remembered as the top. From then on nothing
-// drives the lift up past LIFT_TOP_MARGIN below it (down still works), until
-// the program restarts. Part power doesn't count, so a heavy load moving
-// slowly isn't mistaken for the top.
-inline constexpr int LIFT_STALL_POWER = 100;
-inline constexpr double LIFT_STALL_RPM = 5;
-inline constexpr std::uint32_t LIFT_STALL_MS = 250;
-inline constexpr double LIFT_TOP_MARGIN = 15;

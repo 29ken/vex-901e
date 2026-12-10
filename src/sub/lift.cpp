@@ -1,6 +1,5 @@
 #include "lift.hpp"
 #include "toggle.hpp"
-#include "runlog.hpp"
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -17,10 +16,6 @@ static bool moving = false;  // a liftTo() move is under way
 static double target = 0;
 static int direction = 1;    // +1 going up to the target, -1 coming down to it
 static std::uint32_t moveStart = 0;
-// The top, once the lift has stalled against it (see lift.hpp).
-static bool topFound = false;
-static double top = 0;
-static std::uint32_t stalledSince = 0;  // 0 = not stalling
 
 double liftPosition() {
     // Both were zeroed together, so either one's reading will do; this keeps
@@ -31,23 +26,14 @@ double liftPosition() {
     return NAN;
 }
 
-// The lift motors' speed. They turn together, so either one's reading will do.
-static double liftRpm() {
-    for (double rpm : lift.get_actual_velocity_all()) {
-        if (std::isfinite(rpm)) return rpm;
-    }
-    return NAN;
-}
-
 // The power to send right now.
-static int powerNow(double position, double rpm, std::uint32_t now) {
+static int powerNow(double position, std::uint32_t now) {
     std::lock_guard<pros::Mutex> hold(mutex);
     if (pros::competition::is_disabled()) {
         // The motors ignore commands: L1/L2 held at the buzzer doesn't carry
         // over, and a move in progress waits.
         manualPower = 0;
         moveStart = now;
-        stalledSince = 0;
         return 0;
     }
     int power = 0;
@@ -67,30 +53,12 @@ static int powerNow(double position, double rpm, std::uint32_t now) {
         moving = false;  // never unwind the winch past the bottom
         power = 0;
     }
-    // The top: never push the winch into its stop (lift.hpp).
-    if (power > 0 && topFound && position >= top - LIFT_TOP_MARGIN) {
-        moving = false;
-        power = 0;
-    }
-    if (power >= LIFT_STALL_POWER && std::fabs(rpm) < LIFT_STALL_RPM) {
-        if (!stalledSince) stalledSince = now;
-        if (now - stalledSince >= LIFT_STALL_MS) {
-            topFound = true;
-            top = position;
-            moving = false;
-            power = 0;
-            stalledSince = 0;
-            say("Lift: the winch stopped turning at %.0f. That is the top now: no more up past %.0f\n", top, top - LIFT_TOP_MARGIN);
-        }
-    } else {
-        stalledSince = 0;
-    }
     return power;
 }
 
 static void loop() {
     while (true) {
-        int power = powerNow(liftPosition(), liftRpm(), pros::millis());
+        int power = powerNow(liftPosition(), pros::millis());
         lift.move(power);
         ratchetHelpLift(power);  // going up, the ratchet motor lifts too
         pros::delay(10);
