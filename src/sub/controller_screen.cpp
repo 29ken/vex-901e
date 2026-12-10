@@ -5,7 +5,6 @@
 #include "drivetrain.hpp"
 #include "tuner.hpp"
 #include <algorithm>
-#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <string>
@@ -52,8 +51,7 @@ static const char* queuedRumble = nullptr;
 static std::uint32_t phaseStart = 0;
 static std::uint32_t lastLeft = DRIVER_MS;
 
-// The driver loop reads this too (controllerMenuOpen()), from its own task.
-static std::atomic<bool> menuOpen{false};
+static bool menuOpen = false;
 static int menuItem = MENU_AUTON;
 static std::uint32_t menuTouched = 0;
 
@@ -302,8 +300,6 @@ static void change(int item, int step, Phase phase, std::uint32_t now) {
     }
     rumble(".");
 }
-
-bool controllerMenuOpen() { return menuOpen; }
 
 static void handleButtons(Phase phase, std::uint32_t now) {
     bool menu  = controller_1.get_digital_new_press(BTN_MENU);

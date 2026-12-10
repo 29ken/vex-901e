@@ -9,9 +9,7 @@
 #include "autons.hpp"
 #include "drivetrain.hpp"
 #include "claw.hpp"
-#include "lift.hpp"
 #include "resets.hpp"
-#include "screens.hpp"
 #include <cstdio>
 #include <cstdlib>
 
@@ -42,61 +40,12 @@ static void checkResets() {
     printPose("end (should be -46, -46)");
 }
 
-// Run with any --start. The lift should rise while the robot drives.
-static void checkLiftAndClaw() {
-    std::uint32_t t0 = pros::millis();
-    liftTo(600);
-    std::printf("lift moving after liftTo(600): %s\n", liftMoving() ? "yes" : "no");
-    driveTo(24, 2000);
-    std::printf("drove 24 in by %u ms, lift at %.0f, still moving: %s\n", pros::millis() - t0,
-                liftStatus().height, liftMoving() ? "yes" : "no");
-    bool there = liftWait();
-    std::printf("liftWait: %s at %.0f, %u ms\n", there ? "there" : "NOT there", liftStatus().height, pros::millis() - t0);
-
-    // The simulator doesn't simulate the autograb sensor, so this should time out.
-    bool grabbed = clawGrabWhenSeen(300);
-    std::printf("clawGrabWhenSeen(300): %s, claw %s\n", grabbed ? "grabbed" : "timed out", clawClosed() ? "closed" : "open");
-    clawGrab();
-    std::printf("clawGrab: claw %s\n", clawClosed() ? "closed" : "open");
-
-    liftTo(0);
-    there = liftWait();
-    std::printf("liftTo(0) + liftWait: %s at %.0f, %u ms\n", there ? "there" : "NOT there", liftStatus().height,
-                pros::millis() - t0);
-}
-
-static void printPreviews() {
-    for (ResetSensor s : {ResetSensor::Front, ResetSensor::Back, ResetSensor::Left, ResetSensor::Right}) {
-        ResetPreview p = previewReset(s);
-        if (p.ok) {
-            std::printf("  preview %-5s %5.1f in -> %c %.2f\n", resetSensorName(s), p.readingIn, p.axis, p.newPos);
-        } else {
-            std::printf("  preview %-5s %5.1f in    %s\n", resetSensorName(s), p.readingIn, p.why);
-        }
-    }
-}
-
-// Run with --start -46,-43.34,180: the front sensor's lens is then exactly 24 in
-// from the -y wall. The simulator's sensors read 1.2% long, so the Distance
-// page should print SCALE_FRONT close to 0.988. The code is told it's 1.5 in off
-// in X and Y, so the previews should show the corrections.
-static void checkDistancePage() {
-    setPose(-44.5, -44.84, 180);
-    printPreviews();
-    showDistancePage(24);
-    pros::delay(3000);  // the brain screen averages 2 s, then prints the scale to the terminal
-    turnToAngle(195, 1000);  // 15 degrees off square: every preview should say so
-    printPreviews();
-}
-
 void registerSimAutons() {
-    // RW's list holds 12 and finds autons by name. The route lab goes first so it
-    // always fits; the checks go last and the ones that don't fit are left out.
+    // RW's list holds 12 and finds autons by name: with the route lab added
+    // (it goes first so it always fits), the last one is left out.
     if (std::getenv("ROUTE_SCRIPT")) addAuton("Lab", labRoute);
     // Leaves out "None" (index 0).
     for (int i = 1; i < autonCount; i++) addAuton(autons[i].name, autons[i].run);
     addAuton("Check: resets", checkResets);
-    addAuton("Check: lift and claw", checkLiftAndClaw);
-    addAuton("Check: distance page", checkDistancePage);
 }
 #endif

@@ -11,19 +11,7 @@
 
 extern double field_half_size;  // RW's (its motor-control.cpp): the walls are this far from the centre
 
-namespace {
-
-struct Mount {
-    ResetSensor which;
-    const char* name;
-    pros::Distance* sensor;
-    double x, y;      // offsets from rw-config.cpp, +x right, +y forward
-    double facing;    // RW's sensor angle: 0 front, 90 right, 180 back, 270 left
-    double maxRange;  // inches
-    double scale;
-};
-
-Mount mountOf(ResetSensor which) {
+SensorMount mountOf(ResetSensor which) {
     switch (which) {
         case ResetSensor::Front:
             return {which, "front", &front_sensor, front_sensor_offsetX, front_sensor_offsetY, 0, RESET_MAX_RANGE_IN,
@@ -41,11 +29,12 @@ Mount mountOf(ResetSensor which) {
     }
 }
 
-// The sensor's reading in inches, or a negative number when it sees nothing.
-double readInches(const Mount& m) {
-    std::int32_t mm = m.sensor->get();
+double sensorInches(pros::Distance& sensor) {
+    std::int32_t mm = sensor.get();  // PROS_ERR when unplugged
     return (mm == PROS_ERR || mm <= 0 || mm >= 9999) ? -1 : mm / 25.4;
 }
+
+namespace {
 
 bool still() {
     return std::fabs(odom_speed_ips) < RESET_STILL_IPS && std::fabs(odom_turn_rate_dps) < RESET_STILL_DPS;
@@ -60,7 +49,7 @@ const char* const TOO_FAR = "too far";
 const char* const JUMP = "jump too big";
 
 // The rules that don't depend on the reading.
-const char* blocked(const Mount& m) {
+const char* blocked(const SensorMount& m) {
     if (!m.sensor->is_installed()) return "unplugged";
     if (m.which == ResetSensor::Front && clawClosed()) {
         LiftStatus lift = liftStatus();
@@ -72,7 +61,7 @@ const char* blocked(const Mount& m) {
 
 // The rules that do, for one reading (inches, before the sensor's scale).
 // Fills in axis/newPos when the geometry works, even if the jump check refuses.
-ResetPreview check(const Mount& m, double rawIn) {
+ResetPreview check(const SensorMount& m, double rawIn) {
     ResetPreview p{true, rawIn > 0, rawIn, rawIn * m.scale, false, '-', 0, ""};
     if (const char* why = blocked(m)) {
         p.why = why;
@@ -104,7 +93,7 @@ ResetPreview check(const Mount& m, double rawIn) {
     return p;
 }
 
-void report(const Mount& m, const char* why, double value = NAN, const char* unit = "") {
+void report(const SensorMount& m, const char* why, double value = NAN, const char* unit = "") {
     if (std::isnan(value)) {
         say("Reset %-5s skipped: %s\n", m.name, why);
     } else {
@@ -117,15 +106,15 @@ void report(const Mount& m, const char* why, double value = NAN, const char* uni
 const char* resetSensorName(ResetSensor sensor) { return mountOf(sensor).name; }
 
 ResetPreview previewReset(ResetSensor sensor) {
-    Mount m = mountOf(sensor);
+    SensorMount m = mountOf(sensor);
     if (!m.sensor->is_installed()) return {false, false, -1, -1, false, '-', 0, "unplugged"};
-    return check(m, readInches(m));
+    return check(m, sensorInches(*m.sensor));
 }
 
 static int resetWith(const std::vector<ResetSensor>& sensors) {
-    std::vector<Mount> mounts;
+    std::vector<SensorMount> mounts;
     for (ResetSensor s : sensors) {
-        Mount m = mountOf(s);
+        SensorMount m = mountOf(s);
         if (const char* why = blocked(m)) {
             report(m, why, why == OFF_SQUARE ? offSquare() : NAN, "deg");
         } else {
@@ -137,7 +126,7 @@ static int resetWith(const std::vector<ResetSensor>& sensors) {
     std::uint32_t start = pros::millis();
     while (!still() && pros::millis() - start < static_cast<std::uint32_t>(RESET_SETTLE_MS)) pros::delay(10);
     if (!still()) {
-        for (const Mount& m : mounts) report(m, "robot still moving");
+        for (const SensorMount& m : mounts) report(m, "robot still moving");
         return 0;
     }
 
@@ -147,7 +136,7 @@ static int resetWith(const std::vector<ResetSensor>& sensors) {
     for (int i = 0; i < RESET_SAMPLES; i++) {
         if (i) pros::delay(RESET_SAMPLE_MS);
         for (std::size_t k = 0; k < mounts.size(); k++) {
-            double in = readInches(mounts[k]);
+            double in = sensorInches(*mounts[k].sensor);
             if (in < 0) {
                 blind[k] = true;  // no wall in the beam on at least one reading
             } else {
@@ -158,7 +147,7 @@ static int resetWith(const std::vector<ResetSensor>& sensors) {
 
     int used = 0;
     for (std::size_t k = 0; k < mounts.size(); k++) {
-        const Mount& m = mounts[k];
+        const SensorMount& m = mounts[k];
         if (blind[k]) {
             report(m, "sees nothing on some readings");
             continue;
@@ -202,7 +191,7 @@ int resetNearWalls() {
     double heading = getInertialHeading();
     std::vector<ResetSensor> close;
     for (ResetSensor s : {ResetSensor::Front, ResetSensor::Back, ResetSensor::Left, ResetSensor::Right}) {
-        Mount m = mountOf(s);
+        SensorMount m = mountOf(s);
         double ox = 0, oy = 0;
         localToGlobal(m.x, m.y, heading * M_PI / 180, ox, oy);
         double beam = (heading + m.facing) * M_PI / 180;

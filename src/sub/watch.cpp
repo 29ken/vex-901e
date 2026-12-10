@@ -5,6 +5,7 @@
 #include "claw.hpp"
 #include "resets.hpp"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -37,15 +38,16 @@ constexpr int STOP_SAMPLES = 3;
 constexpr int STOP_SAMPLE_MS = 40;         // the sensors update about every 33 ms
 constexpr double STOP_MAX_SPREAD_IN = 1.5; // the samples have to agree, or something is moving in the beam
 
-struct Mount {
-    const char* name;
-    pros::Distance* sensor;
-    double x, y;     // from the robot's centre: +x right, +y forward
-    double facing;   // 0 front, 90 right, 180 back, 270 left
-    double maxRange;
-    double scale;
-    bool front;
-};
+using Mount = SensorMount;  // resets.hpp
+
+// The four sensors in StopReadings order (front, right, back, left), believed
+// out to `range` inches (`backRange` for the back one).
+std::array<Mount, 4> mountsWithRange(double range, double backRange) {
+    std::array<Mount, 4> mounts{mountOf(ResetSensor::Front), mountOf(ResetSensor::Right), mountOf(ResetSensor::Back),
+                                mountOf(ResetSensor::Left)};
+    for (Mount& m : mounts) m.maxRange = m.which == ResetSensor::Back ? backRange : range;
+    return mounts;
+}
 
 struct Obstacle {
     double x, y, r;
@@ -79,9 +81,10 @@ struct Axis {
     int total = 0;    // since the auton started
 };
 
+// The reading in inches after the sensor's scale, or -1.
 double readInches(const Mount& m) {
-    std::int32_t mm = m.sensor->get();
-    return (mm == PROS_ERR || mm <= 0 || mm >= 9999) ? -1 : mm / 25.4 * m.scale * distance_sensor_scale;
+    double in = sensorInches(*m.sensor);
+    return in < 0 ? -1 : in * m.scale * distance_sensor_scale;
 }
 
 // One sensor, one reading, against the pose the robot had when it was taken.
@@ -89,7 +92,7 @@ double readInches(const Mount& m) {
 // that axis), or 0 with `why` when the reading isn't believed.
 char judge(const Mount& m, const Pose& p, double reading, double turnDps, double& error, const char*& why, double agreeIn = AGREE_IN) {
     if (!m.sensor->is_installed()) { why = "unplugged"; return 0; }
-    if (m.front && clawClosed()) { why = "claw closed"; return 0; }
+    if (m.which == ResetSensor::Front && clawClosed()) { why = "claw closed"; return 0; }
     if (std::fabs(turnDps) > MAX_TURN_DPS) { why = "turning"; return 0; }
     double h = p.heading * M_PI / 180;
     // The sensor's place and where its beam points, in field coordinates.
@@ -107,7 +110,7 @@ char judge(const Mount& m, const Pose& p, double reading, double turnDps, double
     if (predicted > m.maxRange) { why = "too far"; return 0; }
     // The back sensor's lens is 7.95 in up and the toggles 10.7 in: from further
     // out than BACK_MAX_RANGE_IN its beam catches a toggle, if it lands on one.
-    if (!m.front && m.facing == 180 && predicted > BACK_MAX_RANGE_IN) {
+    if (m.which == ResetSensor::Back && predicted > BACK_MAX_RANGE_IN) {
         double along = xWall ? sy + by * predicted : sx + bx * predicted;
         if (std::fabs(along) < TOGGLE_HALF_IN + predicted * std::tan(CONE_HALF_DEG * M_PI / 180)) { why = "toggle in the beam"; return 0; }
     }
@@ -129,12 +132,7 @@ char judge(const Mount& m, const Pose& p, double reading, double turnDps, double
 }
 
 void loop() {
-    Mount mounts[] = {
-        {"front", &front_sensor, front_sensor_offsetX, front_sensor_offsetY, 0, MAX_RANGE_IN, SCALE_FRONT, true},
-        {"right", &right_sensor, right_sensor_offsetX, right_sensor_offsetY, 90, MAX_RANGE_IN, SCALE_RIGHT, false},
-        {"back", &back_sensor, back_sensor_offsetX, back_sensor_offsetY, 180, BACK_MAX_RANGE_IN, SCALE_BACK, false},
-        {"left", &left_sensor, left_sensor_offsetX, left_sensor_offsetY, 270, MAX_RANGE_IN, SCALE_LEFT, false},
-    };
+    const auto mounts = mountsWithRange(MAX_RANGE_IN, BACK_MAX_RANGE_IN);
     Pose history[LAG_TICKS + 1] = {};
     Axis ax, ay;
     int tick = 0;
@@ -194,15 +192,11 @@ void loop() {
 
 StopReadings sensorSampleAtStop() {
     StopReadings r{};
-    pros::Distance* sensors[4] = {&front_sensor, &right_sensor, &back_sensor, &left_sensor};
-    double scale[4] = {SCALE_FRONT, SCALE_RIGHT, SCALE_BACK, SCALE_LEFT};
+    const auto mounts = mountsWithRange(STOP_MAX_RANGE_IN, STOP_MAX_RANGE_IN);
     double got[4][STOP_SAMPLES];
     for (int i = 0; i < STOP_SAMPLES; i++) {
         if (i) pros::delay(STOP_SAMPLE_MS);
-        for (int k = 0; k < 4; k++) {
-            std::int32_t mm = sensors[k]->is_installed() ? sensors[k]->get() : PROS_ERR;
-            got[k][i] = (mm == PROS_ERR || mm <= 0 || mm >= 9999) ? -1 : mm / 25.4 * scale[k] * distance_sensor_scale;
-        }
+        for (int k = 0; k < 4; k++) got[k][i] = readInches(mounts[k]);
     }
     for (int k = 0; k < 4; k++) {
         double lo = 1e9, hi = -1e9;
@@ -219,12 +213,7 @@ StopReadings sensorSampleAtStop() {
 }
 
 int sensorCheckAtStop(const StopReadings& r, const char* where, double keepWithin, double maxJump) {
-    Mount mounts[] = {
-        {"front", &front_sensor, front_sensor_offsetX, front_sensor_offsetY, 0, STOP_MAX_RANGE_IN, SCALE_FRONT, true},
-        {"right", &right_sensor, right_sensor_offsetX, right_sensor_offsetY, 90, STOP_MAX_RANGE_IN, SCALE_RIGHT, false},
-        {"back", &back_sensor, back_sensor_offsetX, back_sensor_offsetY, 180, STOP_MAX_RANGE_IN, SCALE_BACK, false},
-        {"left", &left_sensor, left_sensor_offsetX, left_sensor_offsetY, 270, STOP_MAX_RANGE_IN, SCALE_LEFT, false},
-    };
+    const auto mounts = mountsWithRange(STOP_MAX_RANGE_IN, STOP_MAX_RANGE_IN);
     int moved = 0;
     for (int k = 0; k < 4; k++) {
         const Mount& m = mounts[k];

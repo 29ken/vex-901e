@@ -3,6 +3,7 @@
 #include "rw-config.h"
 #include "claw.hpp"
 #include "lift.hpp"
+#include "resets.hpp"
 #include <atomic>
 #include <cstdarg>
 #include <cstdint>
@@ -24,12 +25,6 @@ std::size_t pendingLen = 0;
 
 double sinceStart() {
     return (pros::millis() - startMs) / 1000.0;
-}
-
-double inches(pros::Distance& sensor) {
-    if (!sensor.is_installed()) return -1;
-    std::int32_t mm = sensor.get();
-    return (mm == PROS_ERR || mm <= 0 || mm >= 9999) ? -1 : mm / 25.4;
 }
 
 // Call with fileMutex held.
@@ -80,7 +75,8 @@ void sampler(void*) {
             if (file) {
                 std::fprintf(file, "P,%.2f,%.2f,%.2f,%.1f,%.0f,%d,%.1f,%.1f,%.1f,%.1f\n", sinceStart(), x_pos, y_pos,
                              getInertialHeading(), lift.sensorOk ? lift.height : -1.0, clawClosed() ? 1 : 0,
-                             inches(front_sensor), inches(right_sensor), inches(back_sensor), inches(left_sensor));
+                             sensorInches(front_sensor), sensorInches(right_sensor), sensorInches(back_sensor),
+                             sensorInches(left_sensor));
                 if (over || disabled) {
                     std::fprintf(file, "E,%.2f,%s\n", sinceStart(), over ? "log: time limit, closed" : "log: robot disabled, closed");
                     closeFile();
@@ -96,8 +92,6 @@ void sampler(void*) {
 }
 
 }  // namespace
-
-bool runLogging() { return open; }
 
 void runLogStart(const char* autonName) {
     const char* dir = logDir();

@@ -25,8 +25,7 @@ inline constexpr std::int8_t LIFT_LEFT  = 9;
 inline constexpr std::int8_t LIFT_RIGHT = -1;
 
 // Ratchet motor (drives the toggle flapper, and the winch one way: see
-// toggle.hpp) and the optical sensor that looks at the field toggle. 0 = not
-// plugged in yet. TODO: practice
+// toggle.hpp). 0 = not plugged in yet.
 // Positive power on the ratchet motor must be the way its pawls catch; if a
 // flip moves the lift instead of the flapper, make RATCHET_MOTOR negative.
 inline constexpr std::int8_t RATCHET_MOTOR = 10;

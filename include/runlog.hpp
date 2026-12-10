@@ -26,8 +26,6 @@ void runLogStart(const char* autonName);
 // Ends it and closes the file. Also happens by itself RUN_LOG_MAX_S after the
 // start, or when the robot is disabled, so a run cut short is still saved.
 void runLogStop();
-// True while a log file is open.
-bool runLogging();
 
 // Prints to the terminal like printf, and into the run log when one is open.
 // The auton and subsystem code prints through this.

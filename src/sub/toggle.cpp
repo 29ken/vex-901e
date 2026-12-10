@@ -51,13 +51,9 @@ static void stopFlapper() {
 }
 
 // Runs the ratchet motor in reverse (flapper only) to a rest angle at least
-// minTravel degrees on. False if the motor isn't wired or the flapper didn't
-// get there in time.
+// minTravel degrees on. False if the flapper didn't get there in time. Only
+// call it with the motor wired.
 static bool turnFlapper(double minTravel) {
-    if (!motor) {
-        pros::delay(TOGGLE_FLIP_MS);
-        return false;
-    }
     flipping = true;
     motor->move(-TOGGLE_FLIP_POWER);
     bool ok = false;

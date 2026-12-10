@@ -1,4 +1,5 @@
 #pragma once
+#include "api.h"
 #include <initializer_list>
 
 // Distance-sensor position resets for autons. Each call waits for the robot to
@@ -12,6 +13,20 @@
 // Needs field-centred coordinates (setPose() with the walls at +-70.25 in).
 
 enum class ResetSensor { Front, Back, Left, Right };
+
+// One distance sensor and where it sits on the robot.
+struct SensorMount {
+    ResetSensor which;
+    const char* name;
+    pros::Distance* sensor;
+    double x, y;      // offsets from rw-config.cpp, +x right, +y forward
+    double facing;    // RW's sensor angle: 0 front, 90 right, 180 back, 270 left
+    double maxRange;  // inches
+    double scale;
+};
+SensorMount mountOf(ResetSensor which);
+// A sensor's reading in inches before its scale, or -1 when it sees nothing or is unplugged.
+double sensorInches(pros::Distance& sensor);
 
 // True if it corrected X or Y.
 bool resetFrom(ResetSensor sensor);

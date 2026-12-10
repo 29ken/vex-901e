@@ -169,31 +169,18 @@ double knob(const char* name, double fallback);
 Pt at(Pt p);
 double turned(double heading);
 int msFor(double inches);
-double distanceTo(Pt fieldPoint);
-Pt clawStop(Pt target, double extra = 0);
-extern std::uint32_t stepStart;  // when the last step ended (step() prints the time since)
 void step(const char* what);
 void aimAt(Pt fieldPoint);
 void driveToField(Pt p, double volts = 12);
 
 // ---- moves.cpp: stop-and-turn moves ----------------------------------------------
-extern bool turnOnSpotNext;
 void startAtToggle(Pt centre, double heading, double firstLift = LIFT_ALLIANCE_GOAL, bool rollOff = true);
-void aimIfNeeded(Pt t, double maxOff);
-bool roomToTurn(Pt p, const Keepout* besides);
-bool detour(Pt to, Pt& via);
-void aroundObstacles(Pt to);
-double liftLeft(double target, double near);
-void waitLiftNear(double target, double near, int timeout_ms);
-void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear);
 void grab(Pt piece, const char* name, double nextLift = LIFT_CARRY);
 void settle();
-void backOffToTurn(Pt goal);
 void score(Pt goal, double liftHeight, const char* name);
 
 // ---- moves.cpp: wall stacks ------------------------------------------------------
 extern double wallAimNext, wallApproachNext, wallLineupSkipNext;  // for the next wall stack only
-extern bool stackMayBeBehind;
 void grabWallStack(Pt stack, double faceWall, int fromSide, const char* name, double nextLift = LIFT_CARRY,
                    bool flow = false, std::vector<Via> via = {}, bool backOut = true, bool approach = true);
 
@@ -218,12 +205,7 @@ struct DriveLimits {
 };
 
 double curve(const std::vector<Via>& pts, bool reverse, bool stop, double topIps);
-double topSpeedForLift(double length, double liftTarget, double near);
-double legLength(Pt fromRed, const std::vector<Via>& pts);
 void take(Pt piece, const char* name, double nextLift, std::vector<Via> via = {});
-int resetAtStop();
-double clawFromGoal(Pt goalRed);
-void seatReset(Pt goalRed, double miss);
 void scoreOn(Pt goal, double liftHeight, const char* name, std::vector<Via> via = {});
 void backAway(double straight, std::vector<Via> then = {});
 

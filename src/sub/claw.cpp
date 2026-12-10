@@ -16,7 +16,6 @@ static pros::Mutex mutex;
 static bool closed = false;
 static std::atomic<bool> armed{false};
 static std::atomic<bool> autoArm{false};  // autograbAuto()
-static std::atomic<std::uint32_t> grabs{0};  // autograb closings, for clawGrabWhenSeen()
 // The odometry trigger of autograbArmNear(): off while nearRadius is 0.
 static std::atomic<double> nearX{0}, nearY{0}, nearRadius{0};
 static std::atomic<double> liftAfter{-1};
@@ -58,7 +57,6 @@ static void loop() {
                 setClaw(true);
                 how = seen ? 's' : 'o';
                 whenMs = pros::millis();
-                grabs++;  // before disarming, so clawGrabWhenSeen() sees it when it wakes
                 nearRadius = 0;
                 armed = false;
                 double up = liftAfter;
@@ -121,7 +119,6 @@ void autograbArmNear(double x, double y, double radius_in, double lift_after) {
 
 char autograbHow() { return how; }
 unsigned autograbWhenMs() { return whenMs; }
-bool autograbArmed() { return armed; }
 
 bool autograbWait(int timeout_ms) {
     std::uint32_t start = pros::millis();
@@ -130,15 +127,4 @@ bool autograbWait(int timeout_ms) {
     }
     armed = false;
     return clawClosed();
-}
-
-bool clawGrabWhenSeen(int timeout_ms) {
-    std::uint32_t before = grabs;
-    std::uint32_t start = pros::millis();
-    armed = true;
-    while (armed && pros::millis() - start < static_cast<std::uint32_t>(timeout_ms)) {
-        pros::delay(10);
-    }
-    armed = false;
-    return grabs != before;
 }

@@ -54,11 +54,6 @@ static double scaleFor(int i, double rawIn) {
     return steady && nearTape ? tapeInches / average : 0;
 }
 
-void showDistancePage(int tape) {
-    tapeInches = tape;
-    page = Page::Distance;
-}
-
 static void drawDistance() {
     pros::lcd::print(0, "DISTANCE  tape %d in (L/R)  mid: back", tapeInches);
     for (int i = 0; i < 4; i++) {
