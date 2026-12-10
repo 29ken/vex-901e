@@ -46,7 +46,8 @@ runs to be off, and tune from there.
         if that changes, change the gearset in `src/sub/lift.cpp`.
 - [ ] **First motor test at low power:** `TEST_VOLTAGE_MV` in
       `include/config.hpp` caps every motor (3000 = 3 V of 12). Sticks drive,
-      L1/L2 lift, Down arrow lift to 0, R2 (held) spins the flaps. The brain screen
+      L1/L2 lift (the ratchet motor helps on the way up), Down arrow lift to 0,
+      R1 or R2 (held) spins the flaps. The brain screen
       shows "TEST" while it is on. **Set it back to 0 afterwards.**
 - [ ] **Ratchet check, robot off:** raise the lift by hand: the toggle flapper
       should stay still (pawls clicking). Lower it by hand: the flapper should

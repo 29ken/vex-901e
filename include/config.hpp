@@ -10,7 +10,7 @@
 inline constexpr int TEST_VOLTAGE_MV = 3000;
 
 // Claw piston (3-wire port letter) and the autograb distance sensor under it.
-inline constexpr char CLAW_PORT = 'B';
+inline constexpr char CLAW_PORT = 'H';
 inline constexpr std::int8_t AUTOGRAB_SENSOR = 3;
 // Autograb closes the claw once something is closer than this (mm).
 inline constexpr int AUTOGRAB_MM = 51;

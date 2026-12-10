@@ -29,7 +29,7 @@ PROS calls four functions in `src/main.cpp`:
 |---|---|---|
 | Power-on | `initialize()` | Sets the motor voltage cap, then starts every subsystem: drive, lift, claw, toggle, MCL, brain screen, controller screen. Each subsystem runs its own background task from then on. |
 | Autonomous | `autonomous()` | Turns the driver's automatic claw off and calls `runAuton()`, which runs the auton picked on the brain or controller. |
-| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, L1/L2 and Down to the lift, B to the claw, R2 to the toggle flaps. |
+| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, L1/L2 and Down to the lift, B to the claw, R1/R2 to the toggle flaps. |
 | Disabled | `disabled()`, `competition_initialize()` | Empty. |
 
 Background tasks, all started from `initialize()`:
@@ -54,7 +54,7 @@ Background tasks, all started from `initialize()`:
 | L1 / L2 (held) | Lift up / down |
 | Down arrow | Lift back to 0 (the bottom) by itself; L1 or L2 takes over |
 | B | Open or close the claw by hand. It normally closes by itself on a piece. |
-| R2 (held) | Spin the toggle flaps |
+| R1 or R2 (held) | The toggle flaps spin for as long as it is held |
 
 **Controller, menu**
 
@@ -207,7 +207,8 @@ explains the ratchet and what to check on the robot.
 | Function | What it does |
 |---|---|
 | `flapAngle()` | Where the flaps are: degrees turned since the program started (180 = half a turn, 360 = back where they started). |
-| `spinFlaps(power)` | Spins the flaps: 127 full speed, 0 stops (R2). |
+| `spinFlaps(power)` | Spins the flaps: 127 full speed, 0 stops (R1 or R2 held). |
+| `ratchetHelpLift(liftPower)` | Called by the lift, not by hand: whenever the lift goes up, the ratchet motor runs forward and helps it; otherwise it coasts. |
 | `initToggle()` | Set-up, once at power-on: zeroes the encoder. |
 
 An auton's toggle flip is `flipToggle()` in `src/auton/moves.cpp`, built from those two.

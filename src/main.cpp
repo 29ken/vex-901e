@@ -85,8 +85,9 @@ void opcontrol() {
             clawToggle();
         }
 
-        // 4. Toggle (include/toggle.hpp). R2, held: spins the flaps.
-        spinFlaps(master.get_digital(pros::E_CONTROLLER_DIGITAL_R2) ? 127 : 0);
+        // 4. Toggle (include/toggle.hpp). R1 or R2: the flaps spin for as long as it is held.
+        bool spin = master.get_digital(pros::E_CONTROLLER_DIGITAL_R1) || master.get_digital(pros::E_CONTROLLER_DIGITAL_R2);
+        spinFlaps(spin ? 127 : 0);
 
         pros::delay(10);  // inside da loop
     }

@@ -1,6 +1,7 @@
 #include "toggle.hpp"
 #include "main.h"
 #include "config.hpp"
+#include <atomic>
 #include <cmath>
 
 static pros::Motor motor(RATCHET_MOTOR,
@@ -20,4 +21,17 @@ double flapAngle() {
     return -motorDegrees / RATCHET_TURNS_PER_FLAP_TURN;  // the motor runs in reverse to spin the flaps
 }
 
-void spinFlaps(int power) { motor.move(-power); }
+// The one motor has two jobs. Spinning the flaps (reverse) comes first; when
+// they aren't being spun it helps the lift up (forward), and otherwise coasts.
+static std::atomic<int> flapPower{0}, liftHelp{0};
+static void drive() { motor.move(flapPower ? -flapPower : liftHelp.load()); }
+
+void spinFlaps(int power) {
+    flapPower = power;
+    drive();
+}
+
+void ratchetHelpLift(int liftPower) {
+    liftHelp = liftPower > 0 ? liftPower : 0;
+    drive();
+}
