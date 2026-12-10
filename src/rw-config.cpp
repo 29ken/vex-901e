@@ -1,4 +1,5 @@
 #include "rw-config.h"
+#include "config.hpp"
 
 // ============================================================================
 // DEVICES
@@ -24,7 +25,15 @@ pros::Rotation horizontal_tracker(7);
 pros::Rotation vertical_tracker(6);
 
 // Distance reset sensors (give unused ones any free port)
-pros::Distance front_sensor(21);  // NOT ON THE ROBOT: RW's library needs the name. 21 is free
+// The front sensor is the claw's autograb sensor (AUTOGRAB_SENSOR in config.hpp):
+// the same port, read by the claw to close on a piece and by the MCL as its
+// front sensor. The simulator keeps it on a port of its own, so its claw
+// still can't see pieces.
+#ifdef RW_SIM_PROS
+pros::Distance front_sensor(21);
+#else
+pros::Distance front_sensor(AUTOGRAB_SENSOR);
+#endif
 pros::Distance left_sensor(2);
 pros::Distance right_sensor(8);
 pros::Distance back_sensor(20);
@@ -76,7 +85,7 @@ double vertical_tracker_diameter = 2.125;
 // the claw), left and right 4.20", back 7.95" (flipped, port toward the robot's
 // right; the ratchet/brace joint next to it is reversed to make room). Every
 // beam is clear of the robot for 30".
-double front_sensor_offsetX = 0.0;
+double front_sensor_offsetX = 0.0;   // the claw's sensor. TODO: confirm both against the robot
 double front_sensor_offsetY = 2.91;
 
 double left_sensor_offsetX = -3.96;

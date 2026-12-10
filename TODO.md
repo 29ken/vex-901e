@@ -168,13 +168,15 @@ Brain screen, middle button = Distance page.
 
 - [ ] Each sensor: park its lens a tape-measured distance from a wall (set the
       distance with left/right), robot square to the wall, wait 2 s. Paste its
-      "x" number into `include/mcl.hpp`: `SCALE_RIGHT` / `BACK` / `LEFT`
+      "x" number into `include/mcl.hpp`: `SCALE_RIGHT` / `BACK` / `LEFT` /
+      `FRONT`
       (the terminal prints the line ready to paste).
 - [ ] Offsets: put the robot at a known spot and check the page's x/y. If it
       is off, the sensor offsets in `rw-config.cpp` are wrong.
 - [ ] **When the sensors are used**: all through every auton, by our own MCL
       (`include/mcl.hpp`, never run on the robot). It reads the right, back
-      and left sensors while the robot drives and eases x and y toward what
+      and left sensors, and the claw's sensor as the front one (claw open
+      only), while the robot drives and eases x and y toward what
       they say, a fraction of an inch at a time. It knows the walls and goals
       (to measure from) and the loaders, wall stacks, loose Cup+Pins and
       toggles (in the way until taken). The goal seat, wall contact and

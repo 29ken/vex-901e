@@ -22,7 +22,7 @@ static Page page = Page::Main;
 // Left/right set the tape distance.
 static int tapeInches = 24;
 static constexpr std::size_t AVERAGE_OVER = 40;  // readings, one per 50 ms loop = 2 s
-static constexpr const char* SCALE_NAMES[DISTANCE_SENSORS] = {"SCALE_RIGHT", "SCALE_BACK", "SCALE_LEFT"};
+static constexpr const char* SCALE_NAMES[DISTANCE_SENSORS] = {"SCALE_RIGHT", "SCALE_BACK", "SCALE_LEFT", "SCALE_FRONT"};
 static std::deque<double> recent[DISTANCE_SENSORS];  // raw readings, inches
 static double printedScale[DISTANCE_SENSORS] = {};
 
@@ -85,7 +85,6 @@ static void drawDistance() {
             printedAt[i] = now;
         }
     }
-    pros::lcd::print(4, "");
     pros::lcd::print(5, "X %.2f  Y %.2f  H %.1f", x_pos, y_pos, getInertialHeading());
     pros::lcd::print(6, "Park one lens the tape distance from a");
     pros::lcd::print(7, "wall, square; its x = scale (mcl.hpp)");

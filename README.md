@@ -38,7 +38,7 @@ Background tasks, all started from `initialize()`:
 |---|---|---|
 | Lift | `src/sub/lift.cpp` | Drives the lift motors toward the height asked for, with limits at both ends. |
 | Claw | `src/sub/claw.cpp` | Watches the claw's distance sensor and closes the claw when a piece is in it. |
-| MCL | `src/sub/mcl.cpp` | During an auton, corrects the robot's x and y from the three distance sensors. |
+| MCL | `src/sub/mcl.cpp` | During an auton, corrects the robot's x and y from the four distance sensors. |
 | Brain screen | `src/sub/brain_screen.cpp` | Auton picker, motor temperatures, position, the Distance page. |
 | Controller screen | `src/sub/controller_screen.cpp` | Match clock, battery, motor health, the menu. |
 | Run log | `src/sub/runlog.cpp` | During an auton, saves the run to the SD card. |
@@ -142,7 +142,7 @@ bottom limit.
 | Lift, claw, ratchet motor ports; lift heights; driving feel; the test voltage cap (`TEST_VOLTAGE_MV`, **set to 0 before a match**) | `include/config.hpp` |
 | Lift tuning (gain, limits, slow zones) | `include/lift.hpp` |
 | Toggle flapper tuning | `include/toggle.hpp` |
-| Distance sensor scales (`SCALE_RIGHT` / `BACK` / `LEFT`) | `include/mcl.hpp` |
+| Distance sensor scales (`SCALE_RIGHT` / `BACK` / `LEFT` / `FRONT`) | `include/mcl.hpp` |
 | MCL tuning | top of `src/sub/mcl.cpp` |
 | Robot size, field positions, auton speeds | `src/auton/auton.hpp` and the constants in `src/auton/moves.cpp` |
 
@@ -244,7 +244,7 @@ See [How the robot knows where it is](#how-the-robot-knows-where-it-is).
 | `initMcl()` | Starts the background task. |
 | `mclEnable(on)` | On at the start of an auton (puts every piece back on its map), off at the end (prints a one-line summary). |
 | `mclTaken(x, y)` | Tells it the robot has taken the piece at that field point, so it no longer blocks a sensor. |
-| `distanceSensor(i)` | Sensor `i` (0 right, 1 back, 2 left): its name, where it sits on the robot, which way it faces, its scale. |
+| `distanceSensor(i)` | Sensor `i` (0 right, 1 back, 2 left, 3 front): its name, where it sits on the robot, which way it faces, its scale. |
 | `sensorInches(sensor)` | A sensor's reading in inches, or -1 if it sees nothing or is unplugged. |
 | `uniform()`, `gaussian(sigma)` | Internal. Random numbers. |
 | `spreadAround(x, y)` | Internal. Places all 150 guesses around a position. |
@@ -384,8 +384,9 @@ except Skills.
 2. **Contact resets.** When the robot is pressed on something whose place is
    known, the position is set from it outright: seated on a goal after scoring,
    front on a wall holding a wall stack, back flat on a wall at a toggle.
-3. **MCL.** Between those, the right, back and left distance sensors keep x
-   and y from drifting. The heading is always the IMU's.
+3. **MCL.** Between those, the right, back and left distance sensors, and the
+   claw's sensor looking forward while the claw is open, keep x and y from
+   drifting. The heading is always the IMU's.
 
 How the MCL works: 150 guesses of where the robot is move along with the
 odometry. Each new sensor reading makes the guesses that explain it count for
