@@ -1,6 +1,6 @@
 # 901E practice plan (V4 robot)
 
-Branch `v4-ken` on GitHub (`main` is untouched). Work down the page in order:
+Branch `main` on GitHub (`v4-ken` is merged into it). Work down the page in order:
 each step needs the ones before it. "Paste into" says which line of code a measured
 number replaces. Re-upload after each block of pasted numbers.
 
@@ -35,7 +35,7 @@ runs to be off, and tune from there.
 
 ## 1. Ports and a first check (15 min)
 
-- [ ] Plug everything in and fill in the port numbers:
+- [x] Plug everything in and fill in the port numbers:
       - `src/rw-config.cpp`: drive motors, IMU (14), the four
         distance sensors.
       - `include/config.hpp`: lift motors, `CLAW_PORT`, `AUTOGRAB_SENSOR`.
