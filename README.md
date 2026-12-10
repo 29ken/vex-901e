@@ -180,7 +180,8 @@ starts: that position is 0.
 | `liftHome()` | Brings the lift back to 0 (the Down arrow). |
 | `liftPosition()` | Where the lift is now, from the motor encoders. |
 | `initLift()` | Set-up, once at power-on: zeroes the encoders and starts the lift's task. |
-| `powerNow(...)`, `loop()` | Internal. The task: every 10 ms works out the power (hand power, or proportional to the distance left to the point) and sends it. Never drives down below `LIFT_BOTTOM`; a move gives up after 3 s. |
+| `powerNow(...)`, `loop()` | Internal. The task: every 10 ms works out the power (hand power, or proportional to the distance left to the point) and sends it. Never drives down below `LIFT_BOTTOM`; a move gives up after 3 s. If the lift is driven up hard and the motors stop turning for a quarter second, it cuts the power, remembers that point as the top and refuses to go up past it again (so the winch axle isn't bent). |
+| `liftRpm()` | Internal. How fast the lift motors are turning. |
 
 ### Claw: `include/claw.hpp`, `src/sub/claw.cpp`
 

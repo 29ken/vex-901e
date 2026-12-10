@@ -312,10 +312,14 @@ toggle is ours.
       claw closes before the stack is in, raise the push to 80.
 - [ ] Toggle / ratchet code is written but has never run on the robot.
 - [ ] The `MCL: ...` lines from a few auton runs (section 4).
-- [ ] The lift has no slow-down or learned stop at the top any more, and
-      coming down at speed it coasts a few degrees past `LIFT_BOTTOM`. Check
-      the string doesn't start winding the wrong way at the bottom, and don't
-      hold L1 into the top stop.
+- [ ] **Lift top**: hold L1 into the top once. Within a quarter second the lift
+      should cut out, the terminal prints `Lift: the winch stopped turning at
+      N`, and L1 does nothing above 15 below that (L2 still works). If it cuts
+      out part-way up with a heavy load, raise `LIFT_STALL_MS` in
+      `include/lift.hpp`. A snag part-way up is taken for the top until the
+      program restarts.
+- [ ] Coming down at speed the lift coasts a few degrees past `LIFT_BOTTOM`:
+      check the string doesn't start winding the wrong way at the bottom.
 
 ## Known limits
 
