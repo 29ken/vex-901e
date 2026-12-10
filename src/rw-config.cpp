@@ -78,23 +78,21 @@ double vertical_tracker_diameter = 2.125;
 // double front_sensor_offsetY = 6.5;
 // For the X offset, a negative value indicates that the sensor is located on the left side of the robot, while a positive value indicates that it is on the right side.
 
-// From the V4 CAD ("V4 Distance Sensors", 2026-11-23), measured to the centre of
-// each sensor's lens window (it sits 0.26" off the sensor's middle) from the
-// middle of the four drive wheels, which is the point RW's odometry tracks with
-// no tracking wheels. Front is the claw end. Lens heights: front 2.19" (under
-// the claw), left and right 4.20", back 7.95" (flipped, port toward the robot's
-// right; the ratchet/brace joint next to it is reversed to make room). Every
-// beam is clear of the robot for 30".
-double front_sensor_offsetX = 0.0;   // the claw's sensor. TODO: confirm both against the robot
-double front_sensor_offsetY = 2.91;
+// Given by the team (2026-12-10): from the robot's centre (the middle of
+// the four drive wheels, the point RW's odometry tracks) to each sensor.
+// X: + is right. Y: + is toward the claw end, - toward the toggle end.
+// Heights off the floor: right and left 4.20", back 8.95", front (the claw's
+// sensor) 4.25".
+double front_sensor_offsetX = 0.0;   // the claw's sensor, on the centre line
+double front_sensor_offsetY = 4.28;
 
 double left_sensor_offsetX = -3.96;
-double left_sensor_offsetY = -0.51;
+double left_sensor_offsetY = -0.25;
 
 double right_sensor_offsetX = 3.96;
-double right_sensor_offsetY = -0.51;
+double right_sensor_offsetY = -0.25;
 
-double back_sensor_offsetX = -2.76;
+double back_sensor_offsetX = 2.50;
 double back_sensor_offsetY = -1.91;
 
 // ============================================================================

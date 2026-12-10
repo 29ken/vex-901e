@@ -41,7 +41,7 @@ constexpr double MAX_TURN_DPS = 150;          // old readings are least use whil
 constexpr double MAX_OFF_SQUARE_DEG = 12;     // clear walls only echo when the beam is near square to them
 constexpr double CONE_TAN = 0.25;             // the beam's half-width, about 14 degrees
 constexpr double EDGE_IN = 1;                 // a beam this close to a thing's edge might or might not catch it
-constexpr double BACK_TOGGLE_RANGE_IN = 12;   // further out, the back sensor's beam catches a toggle
+constexpr double BACK_TOGGLE_RANGE_IN = 7.5;  // further out, the back sensor's beam catches a toggle
 constexpr double TOGGLE_HALF_IN = 12.9;       // a toggle is 25.8 in long, centred on its wall
 constexpr double NOISE_IN = 0.6, NOISE_PER_IN = 0.02;  // how well a reading has to fit: sensor noise and our own
 constexpr double MISFIT = 0.05;               // what a reading that fits nothing still counts for
@@ -138,7 +138,7 @@ bool plan(const DistanceSensor& m, double x, double y, double heading, double re
     toWall = wallDistance(sx, sy, b.bx, b.by, xWall);
     double offSquare = std::acos(std::fmin(1.0, std::fabs(xWall ? b.bx : b.by))) * 180 / M_PI;
     b.wall = offSquare <= MAX_OFF_SQUARE_DEG;
-    // The back sensor's lens is 7.95 in up and the toggles 10.7 in: from further
+    // The back sensor is 8.95 in up and the toggles 10.7 in: from further
     // out than BACK_TOGGLE_RANGE_IN its beam catches a toggle, if it lands on one.
     if (m.facing == 180 && toWall > BACK_TOGGLE_RANGE_IN) {
         double alongWall = xWall ? sy + b.by * toWall : sx + b.bx * toWall;
