@@ -77,7 +77,7 @@ void driveToField(Pt p, double volts) {
 void startAtToggle(Pt centre, double heading, double firstLift, bool rollOff) {
     Pt f = at(centre);
     setPose(f.x, f.y, turned(heading));
-    watchEnable(true);  // the distance-sensor watch: logs only
+    mclEnable(true);  // the distance sensors keep x and y right from here on (mcl.hpp)
     stepStart = pros::millis();
     clawGrab();  // the preload goes in the open claw before the match
     flipToggle();
@@ -167,7 +167,7 @@ static void waitLiftNear(double target, double near, int timeout_ms) {
 // Drives so the claw ends on `t` (field coordinates): around anything in the
 // way, then at full speed to FINAL_RUN short and on into the last stretch
 // without stopping, when the lift will be at `liftTarget` by then. If it won't,
-// it stops there instead, tries a distance reset, waits for the lift and goes on.
+// it stops there instead, waits for the lift and goes on.
 static void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear) {
     aroundObstacles(clawStop(t, FINAL_RUN));
     aimIfNeeded(t, TURN_FIRST);
@@ -180,7 +180,6 @@ static void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear) {
         step(flowing ? "drive" : "drive, then wait for the lift");
     }
     if (!flowing) {
-        if (resetNearWalls() > 0) step("reset");
         waitLiftNear(liftTarget, liftNear, 1500);
         step("lift");
         aimIfNeeded(t, 3);
@@ -312,8 +311,6 @@ double wallLineupSkipNext = 0.75;
 // it stops turning there and grabs, with no push. 0 = square up and push.
 // The lab can override it (env WALL_GRAB_ANGLE) to compare.
 constexpr double WALL_GRAB_ANGLE_DEFAULT = 0;
-// Set after a wall stack the claw's sensor didn't confirm (see resetAtStop()).
-static bool stackMayBeBehind = false;
 
 // The squaring curve stops as soon as the robot is within this many degrees of
 // its target heading (0 = let the curve run to its time limit, as before).
@@ -448,8 +445,8 @@ void grabWallStack(Pt stack, double faceWall, int fromSide, const char* name, do
     } else {
         say("Wall contact: not square (heading %.1f), no reset\n", heading);
     }
-    { Pt gone = at(stack); watchTaken(gone.x, gone.y); }
-    stackMayBeBehind = !seen;  // the simulator's sensor never sees it, so there the back sensor sits this stop out
+    // Only if the claw's sensor saw it: a stack left at the wall still blocks the distance sensors.
+    if (seen) { Pt gone = at(stack); mclTaken(gone.x, gone.y); }
     liftTo(nextLift);  // rises while it backs out and turns
     if (backOut) {
         driveTo(-(GAP_TURN - centreOut), msFor(GAP_TURN - centreOut) + 300, true, knob("GAP_VOLTS", GAP_VOLTS));  // slow: an inch too far and it can't turn
@@ -537,29 +534,10 @@ void take(Pt piece, const char* name, double nextLift, std::vector<Via> via) {
     double when = how ? autograbWhenMs() / 1000.0 : pros::millis() / 1000.0;
     clawGrab();  // close anyway, if neither trigger fired
     autograbArm(false);
-    watchTaken(f.x, f.y);
+    mclTaken(f.x, f.y);
     liftTo(nextLift);  // rises on the way to the goal
     step("took it rolling");
     say("Grab %s: %s at %.2f s\n", name, how == 's' ? "sensor saw it" : how == 'o' ? "closed by position" : "closed at the end of the curve", when);
-}
-
-// Distance-sensor resets at the stops a route already makes (on a goal, the
-// claw takes CLAW_OPEN_MS to open anyway). Tries the sensors that should see a
-// wall from here; each is used only if the robot is within 12 degrees of
-// square to that wall and the reading agrees with where it thinks it is
-// (resets.hpp). Never the front sensor: a goal or piece is in front of it.
-// Not the back one right after a wall stack unless the claw's sensor saw the
-// stack: a stack left at the wall would be read as the wall.
-static int resetAtStop() {
-    std::uint32_t start = pros::millis();
-    int fixed = 0;
-    for (ResetSensor sensor : {ResetSensor::Back, ResetSensor::Left, ResetSensor::Right}) {
-        if (sensor == ResetSensor::Back && stackMayBeBehind) continue;
-        ResetPreview p = previewReset(sensor);
-        if (p.installed && p.ok && resetFrom(sensor)) fixed++;
-    }
-    if (fixed) say("Reset at stop: %d sensor(s), %u ms\n", fixed, static_cast<unsigned>(pros::millis() - start));
-    return fixed;
 }
 
 // Seated on a goal, the robot knows where it is: the claw opening's arms sit
@@ -573,9 +551,6 @@ static int resetAtStop() {
 // is 2.81 in across the flats, 3.22 on the diagonals: 5.82 to 6.23 in).
 constexpr double GOAL_SEAT = 6.0;
 constexpr double SEAT_TRUST = 3.0;
-constexpr double GOAL_SEAT_RESET = 1;  // 0 turns it off
-constexpr double DIST_CHECK_AT_SCORE = 1;  // 0 turns the distance-sensor check at each score off
-constexpr double DIST_KEEP_IN = 1.5;       // a sensor within this of the seat only confirms it
 constexpr double SEAT_PUSH_VOLTS = 3;  // the light press onto the goal while the claw opens
 // How far RW has the claw point from a goal (red coordinates) right now.
 static double clawFromGoal(Pt goalRed) {
@@ -617,34 +592,14 @@ void scoreOn(Pt goal, double liftHeight, const char* name, std::vector<Via> via)
     }
     step("in");
     clawRelease();
-    std::uint32_t opened = pros::millis();
     // While the claw opens, press lightly onto the goal: the follower can stop
     // up to an inch short, and the seat reset is only right once the aligner
     // is against the goal's base. Costs no time.
-    bool seat = knob("SEAT_RESET", GOAL_SEAT_RESET) > 0;
     double arrived = clawFromGoal(goal);
-    if (seat) driveChassis(SEAT_PUSH_VOLTS, SEAT_PUSH_VOLTS);
-    else resetAtStop();  // the distance sensors want the robot still
-    std::uint32_t took = pros::millis() - opened;
-    // Pressed on the goal, read the distance sensors in what is left of the
-    // claw's opening time (no extra time): the same moment the no-tracker
-    // teams reset at. They are checked against the seat below.
-    bool check = seat && knob("DIST_CHECK", DIST_CHECK_AT_SCORE) > 0;
-    const std::uint32_t SAMPLE_MS = 90;  // 3 readings 40 ms apart, with 10 ms to spare
-    if (check && took + SAMPLE_MS < static_cast<std::uint32_t>(CLAW_OPEN_MS)) pros::delay(CLAW_OPEN_MS - SAMPLE_MS - took);
-    StopReadings readings{};
-    if (check) readings = sensorSampleAtStop();
-    took = pros::millis() - opened;
-    if (took < static_cast<std::uint32_t>(CLAW_OPEN_MS)) pros::delay(CLAW_OPEN_MS - took);
-    if (seat) {
-        driveChassis(0, 0);
-        seatReset(goal, arrived);
-        // The seat is the better reference (a fraction of an inch), so a sensor
-        // that agrees with it changes nothing. One that disagrees by more than
-        // DIST_KEEP_IN says the robot isn't really seated: then the sensor wins.
-        if (check) sensorCheckAtStop(readings, name, DIST_KEEP_IN, distance_reset_max_jump);
-    }
-    stackMayBeBehind = false;
+    driveChassis(SEAT_PUSH_VOLTS, SEAT_PUSH_VOLTS);
+    pros::delay(CLAW_OPEN_MS);
+    driveChassis(0, 0);
+    seatReset(goal, arrived);
     step("release");
     say("Scored on %s\n", name);
 }

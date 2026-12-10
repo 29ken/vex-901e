@@ -138,7 +138,6 @@ void skills() {
     step("to the bottom toggle");
     Pt wall = at({-6, -WALL + BACK + 0.5});
     moveToPoint(wall.x, wall.y, -1, msFor(12), true, 6);
-    resetNearWalls();
     flipToggle();
     step("toggle");
     driveTo(OFF_WALL, msFor(OFF_WALL));
@@ -198,7 +197,7 @@ void runAuton() {
     autons[selectedAuton].run();
 #endif
     // Routes end on a chained move, which leaves the motors running: stop.
-    watchEnable(false);
+    mclEnable(false);
     driveChassis(0, 0);
     stopChassis(pros::MotorBrake::hold);
     runLogStop();

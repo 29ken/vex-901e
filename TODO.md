@@ -171,30 +171,31 @@ Brain screen, middle button = Distance page.
 
 - [ ] Each sensor: park its lens a tape-measured distance from a wall (set the
       distance with left/right), robot square to the wall, wait 2 s. Paste its
-      "x" number into `include/resets.hpp`: `SCALE_FRONT` / `BACK` / `LEFT` /
-      `RIGHT` (the terminal prints the line ready to paste).
+      "x" number into `include/mcl.hpp`: `SCALE_RIGHT` / `BACK` / `LEFT`
+      (the terminal prints the line ready to paste).
 - [ ] Offsets: put the robot at a known spot and check the page's x/y. If it
       is off, the sensor offsets in `rw-config.cpp` are wrong.
-- [ ] **When the sensors are used** (copied from how 360H, 2145Z and 3588Y use
-      theirs: robot stopped or pressed on something, square to the walls, one
-      sensor per axis):
-      - Red Left 4, Red Left 5 and the Solo AWP read all four sensors at every
-        score, while the robot is pressed on the goal and the claw opens (no
-        extra time). The goal seat sets the position; a sensor that agrees to
-        within 1.5 in changes nothing, and one that disagrees by 1.5 to 6 in
-        overrides the seat on its axis (the robot wasn't really seated).
-      - The terminal prints a `Dist ...` line per sensor at every score. Save
-        them: "agrees to +0.4 in" is the normal case; "not used (off square)"
-        means the robot scored at an angle, which most scores do.
-      - Readings are used out to 48 in at these stops (those teams use 20 to
-        48 in), and never through a wall stack, loader, goal or toggle that
-        should still be in the beam.
-      - Red Left 3, Red Right 2 and Skills use the older reset at their stops.
-      - RW's MCL stays off: in the simulator it made Red Left 5 miss a wall
-        stack, and RW's own notes say it has only been tried in simulation.
+- [ ] **When the sensors are used**: all through every auton, by our own MCL
+      (`include/mcl.hpp`, never run on the robot). It reads the right, back
+      and left sensors while the robot drives and eases x and y toward what
+      they say, a fraction of an inch at a time. It knows the walls and goals
+      (to measure from) and the loaders, wall stacks, loose Cup+Pins and
+      toggles (in the way until taken). The goal seat, wall contact and
+      back-on-the-wall resets still set the position outright.
+      - Every auton ends with one line on the terminal:
+        `MCL: N readings used, moved the position +x in in x and +y in in y`.
+        Save it from a few runs. A handful of readings means the sensors are
+        mostly being refused; several inches moved means the odometry or a
+        sensor's scale or offset is off.
+      - A line `MCL: back sensor, 3 readings running: y moved +4.0 in` is the
+        position being put right in one go (wheels slipped against a wall).
+        Expected at the toggle back-in; anywhere else, tell Claude.
+      - To switch it off for a test: comment out `mclEnable(true)` in
+        `startAtToggle()` (`src/auton/moves.cpp`).
+      - RW's own MCL stays off: in the simulator it lost a score on Red Left 5.
 - [ ] If the field has clear walls: try each sensor at 6, 12, 24, 36 in and at
       0, 10, 20, 30 degrees off square. Note where readings go wrong and set
-      `RESET_MAX_OFF_SQUARE_DEG` in `resets.hpp` (12 now).
+      `MAX_OFF_SQUARE_DEG` in `src/sub/mcl.cpp` (12 now).
 
 ## 5. Field measurements (15 min)
 
@@ -247,10 +248,6 @@ terminal (it prints each step's time and what the claw sensor saw).
 - [ ] **Red Solo AWP** (sim: ends 14.9 s): last, after Red Left 5 works and
       the drive log has confirmed the faster limits. See "Solo AWP" below.
 - [ ] Blue versions: the same routes turned 180 degrees. Check one.
-- [ ] **Watch log**: every auton prints `Watch ...` lines (what the distance
-      sensors think the position error is). It changes nothing. Save the
-      terminal output of a few runs for Claude: it decides whether sensor
-      corrections can be switched on.
 
 ## 7. Bring back
 
@@ -315,7 +312,7 @@ toggle is ours.
       square (`WALL_SQUARE_EXIT_DEG`), with no push (`WALL_PUSH_MS` 0). If the
       claw closes before the stack is in, raise the push to 80.
 - [ ] Toggle / ratchet code is written but has never run on the robot.
-- [ ] Sensor corrections while driving: the watcher only logs. MCL after that.
+- [ ] The `MCL: ...` lines from a few auton runs (section 4).
 - [ ] The failing lift test (`stops_at_the_bottom` in `test/lift_check.cpp`): coming down at speed, the lift
       coasts about 3 degrees past the bottom limit.
 
