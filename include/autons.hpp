@@ -16,8 +16,6 @@ void runAuton();
 #ifdef RW_SIM_PROS
 // Simulator only (sh sim/run-sim.sh builds with RW_SIM_PROS). The simulator
 // finds autons by name in RW's own list, which the robot doesn't use, so this
-// copies ours into it, plus a few sim-only checks. In src/auton/sim_checks.cpp.
+// copies ours into it. In src/auton/routes.cpp.
 void registerSimAutons();
-// Runs the route script named by the ROUTE_SCRIPT environment variable (the route lab, src/auton/lab.cpp).
-void labRoute();
 #endif

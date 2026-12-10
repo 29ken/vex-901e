@@ -5,7 +5,6 @@
 #include "drivetrain.hpp"
 #include "tuner.hpp"
 #include <algorithm>
-#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <string>
@@ -27,14 +26,12 @@ static constexpr auto BTN_MINUS = pros::E_CONTROLLER_DIGITAL_LEFT;
 
 enum class Phase { Splash, PreMatch, Auton, Driver };
 
-// Calibrate before tuning: the PID tuner trusts odom to know where the robot is.
 enum MenuItem {
     MENU_AUTON, MENU_BRAKES, MENU_TIMER,
-    MENU_CAL_DIST, MENU_CAL_TURN, MENU_TURN_PID, MENU_MOVE_PID,
+    MENU_CAL_DIST, MENU_CAL_TURN,
     MENU_ITEMS
 };
-static const char* MENU_NAMES[] = {"Auton", "Brakes", "Timer",
-                                   "Cal dist", "Cal turn", "Turn PID", "Move PID"};
+static const char* MENU_NAMES[] = {"Auton", "Brakes", "Timer", "Cal dist", "Cal turn"};
 
 struct Health {
     int plugged = 0;
@@ -52,8 +49,7 @@ static const char* queuedRumble = nullptr;
 static std::uint32_t phaseStart = 0;
 static std::uint32_t lastLeft = DRIVER_MS;
 
-// The driver loop reads this too (controllerMenuOpen()), from its own task.
-static std::atomic<bool> menuOpen{false};
+static bool menuOpen = false;
 static int menuItem = MENU_AUTON;
 static std::uint32_t menuTouched = 0;
 
@@ -118,25 +114,6 @@ static void drawSplash(std::uint32_t now) {
     setLine(2, "");
 }
 
-static void drawTuneLine(TuneKind kind, const char* name, const TuneResult& r, Phase phase,
-                         std::uint32_t now) {
-    if (tuning == kind) {
-        setLine(2, "TUNE [%s]", scanner(now).c_str());
-    } else if (r.ok) {
-        // OK = the test moves landed on target. RETRY = run it again, it keeps
-        // adjusting from where it left off.
-        setLine(1, "%-9s%6s", name, r.exact ? "OK" : "RETRY");
-        // Rounded to fit; the brain and terminal have the exact numbers.
-        setLine(2, "P%.3g D%.3g I%.1g", r.kP, r.kD, r.kI);
-    } else if (r.done) {
-        setLine(2, "FAIL %s", r.error);
-    } else if (phase != Phase::Driver) {
-        setLine(2, "%s", center("enable robot", 15).c_str());
-    } else {
-        setLine(2, "%s", center("A: auto-tune", 15).c_str());
-    }
-}
-
 static void drawCalLine(TuneKind kind, const CalResult& r) {
     bool dist = kind == TUNE_CAL_DIST;
     if (tuning == kind) {
@@ -152,7 +129,7 @@ static void drawCalLine(TuneKind kind, const CalResult& r) {
     }
 }
 
-static void drawMenu(Phase phase, std::uint32_t now) {
+static void drawMenu() {
     setLine(0, "MENU %d/%d  X:out", menuItem + 1, MENU_ITEMS);
     setLine(1, "%-8sUP:next", MENU_NAMES[menuItem]);
     switch (menuItem) {
@@ -170,12 +147,6 @@ static void drawMenu(Phase phase, std::uint32_t now) {
             break;
         case MENU_CAL_TURN:
             drawCalLine(TUNE_CAL_TURN, turnCal);
-            break;
-        case MENU_TURN_PID:
-            drawTuneLine(TUNE_TURN, "Turn PID", turnTune, phase, now);
-            break;
-        case MENU_MOVE_PID:
-            drawTuneLine(TUNE_MOVE, "Move PID", moveTune, phase, now);
             break;
     }
 }
@@ -255,35 +226,26 @@ static Phase currentPhase(std::uint32_t sinceBoot) {
     return Phase::Driver;
 }
 
-// On the tuning items A starts, confirms, or does nothing while busy, and
-// LEFT cancels.
-static void tuneButton(int item, int step, Phase phase) {
+// On the calibration items A starts, then confirms, and LEFT cancels.
+static void calButton(int item, int step) {
     if (step < 0) {
         if (tuning != TUNE_NONE) cancelTune();
         return;
     }
-    if (tuning == TUNE_CAL_DIST || tuning == TUNE_CAL_TURN) {
+    if (tuning != TUNE_NONE) {
         confirmCal();
-    } else if (tuning != TUNE_NONE) {
-        return;
     } else if (item == MENU_CAL_DIST) {
         startDistCal();
-    } else if (item == MENU_CAL_TURN) {
-        startTurnCal();
-    } else if (phase != Phase::Driver) {
-        return;  // motors ignore commands while disabled, so a tune would just time out
-    } else if (item == MENU_TURN_PID) {
-        startTurnTune();
     } else {
-        startMoveTune();
+        startTurnCal();
     }
     rumble(".");
 }
 
 // A steps forward, LEFT steps back.
-static void change(int item, int step, Phase phase, std::uint32_t now) {
+static void change(int item, int step, std::uint32_t now) {
     if (item >= MENU_CAL_DIST) {
-        tuneButton(item, step, phase);
+        calButton(item, step);
         return;
     }
 
@@ -302,8 +264,6 @@ static void change(int item, int step, Phase phase, std::uint32_t now) {
     }
     rumble(".");
 }
-
-bool controllerMenuOpen() { return menuOpen; }
 
 static void handleButtons(Phase phase, std::uint32_t now) {
     bool menu  = controller_1.get_digital_new_press(BTN_MENU);
@@ -326,15 +286,15 @@ static void handleButtons(Phase phase, std::uint32_t now) {
 
     if (menuOpen) {
         if (next) menuItem = (menuItem + 1) % MENU_ITEMS;
-        if (plus) change(menuItem, +1, phase, now);
-        if (minus) change(menuItem, -1, phase, now);
+        if (plus) change(menuItem, +1, now);
+        if (minus) change(menuItem, -1, now);
         if (menu || next || plus || minus || tuning != TUNE_NONE) menuTouched = now;
         // Never leave the menu covering the match clock.
         if (now - menuTouched > MENU_TIMEOUT_MS) menuOpen = false;
     } else if (phase == Phase::PreMatch) {
         // Before a match the auton is the only thing worth changing, so skip the menu.
-        if (plus) change(MENU_AUTON, +1, phase, now);
-        if (minus) change(MENU_AUTON, -1, phase, now);
+        if (plus) change(MENU_AUTON, +1, now);
+        if (minus) change(MENU_AUTON, -1, now);
     }
 }
 
@@ -402,15 +362,12 @@ static void loop() {
                 break;
             }
         }
-        if (menuOpen) drawMenu(phase, now);
+        if (menuOpen) drawMenu();
 
-        // Two taps when a tune or calibration lands, one long buzz when it doesn't.
+        // Two taps when a calibration lands, one long buzz when it doesn't.
         static TuneKind lastTuning = TUNE_NONE;
         if (lastTuning != TUNE_NONE && tuning == TUNE_NONE) {
-            bool landed = lastTuning == TUNE_TURN     ? turnTune.exact
-                        : lastTuning == TUNE_MOVE     ? moveTune.exact
-                        : lastTuning == TUNE_CAL_DIST ? distCal.done
-                                                      : turnCal.done;
+            bool landed = lastTuning == TUNE_CAL_DIST ? distCal.done : turnCal.done;
             rumble(landed ? ". ." : "-");
         }
         lastTuning = tuning;

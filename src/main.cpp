@@ -7,7 +7,7 @@
 #include "tuner.hpp"
 #include "screens.hpp"
 #include "claw.hpp"
-#include "watch.hpp"
+#include "mcl.hpp"
 #include "toggle.hpp"
 
 // Caps every motor at TEST_VOLTAGE_MV (config.hpp). At 0 it sets the full
@@ -28,7 +28,7 @@ void initialize() {
     initLift();
     initClaw();
     initToggle();
-    initWatch();
+    initMcl();
     startBrainScreen();
     startControllerScreen();
 #ifdef RW_SIM_PROS

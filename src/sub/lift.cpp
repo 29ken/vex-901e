@@ -1,6 +1,5 @@
 #include "lift.hpp"
 #include "runlog.hpp"
-#include "toggle.hpp"
 #include <cmath>
 #include <cstdio>
 #include <mutex>
@@ -39,7 +38,6 @@ static double liftRpm() {
 
 static void loop() {
     bool saidTop = false, saidMissing = false;
-    double lastZero = control.zero;
     while (true) {
         double raw;
         bool ok = readSensor(raw);
@@ -48,13 +46,13 @@ static void loop() {
         int power;
         {
             std::lock_guard<pros::Mutex> hold(mutex);
-            // L1/L2 held at the buzzer doesn't carry into the next period. Preset
+            // L1/L2 held at the buzzer doesn't carry into the next period. liftTo()
             // moves still wait out the disable.
             if (disabled) control.manual(0);
             if (ok) {
                 power = control.update(raw, rpm, !disabled, pros::millis());
             } else {
-                // No encoder: presets and the bottom limit can't work, but hand control still does.
+                // No encoder: liftTo() and the bottom limit can't work, but hand control still does.
                 if (control.mode != LiftControl::MANUAL) control.mode = LiftControl::IDLE;
                 power = control.mode == LiftControl::MANUAL ? control.manualPower : 0;
             }
@@ -63,12 +61,8 @@ static void loop() {
                 say("Lift top found at %.0f\n", control.height(control.top.position));
                 saidTop = true;
             }
-            if (control.zeroed && control.zero != lastZero) {
-                say("Lift re-zeroed\n");
-                lastZero = control.zero;
-            }
             if (control.stoppedShort > 0) {
-                say("Lift stopped %.0f short of a preset: either that preset is above the "
+                say("Lift stopped %.0f short of its target: either that height is above the "
                             "top, or the lift needs a higher LIFT_MIN_POWER\n",
                             control.stoppedShort);
                 control.stoppedShort = 0;
@@ -79,7 +73,6 @@ static void loop() {
             }
         }
         lift.move(power);
-        ratchetWithLift(power);  // the ratchet motor shares the winch (toggle.hpp)
         pros::delay(10);
     }
 }
@@ -106,27 +99,6 @@ void liftManual(int power) {
     control.manual(power);
 }
 
-void liftNextPreset() {
-    double raw;
-    if (!readSensor(raw)) return;
-    std::lock_guard<pros::Mutex> hold(mutex);
-    control.nextPreset(raw, pros::millis());
-}
-
-void liftDown() {
-    double raw;
-    if (!readSensor(raw)) return;
-    std::lock_guard<pros::Mutex> hold(mutex);
-    control.down(raw, pros::millis());
-}
-
-void liftDownButton(bool held) {
-    double raw;
-    if (!readSensor(raw)) return;
-    std::lock_guard<pros::Mutex> hold(mutex);
-    control.downButton(held, raw, pros::millis());
-}
-
 void liftTo(double height) {
     double raw;
     if (!readSensor(raw)) return;
@@ -137,19 +109,6 @@ void liftTo(double height) {
 bool liftMoving() {
     std::lock_guard<pros::Mutex> hold(mutex);
     return control.mode == LiftControl::TARGET;
-}
-
-bool liftWait(int timeout_ms) {
-    std::uint32_t start = pros::millis();
-    while (liftMoving() && pros::millis() - start < static_cast<std::uint32_t>(timeout_ms)) {
-        pros::delay(10);
-    }
-    double raw;
-    if (!readSensor(raw)) return false;
-    std::lock_guard<pros::Mutex> hold(mutex);
-    if (control.mode == LiftControl::TARGET) return false;  // still going: timed out
-    // The bottom limit stops it LIFT_BOTTOM above 0, which counts as there.
-    return control.zeroed && std::fabs(control.target - control.height(raw)) <= LIFT_TOLERANCE;
 }
 
 LiftStatus liftStatus() {

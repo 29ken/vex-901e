@@ -51,13 +51,9 @@ static void stopFlapper() {
 }
 
 // Runs the ratchet motor in reverse (flapper only) to a rest angle at least
-// minTravel degrees on. False if the motor isn't wired or the flapper didn't
-// get there in time.
+// minTravel degrees on. False if the flapper didn't get there in time. Only
+// call it with the motor wired.
 static bool turnFlapper(double minTravel) {
-    if (!motor) {
-        pros::delay(TOGGLE_FLIP_MS);
-        return false;
-    }
     flipping = true;
     motor->move(-TOGGLE_FLIP_POWER);
     bool ok = false;
@@ -120,23 +116,6 @@ void toggleManual(bool held) {
 void flipToggleAsync() {
     if (flipping || byHand) return;
     pros::Task task(asyncFlip, nullptr, "Toggle flip");
-}
-
-void parkToggle() {
-    if (!motor) return;
-    double turned;
-    if (!flapperTurned(turned)) return;
-    double off = std::fabs(std::remainder(turned, TOGGLE_FLAP_SPACING));
-    if (off <= TOGGLE_PARK_TOLERANCE) return;  // already parked
-    flipMutex.take();
-    turnFlapper(0);
-    flipMutex.give();
-}
-
-void ratchetWithLift(int liftPower) {
-    if (!motor || flipping || byHand) return;
-    // Coasting at 0 lets the lift drag the axle when it lowers.
-    motor->move(RATCHET_ASSIST && liftPower > 0 ? liftPower : 0);
 }
 
 ToggleStatus toggleStatus() {

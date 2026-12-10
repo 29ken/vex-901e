@@ -45,17 +45,15 @@
 //   moves.cpp      how the robot does each kind of move: drive, grab, score, wall stacks, toggles
 //   routes.cpp     the routes themselves, the auton list, runAuton()
 //   practice.cpp   set-up and test runs (Cal: ..., Test: ...)
-//   lab.cpp        simulator only: routes from a text script
 #pragma once
 
 #include "autons.hpp"
 #include "runlog.hpp"
 #include "drivetrain.hpp"
 #include "claw.hpp"
-#include "watch.hpp"
+#include "mcl.hpp"
 #include "config.hpp"
 #include "lift.hpp"
-#include "resets.hpp"
 #include "toggle.hpp"
 #include <algorithm>
 #include <atomic>
@@ -165,37 +163,23 @@ struct Via {
 
 // ---- moves.cpp: red or blue, small helpers, step timing ---------------------------
 extern bool blue;  // the blue autons set this and run the red route
-double knob(const char* name, double fallback);
 Pt at(Pt p);
 double turned(double heading);
 int msFor(double inches);
-double distanceTo(Pt fieldPoint);
-Pt clawStop(Pt target, double extra = 0);
-extern std::uint32_t stepStart;  // when the last step ended (step() prints the time since)
 void step(const char* what);
 void aimAt(Pt fieldPoint);
 void driveToField(Pt p, double volts = 12);
 
 // ---- moves.cpp: stop-and-turn moves ----------------------------------------------
-extern bool turnOnSpotNext;
 void startAtToggle(Pt centre, double heading, double firstLift = LIFT_ALLIANCE_GOAL, bool rollOff = true);
-void aimIfNeeded(Pt t, double maxOff);
-bool roomToTurn(Pt p, const Keepout* besides);
-bool detour(Pt to, Pt& via);
-void aroundObstacles(Pt to);
-double liftLeft(double target, double near);
-void waitLiftNear(double target, double near, int timeout_ms);
-void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear);
 void grab(Pt piece, const char* name, double nextLift = LIFT_CARRY);
 void settle();
-void backOffToTurn(Pt goal);
 void score(Pt goal, double liftHeight, const char* name);
 
 // ---- moves.cpp: wall stacks ------------------------------------------------------
-extern double wallAimNext, wallApproachNext, wallLineupSkipNext;  // for the next wall stack only
-extern bool stackMayBeBehind;
+extern double wallAimNext, wallLineupSkipNext;  // for the next wall stack only
 void grabWallStack(Pt stack, double faceWall, int fromSide, const char* name, double nextLift = LIFT_CARRY,
-                   bool flow = false, std::vector<Via> via = {}, bool backOut = true, bool approach = true);
+                   std::vector<Via> via = {});
 
 // ---- moves.cpp: curved moves -----------------------------------------------------
 extern double TOP_IPS;  // top path speed, in/s
@@ -204,12 +188,12 @@ extern double TOP_IPS;  // top path speed, in/s
 // slows down (100 in/s^2 by default). The drive's free speed is about 65 in/s,
 // so these are within reach on paper, but nothing above 45 / 100 has been run
 // on the robot: check them against the drive log before trusting a route that
-// needs them. The simulator can still override both (TOP_IPS, ACCEL).
+// needs them.
 struct DriveLimits {
     double top = TOP_IPS, accel = profile_max_accel;
     DriveLimits(double topIps, double accelIps2) {
-        TOP_IPS = knob("TOP_IPS", topIps);
-        profile_max_accel = knob("ACCEL", accelIps2);
+        TOP_IPS = topIps;
+        profile_max_accel = accelIps2;
     }
     ~DriveLimits() {
         TOP_IPS = top;
@@ -218,17 +202,12 @@ struct DriveLimits {
 };
 
 double curve(const std::vector<Via>& pts, bool reverse, bool stop, double topIps);
-double topSpeedForLift(double length, double liftTarget, double near);
-double legLength(Pt fromRed, const std::vector<Via>& pts);
 void take(Pt piece, const char* name, double nextLift, std::vector<Via> via = {});
-int resetAtStop();
-double clawFromGoal(Pt goalRed);
-void seatReset(Pt goalRed, double miss);
 void scoreOn(Pt goal, double liftHeight, const char* name, std::vector<Via> via = {});
 void backAway(double straight, std::vector<Via> then = {});
 
 // ---- moves.cpp: second toggle ----------------------------------------------------
-void flipToggleAt(Pt centre, double heading, std::vector<Via> via = {}, bool reverseIn = false, bool rollOff = true);
+void flipToggleAt(Pt centre, double heading, std::vector<Via> via = {});
 
 // ---- routes.cpp ------------------------------------------------------------------
 void none();
@@ -244,10 +223,5 @@ void calFeedforward();
 void calDriveLog();
 void testTurn();
 void testDrive();
-
-#ifdef RW_SIM_PROS
-// ---- lab.cpp (simulator only) ----------------------------------------------------
-void lab();
-#endif
 
 }  // namespace auton

@@ -64,27 +64,6 @@ void driveControl() {
     driveChassis(fwd - steer, fwd + steer);
 }
 
-void driveInches(float inches, int timeout, bool async) {
-    if (async) {
-        pros::Task driveTask([inches, timeout]() {
-            driveTo(inches, timeout);
-        });
-    } else {
-        driveTo(inches, timeout);
-    }
-}
-
-void turnDegrees(float degrees, int timeout, bool async) {
-    double target = correct_angle + degrees;
-    if (async) {
-        pros::Task turnTask([target, timeout]() {
-            turnToAngle(target, timeout);
-        });
-    } else {
-        turnToAngle(target, timeout);
-    }
-}
-
 std::vector<MotorTemp> motorTemps(pros::MotorGroup& motors) {
     std::vector<double> temps = motors.get_temperature_all();
     std::vector<std::int8_t> ports = motors.get_port_all();

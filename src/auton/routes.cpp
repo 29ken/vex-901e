@@ -31,14 +31,14 @@ void redLeft4() {
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, "alliance goal (preload)", {{-55.8, -9}});  // one bend off the toggle, into RG from the NNW (~152 deg)
     backAway(4, {{-51, -8.25}});  // 4 in straight off the goal, then reverse to just NE of W1's 45-degree line-up (rolling)
     wallAimNext = 0.25;
-    grabWallStack(STACK_BY_RED_GOAL, 270, +1, "wall stack by the alliance goal", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, true);  // reverses straight into the forward run: one curve down the 45 line, no stop at the line-up
+    grabWallStack(STACK_BY_RED_GOAL, 270, +1, "wall stack by the alliance goal", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);  // reverses straight into the forward run: one curve down the 45 line, no stop at the line-up
     turnToAngle(turned(90), 900);  // spin to face RG (turnToAngle settles faster than face)
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, "alliance goal");
     backAway(4, {{-59.2, -23.5}});  // straight off RG, then a short reverse to just short of the gap's turn spot...
     settle();  // ...hold still (stops ~0.1 in past the aim, 0.3 in from RG / 0.8 in from the wall when turning)
     turnToAngle(turned(25), 900);  // aim NNE, clear of RG
     wallAimNext = 1;
-    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL, true, {{-52, -3, 0.8}, {-50, 4, 0.6}});  // sweep north, then bend left onto W2's 45 line at 27 in/s
+    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL, {{-52, -3, 0.8}, {-50, 4, 0.6}});  // sweep north, then bend left onto W2's 45 line at 27 in/s
     turnToAngle(turned(90), 900);
     scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, "black goal");
     backAway(4, {{-59.2, 23.5}});  // same gap move beside BG
@@ -58,7 +58,7 @@ void redLeft5() {
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, "alliance goal (preload)", {{-55.8, -9}});  // one bend off the toggle into RG from the NNW (a faster via makes the W1 grab a knife edge)
     backAway(4, {{-51, -8.25}});  // ends within 0.75 in of W1's line-up, so the code's 0.6 cap there is dropped
     wallAimNext = 0.25;
-    grabWallStack(STACK_BY_RED_GOAL, 270, +1, "wall stack by the alliance goal", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, true);
+    grabWallStack(STACK_BY_RED_GOAL, 270, +1, "wall stack by the alliance goal", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
     turnToAngle(turned(90), 900);
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, "alliance goal");
     backAway(4, {{-59.2, -23.5}});  // straight off RG to the gap's spin spot
@@ -71,7 +71,7 @@ void redLeft5() {
     scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, "black goal", {{-45, -5}, {-50.55, 8.55}});  // BG scored at ~20 deg, mirror of the preload's 157
     backAway(4, {{-52, 8.6}});  // cusp on W2's line-up (mirror of W1's)
     wallAimNext = 1;
-    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, true, {{-52.4, 9.2, 1}});  // usually dropped with the code's 0.6-capped line-up point (0.75 in rule); when kept, W2 is ~0.15 s slower
+    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, {{-52.4, 9.2, 1}});  // usually dropped with the code's 0.6-capped line-up point (0.75 in rule); when kept, W2 is ~0.15 s slower
     turnToAngle(turned(90), 900);
     scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, "black goal");  // aim centred after W2's reset
 }
@@ -106,12 +106,12 @@ void redSoloAwp() {
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, "alliance goal", {{-26, -33}, {-34, -31}});
     backAway(5, {{-38, -33}, {-40, -36}});
     take({-7.2, -25.7}, "Cup+Pin", LIFT_NEUTRAL_GOAL, {{-22, -36}, {2, -39.5}});
-    flipToggleAt({6, -62.61}, 0, {{4, -40}, {6, -48}}, true, false);
+    flipToggleAt({6, -62.61}, 0, {{4, -40}, {6, -48}});
     scoreOn(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, "bottom black goal", {{9, -55.8}});
     backAway(4, {{8.25, -51}});
     wallAimNext = 0.25;
     wallLineupSkipNext = 4;
-    grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, 180, +1, "wall stack by the bottom black goal", LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, true);
+    grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, 180, +1, "wall stack by the bottom black goal", LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
     turnToAngle(turned(0), 900);
     scoreOn(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, "bottom black goal");
 }
@@ -138,7 +138,6 @@ void skills() {
     step("to the bottom toggle");
     Pt wall = at({-6, -WALL + BACK + 0.5});
     moveToPoint(wall.x, wall.y, -1, msFor(12), true, 6);
-    resetNearWalls();
     flipToggle();
     step("toggle");
     driveTo(OFF_WALL, msFor(OFF_WALL));
@@ -187,7 +186,7 @@ void runAuton() {
     stopChassis(pros::MotorBrake::hold);
     setPose(0, 0, 0);  // autons can override this
 #ifdef RW_SIM_PROS
-    // In the simulator, RW's auton list picks (see registerSimAutons() in sim_checks.cpp).
+    // In the simulator, RW's auton list picks (see registerSimAutons() below).
     runLogStart("simulator run");  // only writes if RUN_LOG_DIR is set
     runSelectedAuton();
 #else
@@ -198,8 +197,20 @@ void runAuton() {
     autons[selectedAuton].run();
 #endif
     // Routes end on a chained move, which leaves the motors running: stop.
-    watchEnable(false);
+    mclEnable(false);
     driveChassis(0, 0);
     stopChassis(pros::MotorBrake::hold);
     runLogStop();
 }
+
+#ifdef RW_SIM_PROS
+// Simulator only. sh sim/run-sim.sh runs autons by name, e.g.
+//   sh sim/run-sim.sh "Red Left 3" --start -62.61,-6,90
+// --start is where the simulated robot really is. Give the auton's own
+// setPose(), or the simulator treats the auton's coordinates as relative and
+// the walls won't be where it thinks. The replay is written to sim/out/.
+void registerSimAutons() {
+    // Leaves out "None" (index 0). RW's list holds 12.
+    for (int i = 1; i < autonCount; i++) addAuton(autons[i].name, autons[i].run);
+}
+#endif

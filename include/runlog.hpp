@@ -15,8 +15,8 @@
 //                              claw (1 = closed), and the four distance sensors
 //                              (in, -1 = sees nothing)
 //   E,t,text                   every line the code prints to the terminal during
-//                              the run (step times, grabs, "Goal seat", "Dist",
-//                              "Wall contact", "Watch", ...)
+//                              the run (step times, grabs, "Goal seat",
+//                              "Wall contact", "MCL", ...)
 //
 // Put a FAT32 microSD card in the brain before turning it on, and don't pull it
 // out while a program is running.
@@ -26,8 +26,6 @@ void runLogStart(const char* autonName);
 // Ends it and closes the file. Also happens by itself RUN_LOG_MAX_S after the
 // start, or when the robot is disabled, so a run cut short is still saved.
 void runLogStop();
-// True while a log file is open.
-bool runLogging();
 
 // Prints to the terminal like printf, and into the run log when one is open.
 // The auton and subsystem code prints through this.
