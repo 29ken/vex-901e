@@ -45,6 +45,45 @@ void driveToField(Pt p, double volts) {
     moveToPoint(p.x, p.y, 1, msFor(distanceTo(p)), true, volts);
 }
 
+// One flip of a toggle: spins the flaps on to their next rest angle. The rest
+// angles are every FLAP_SPACING from where the flaps were when the program
+// started (parked clear of everything), so a flip always ends parked again.
+// The back flapper has a flap on each end of its arm, so half a turn brings
+// the next flap round. TODO: practice. Does half a turn flip a toggle? The side
+// flaps are single, so a side-on flip may need a full turn.
+constexpr double FLAP_SPACING = 180;
+constexpr double FLAP_PARK_TOLERANCE = 15;  // starting within this of a rest angle counts as parked
+constexpr double FLAP_STOP_EARLY = 8;       // cuts the power this far before the rest angle; the flaps coast the rest
+constexpr int FLIP_TIMEOUT_MS = 2000;       // gives up: jammed, or the motor's encoder isn't counting
+constexpr int FLIP_MS = 600;                // a flip in the simulator, and with no encoder. TODO: time a real flip
+void flipToggle() {
+#ifdef RW_SIM_PROS
+    pros::delay(FLIP_MS);  // the simulator has no flaps
+#else
+    double start = flapAngle();
+    spinFlaps(127);
+    if (!std::isfinite(start)) {
+        pros::delay(FLIP_MS);  // the encoder can't be read: by time
+    } else {
+        double past = std::fmod(start, FLAP_SPACING);
+        if (past < 0) past += FLAP_SPACING;
+        double turn = FLAP_SPACING - past;  // to the next rest angle...
+        if (turn < FLAP_SPACING - FLAP_PARK_TOLERANCE) turn += FLAP_SPACING;  // ...or the one after, if it wasn't parked
+        // Capped for testing (TEST_VOLTAGE_MV), the flaps turn slower: allow for it.
+        std::uint32_t timeout = static_cast<std::uint32_t>(FLIP_TIMEOUT_MS * (TEST_VOLTAGE_MV ? 12000.0 / TEST_VOLTAGE_MV : 1.0));
+        std::uint32_t began = pros::millis();
+        while (flapAngle() - start < turn - FLAP_STOP_EARLY) {
+            if (pros::millis() - began > timeout) {
+                say("Toggle: the flaps didn't get round in %u ms\n", static_cast<unsigned>(timeout));
+                break;
+            }
+            pros::delay(5);
+        }
+    }
+    spinFlaps(0);
+#endif
+}
+
 // ============================================================================
 // Stop-and-turn moves (Red Left 3, Red Right 2 and Skills use them)
 // ============================================================================
@@ -138,15 +177,15 @@ static void aroundObstacles(Pt to) {
 
 // How far the lift still has to go to be within `near` of `target` (0 if its encoders can't be read).
 static double liftLeft(double target, double near) {
-    LiftStatus s = liftStatus();
-    if (!s.sensorOk || !s.zeroed) return 0;
-    return std::max(0.0, std::fabs(target - s.height) - near);
+    double at = liftPosition();
+    if (!std::isfinite(at)) return 0;
+    return std::max(0.0, std::fabs(target - at) - near);
 }
 
-// Waits until the lift is within `near` of `target`, or has stopped, or timeout_ms.
+// Waits until the lift is within `near` of `target`, or timeout_ms.
 static void waitLiftNear(double target, double near, int timeout_ms) {
     std::uint32_t start = pros::millis();
-    while (liftLeft(target, near) > 0 && liftMoving() && pros::millis() - start < static_cast<std::uint32_t>(timeout_ms)) {
+    while (liftLeft(target, near) > 0 && pros::millis() - start < static_cast<std::uint32_t>(timeout_ms)) {
         pros::delay(10);
     }
 }

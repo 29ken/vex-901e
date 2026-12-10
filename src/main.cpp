@@ -85,12 +85,8 @@ void opcontrol() {
             clawToggle();
         }
 
-        // 4. Toggle (include/toggle.hpp). R1: one flip of the flapper. R2,
-        // held: turns the flapper by hand.
-        toggleManual(master.get_digital(pros::E_CONTROLLER_DIGITAL_R2));
-        if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_R1)) {
-            flipToggleAsync();
-        }
+        // 4. Toggle (include/toggle.hpp). R2, held: spins the flaps.
+        spinFlaps(master.get_digital(pros::E_CONTROLLER_DIGITAL_R2) ? 127 : 0);
 
         pros::delay(10);  // inside da loop
     }

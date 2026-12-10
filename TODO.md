@@ -42,27 +42,26 @@ runs to be off, and tune from there.
         The lift's height comes from its motors' encoders (no lift sensor), so
         start the program with the lift down.
       - `include/config.hpp`: `RATCHET_MOTOR` and the ratchet motor's
-        cartridge in `RATCHET_MOTOR_RPM`. While `RATCHET_MOTOR` is 0 no auton
-        flips a toggle: `flipToggle()` only waits 0.6 s.
+        cartridge in `RATCHET_MOTOR_RPM`. The lift motors are 200 rpm (green);
+        if that changes, change the gearset in `src/sub/lift.cpp`.
 - [ ] **First motor test at low power:** `TEST_VOLTAGE_MV` in
       `include/config.hpp` caps every motor (3000 = 3 V of 12). Sticks drive,
-      L1/L2 lift, R1 flips, R2 turns the flapper by hand. The brain screen
+      L1/L2 lift, Down arrow lift to 0, R2 (held) spins the flaps. The brain screen
       shows "TEST" while it is on. **Set it back to 0 afterwards.**
 - [ ] **Ratchet check, robot off:** raise the lift by hand: the toggle flapper
       should stay still (pawls clicking). Lower it by hand: the flapper should
       turn. If it is the other way round, the pawls are on backwards for the
       code.
-- [ ] **Ratchet check, robot on:** tap R1. The flapper should turn half a turn
+- [ ] **Ratchet check, robot on:** hold R2. The flapper should turn
       and the lift should NOT move. If the lift moves, make `RATCHET_MOTOR`
       negative.
 - [ ] **Every time, before starting the program:** turn the flapper by hand to
       where the flaps are clear of everything. The code reads the flapper from
       the ratchet motor's encoder, which starts at 0 with the program, so that
       position is where every flip stops.
-- [ ] **Encoder check:** tap R1 a few times. "Toggle ... deg" on the brain
-      screen should go 0, 180, 0 ... and the flapper should really be half a
-      turn on each time. If it stops short or goes too far, `RATCHET_MOTOR_RPM`
-      is the wrong cartridge, or `RATCHET_TURNS_PER_FLAP_TURN` in
+- [ ] **Encoder check:** hold R2 until "Flaps ... deg" on the brain screen
+      reads 180: the flapper should really be half a turn on, and at 360 back
+      where it started. If not, `RATCHET_MOTOR_RPM` is the wrong cartridge, or `RATCHET_TURNS_PER_FLAP_TURN` in
       `include/toggle.hpp` isn't 3.
 - [ ] Does one flip (half a turn of the flapper) flip a toggle back-on? And
       side-on (the side flaps are single, so it may need a full turn)?
@@ -137,9 +136,9 @@ How the pieces fit together (and where the robot's weight comes in):
       - `LIFT_PER_PIECE`: how much higher for each piece already stacked
 - [ ] **Lift speed**: time the lift from the bottom to the third-piece height
       and back down, with a piece in the claw. Paste units per second into
-      `LIFT_DPS` in `src/auton/auton.hpp` (550 is a guess).
-- [ ] **Auton lift gain**: autons run the lift harder than the driver presets
-      (`LIFT_KP_AUTON` 2.0 in `include/lift.hpp`). Watch one auton lift move
+      `LIFT_DPS` in `src/auton/auton.hpp` (1100 is a guess for 200 rpm motors).
+- [ ] **Lift gain** (`LIFT_KP` 2.0 in `include/lift.hpp`), used by `liftTo()`
+      and `liftHome()` (the Down arrow). Watch one auton lift move
       with a piece: if it overshoots or bounces, lower it toward 0.5.
 - [ ] **Claw**: how long it takes to close on a Cup+Pin and to open
       (`CLAW_CLOSE_MS`, `CLAW_OPEN_MS` in `auton.hpp`, both 150), and the
@@ -218,8 +217,8 @@ Brain screen, middle button = Distance page.
       `src/auton/moves.cpp` to that angle, run Red Left 4, and note
       where the robot is after each wall stack (the routes after the grab were
       tuned for a square robot and will need adjusting).
-- [ ] How long does a real toggle flip take (R1 on the controller, time it)?
-      Paste into `TOGGLE_FLIP_MS` in `include/toggle.hpp` (600 is a guess; the
+- [ ] How long does a real toggle flip take (run an auton's start and time it)?
+      Paste into `FLIP_MS` in `src/auton/moves.cpp` (600 is a guess; the
       simulator uses it). The solo AWP route needs this.
 
 ## 6. Run the autons, slowest and simplest first
@@ -312,8 +311,10 @@ toggle is ours.
       claw closes before the stack is in, raise the push to 80.
 - [ ] Toggle / ratchet code is written but has never run on the robot.
 - [ ] The `MCL: ...` lines from a few auton runs (section 4).
-- [ ] The failing lift test (`stops_at_the_bottom` in `test/lift_check.cpp`): coming down at speed, the lift
-      coasts about 3 degrees past the bottom limit.
+- [ ] The lift has no slow-down or learned stop at the top any more, and
+      coming down at speed it coasts a few degrees past `LIFT_BOTTOM`. Check
+      the string doesn't start winding the wrong way at the bottom, and don't
+      hold L1 into the top stop.
 
 ## Known limits
 

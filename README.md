@@ -15,7 +15,7 @@ the autons and the MCL have only ever run in the simulator.
 1. [How it fits together](#how-it-fits-together)
 2. [Controls](#controls)
 3. [Folder map](#folder-map)
-4. [Build, upload, simulate, test](#build-upload-simulate-test)
+4. [Build, upload, simulate](#build-upload-simulate)
 5. [Settings: where each number lives](#settings-where-each-number-lives)
 6. [Every file and function](#every-file-and-function)
 7. [The autons](#the-autons)
@@ -29,14 +29,14 @@ PROS calls four functions in `src/main.cpp`:
 |---|---|---|
 | Power-on | `initialize()` | Sets the motor voltage cap, then starts every subsystem: drive, lift, claw, toggle, MCL, brain screen, controller screen. Each subsystem runs its own background task from then on. |
 | Autonomous | `autonomous()` | Turns the driver's automatic claw off and calls `runAuton()`, which runs the auton picked on the brain or controller. |
-| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, L1/L2 and Down to the lift, B to the claw, R1/R2 to the toggle flapper. |
+| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, L1/L2 and Down to the lift, B to the claw, R2 to the toggle flaps. |
 | Disabled | `disabled()`, `competition_initialize()` | Empty. |
 
 Background tasks, all started from `initialize()`:
 
 | Task | File | Job |
 |---|---|---|
-| Lift | `src/sub/lift.cpp` | Drives the lift motors toward the height asked for, with limits at both ends. |
+| Lift | `src/sub/lift.cpp` | Runs the lift motors: by hand, or toward the point asked for. |
 | Claw | `src/sub/claw.cpp` | Watches the claw's distance sensor and closes the claw when a piece is in it. |
 | MCL | `src/sub/mcl.cpp` | During an auton, corrects the robot's x and y from the four distance sensors. |
 | Brain screen | `src/sub/brain_screen.cpp` | Auton picker, motor temperatures, position, the Distance page. |
@@ -54,8 +54,7 @@ Background tasks, all started from `initialize()`:
 | L1 / L2 (held) | Lift up / down |
 | Down arrow | Lift back to 0 (the bottom) by itself; L1 or L2 takes over |
 | B | Open or close the claw by hand. It normally closes by itself on a piece. |
-| R1 | One flip of the toggle flapper |
-| R2 (held) | Turn the flapper by hand |
+| R2 (held) | Spin the toggle flaps |
 
 **Controller, menu**
 
@@ -80,7 +79,7 @@ the menu.
 | Middle | Go to the Distance page | Back to the main page |
 
 The main page shows the auton, drive motor temperatures by port, battery,
-lift height, toggle angle and x / y / heading. The Distance page shows each
+lift position, flap angle and x / y / heading. The Distance page shows each
 distance sensor's reading and works out its scale (see `TODO.md` section 4).
 
 ## Folder map
@@ -95,12 +94,11 @@ include/                one header per subsystem, config.hpp (our ports and sett
                         rw/ and pros/ (library headers, not ours)
 firmware/               the PROS and RW-Template libraries the robot links against
 sim/                    the simulator: runs an auton on this computer and writes a replay
-test/                   the lift's logic tested against a simulated winch
 vr-skills/              a separate Python program for VEX VR Skills; nothing to do with the robot code
 TODO.md                 the practice checklist
 ```
 
-## Build, upload, simulate, test
+## Build, upload, simulate
 
 **Robot** (needs the PROS CLI and toolchain):
 
@@ -131,18 +129,14 @@ simulated walls are not where the code thinks they are.
 Other useful options: `--seed N` (a different random run), `--wall stick`
 (a wall that grips a corner instead of letting it slide), `--help`.
 
-**Lift test:** `bash test/run_tests.sh`. One test, `stops_at_the_bottom`, is a
-known failure: coming down fast the lift coasts about 3 degrees past its
-bottom limit.
-
 ## Settings: where each number lives
 
 | What | File |
 |---|---|
 | Drive motor, IMU and distance sensor ports; wheel size; PID gains; feedforward; where each distance sensor sits on the robot | `src/rw-config.cpp` |
 | Lift, claw, ratchet motor ports; lift heights; driving feel; the test voltage cap (`TEST_VOLTAGE_MV`, **set to 0 before a match**) | `include/config.hpp` |
-| Lift tuning (gain, limits, slow zones) | `include/lift.hpp` |
-| Toggle flapper tuning | `include/toggle.hpp` |
+| Lift tuning (gain, slowest speed, bottom limit) | `include/lift.hpp` |
+| How far a toggle flip turns the flaps | `flipToggle()` in `src/auton/moves.cpp` |
 | Distance sensor scales (`SCALE_RIGHT` / `BACK` / `LEFT` / `FRONT`) | `include/mcl.hpp` |
 | MCL tuning | top of `src/sub/mcl.cpp` |
 | Robot size, field positions, auton speeds | `src/auton/auton.hpp` and the constants in `src/auton/moves.cpp` |
@@ -175,32 +169,18 @@ bottom limit.
 
 ### Lift: `include/lift.hpp`, `src/sub/lift.cpp`
 
-Heights are in winch degrees above the bottom. The lift must be all the way
-down when the program starts: that position becomes height 0.
+Two 200 rpm motors on the winch. Positions are in degrees of the motors'
+encoders, up from 0. The lift must be all the way down when the program
+starts: that position is 0.
 
 | Function | What it does |
 |---|---|
-| `initLift()` | Zeroes the lift where it is and starts its background task. |
-| `liftManual(power)` | Hand control (L1/L2), + is up. Anything but 0 cancels a `liftTo()` move. |
-| `liftTo(height)` | Starts a move to a height and returns at once, so the robot can drive while the lift moves. |
-| `liftHome()` | Brings the lift back down to 0 by the motor encoders (the Down arrow). Same as `liftTo(0)`. |
-| `liftMoving()` | True while a `liftTo()` move is still going. |
-| `liftStatus()` | Whether the encoders can be read, whether it is zeroed, and the height. |
-| `readSensor(raw)` | Internal. Reads the lift motors' encoders; false if neither answers. |
-| `liftRpm()` | Internal. How fast the lift motors are turning. |
-| `loop()` | Internal. The task: every 10 ms asks `LiftControl` for a power and sends it. |
-
-The logic itself is in the header, apart from the motors, so the test can run it:
-
-| Piece | What it does |
-|---|---|
-| `LiftControl::setZero(raw)` | Calls the current position height 0. |
-| `LiftControl::height(raw)` | Encoder reading to height. |
-| `LiftControl::manual(power)` | Switches to hand control, or back to idle at 0. |
-| `LiftControl::goTo(height, raw, now)` | Starts a move. At or under `LIFT_BOTTOM` means "the bottom". |
-| `LiftControl::update(raw, rpm, enabled, now)` | Returns the motor power for this moment: proportional to the distance left, never under `LIFT_MIN_POWER`, stopping at the target, at either limit, or after 3 s. |
-| `LiftControl::bottomLimit(power, raw)` | Never unwinds the winch past the bottom; slows on the way to it. |
-| `LiftTop::limit(power, raw, rpm, now)` | Learns where the top is from the first full-power stall going up, then slows near it and stops just under it. |
+| `liftManual(power)` | Runs the two lift motors, + is up (L1/L2). 0 stops and holds. Anything but 0 takes over from a `liftTo()` move. |
+| `liftTo(position)` | Moves the lift to a point and returns at once, so the robot can drive while the lift moves. |
+| `liftHome()` | Brings the lift back to 0 (the Down arrow). |
+| `liftPosition()` | Where the lift is now, from the motor encoders. |
+| `initLift()` | Set-up, once at power-on: zeroes the encoders and starts the lift's task. |
+| `powerNow(...)`, `loop()` | Internal. The task: every 10 ms works out the power (hand power, or proportional to the distance left to the point) and sends it. Never drives down below `LIFT_BOTTOM`; a move gives up after 3 s. |
 
 ### Claw: `include/claw.hpp`, `src/sub/claw.cpp`
 
@@ -217,25 +197,20 @@ The logic itself is in the header, apart from the motors, so the test can run it
 | `setClaw(close)` | Internal. Moves the piston. |
 | `loop()` | Internal. The task that watches the sensor and the position trigger. |
 
-### Toggle flapper: `include/toggle.hpp`, `src/sub/toggle.cpp`
+### Toggle flaps: `include/toggle.hpp`, `src/sub/toggle.cpp`
 
-The ratchet motor turns the flapper. There is no sensor on the toggle: a flip
-is one turn of the flapper and nothing checks the toggle's colour. Start the
-program with the flaps parked clear. The header explains the ratchet and what
-to check on the robot.
+The ratchet motor turns the flaps. There is no sensor on the toggle: nothing
+checks its colour, and where the flaps are comes from the motor's encoder.
+Start the program with the flaps parked clear: that is angle 0. The header
+explains the ratchet and what to check on the robot.
 
 | Function | What it does |
 |---|---|
-| `initToggle()` | Sets up the ratchet motor. |
-| `flipToggle()` | One flip, waits until done. False if it jammed or the motor isn't wired. With no motor it just waits `TOGGLE_FLIP_MS`. |
-| `flipToggleAsync()` | The same without waiting (R1). |
-| `toggleManual(held)` | Turns the flapper while R2 is held. |
-| `toggleStatus()` | Motor wired or not, flapper angle, whether a flip is running. |
-| `flapperTurned(degrees)` | Internal. How far the flapper has turned, from the motor's encoder. |
-| `pastRest(turned)` | Internal. How far past the last rest angle the flapper is. |
-| `stopFlapper()` | Internal. Stops the motor and leaves it free to be turned by the lift. |
-| `turnFlapper(minTravel)` | Internal. Turns to the next rest angle; gives up after 2 s. |
-| `asyncFlip()` | Internal. The task `flipToggleAsync()` starts. |
+| `flapAngle()` | Where the flaps are: degrees turned since the program started (180 = half a turn, 360 = back where they started). |
+| `spinFlaps(power)` | Spins the flaps: 127 full speed, 0 stops (R2). |
+| `initToggle()` | Set-up, once at power-on: zeroes the encoder. |
+
+An auton's toggle flip is `flipToggle()` in `src/auton/moves.cpp`, built from those two.
 
 ### MCL (position from the distance sensors): `include/mcl.hpp`, `src/sub/mcl.cpp`
 
@@ -322,6 +297,7 @@ at +-70.25), headings are compass (0 = +y, 90 = +x).
 | `msFor(inches)` | A safety time limit for a move of that length. |
 | `step(what)` | Prints how long the step that just ended took. |
 | `aimAt(point)` | Turns to face a field point. |
+| `flipToggle()` | One flip of a toggle: spins the flaps on to their next rest angle (half a turn), watching `flapAngle()`. |
 | `driveToField(point, volts)` | Drives straight to a field point. |
 | `startAtToggle(centre, heading, firstLift, rollOff)` | The start of every route: sets the position, turns the MCL on, grips the preload, flips the toggle, starts the lift, rolls off the wall. |
 | `grab(piece, name, nextLift)` | Stop-and-turn pickup of a loose Cup+Pin. |
