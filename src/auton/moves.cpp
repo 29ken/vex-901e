@@ -210,7 +210,6 @@ static void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear) {
         step("lift");
         aimIfNeeded(t, 3);
     }
-    if (armAutograb) autograbArm(true);  // closes as soon as the sensor sees it
     // The last stretch goes straight (moveToPoint stops steering 8 in out), so
     // face the target first: coming out of a chained move the robot can be
     // 15-20 degrees off, which put pieces 2.7-3.5 in beside the claw.
@@ -226,8 +225,8 @@ void grab(Pt piece, const char* name, double nextLift) {
     clawRelease();
     liftTo(LIFT_GRAB);
     clawTo(at(piece), true, LIFT_GRAB, LIFT_NEAR_GRAB);  // the lift has to be down before the claw gets there
-    bool seen = autograbWait(80);
-    clawGrab();  // close anyway: a cup's clear half can hide it from the sensor
+    bool seen = false;  // the claw has no sensor
+    clawGrab();
     pros::delay(CLAW_CLOSE_MS);
     liftTo(nextLift);  // rises on the way to the goal
     say("Grab %s: %s\n", name, seen ? "sensor saw it" : "closed without the sensor seeing it");
@@ -377,10 +376,7 @@ void grabWallStack(Pt stack, double faceWall, int fromSide, const char* name, do
     }
     cancelMotion();
     driveChassis(0, 0);
-    // Only now look for the stack. Armed during the curve, the claw could
-    // close and drag the stack. So `seen` means it's in the claw now.
-    autograbArm(true);
-    bool seen = autograbWait(50);
+    bool seen = false;  // the claw has no sensor
     clawGrab();
     pros::delay(CLAW_CLOSE_MS);
     step("grabbed at the wall");

@@ -25,15 +25,9 @@ pros::Rotation horizontal_tracker(7);
 pros::Rotation vertical_tracker(6);
 
 // Distance reset sensors (give unused ones any free port)
-// The front sensor is the claw's autograb sensor (AUTOGRAB_SENSOR in config.hpp):
-// the same port, read by the claw to close on a piece and by the MCL as its
-// front sensor. The simulator keeps it on a port of its own, so its claw
-// still can't see pieces.
-#ifdef RW_SIM_PROS
+// There is no front sensor: the ratchet claw's motor took its port (3). RW's
+// library won't build without the name, so it stays on a free port, unread.
 pros::Distance front_sensor(21);
-#else
-pros::Distance front_sensor(AUTOGRAB_SENSOR);
-#endif
 pros::Distance left_sensor(2);
 pros::Distance right_sensor(8);
 pros::Distance back_sensor(20);
@@ -81,9 +75,8 @@ double vertical_tracker_diameter = 2.125;
 // Given by the team (2026-12-10): from the robot's centre (the middle of
 // the four drive wheels, the point RW's odometry tracks) to each sensor.
 // X: + is right. Y: + is toward the claw end, - toward the toggle end.
-// Heights off the floor: right and left 4.20", back 8.95", front (the claw's
-// sensor) 4.25".
-double front_sensor_offsetX = 0.0;   // the claw's sensor, on the centre line
+// Heights off the floor: right and left 4.20", back 8.95".
+double front_sensor_offsetX = 0.0;   // no front sensor: unused
 double front_sensor_offsetY = 4.28;
 
 double left_sensor_offsetX = -3.96;

@@ -1,37 +1,52 @@
 #pragma once
+#include <cstdint>
 
-// The claw piston and its autograb sensor (ports in config.hpp), shared by
-// driver control and autons.
+// The ratchet claw: one motor (RATCHET_MOTOR in config.hpp) works the claw and
+// the ratchet.
+//  - Clockwise (+): spins the ratchet. This is the intake: it pulls a piece in
+//    and grips it. The toggle flaps turn with it (toggle.hpp).
+//  - Counter-clockwise (-): opens the claw.
+// If the two are swapped on the robot, make RATCHET_MOTOR negative.
+//
+// The motor tells the code what is happening through its current:
+//  - Intake: when the current jumps, the claw has gripped something. The motor
+//    drops to a light grip, and in driver control the lift comes up a little
+//    so the piece is off the floor.
+//  - Opening: when the motor can't turn any further the claw is fully open,
+//    and it drops to a very light hold: enough to stay open, not enough to
+//    burn the motor out.
+// There is no sensor in the claw and no piston.
 
-// Starts the autograb task. Call once from initialize(). The claw starts open.
+// Starts the claw's task. Call once from initialize().
 void initClaw();
 
-void clawGrab();     // close
-void clawRelease();  // open
-void clawToggle();
+// Intake: spins clockwise until it has gripped something, then holds it lightly.
+void clawGrab();
+// Opens: spins counter-clockwise until it stops, then holds it open lightly.
+void clawRelease();
+// Stops an intake that hasn't gripped anything (the driver let go of the
+// button). A piece that is already gripped stays gripped.
+void clawRest();
+// True from clawGrab() until clawRelease().
 bool clawClosed();
 
-// While armed, the claw closes the first time something is closer than
-// AUTOGRAB_MM to the sensor, then disarms itself.
-void autograbArm(bool armed);
-// Driver control: autograb arms itself whenever the claw is open and the
-// sensor has seen nothing in it for a moment (AUTOGRAB_CLEAR_MM and
-// AUTOGRAB_REARM_MS in config.hpp), so the claw closes on each new piece with
-// no button. Turning it off also disarms. Autons run with it off and arm
-// autograb themselves.
-void autograbAuto(bool on);
-
-// For grabbing on the move: arms autograb, and also closes the claw once the
-// robot's centre (RW's odometry) is within radius_in of (x, y) in field
-// coordinates. The sensor normally fires first; the odometry trigger is the
-// backup for a piece the sensor misses (a cup's clear half), and the only one
-// the simulator has (its sensor can't see pieces).
+// For autons grabbing on the move: closes the claw once the robot's centre
+// (RW's odometry) is within radius_in of (x, y) in field coordinates.
 // lift_after: if 0 or more, the lift starts for that height as soon as the claw has shut.
 void autograbArmNear(double x, double y, double radius_in, double lift_after = -1);
-// How the last armed grab closed: 's' the sensor, 'o' odometry, 0 not yet. And when (pros::millis()).
+// Arms (with no position: nothing closes the claw until autograbArmNear) or disarms.
+void autograbArm(bool armed);
+// How the last armed grab closed: 'o' by position, 0 not yet. And when (pros::millis()).
 char autograbHow();
 unsigned autograbWhenMs();
-
-// For autons that armed autograb before driving in: waits up to timeout_ms for
-// it to fire (no wait if it already has), then disarms. True if the claw is closed.
+// Waits up to timeout_ms for an armed grab to fire, then disarms. True if it fired.
 bool autograbWait(int timeout_ms);
+
+// Tuning. Every number is a starting guess. TODO: practice
+inline constexpr int CLAW_SPIKE_MA = 1800;          // motor current that means "can't turn any further" (its limit is 2500)
+inline constexpr int CLAW_SPIKE_IGNORE_MS = 150;    // the current also jumps when the motor starts: ignore it this long
+inline constexpr int CLAW_GRIP_POWER = 30;          // of 127: holding a gripped piece
+inline constexpr int CLAW_OPEN_HOLD_POWER = 12;     // of 127: holding the claw open against its stop
+inline constexpr int CLAW_OPEN_TIMEOUT_MS = 1500;   // opening that hasn't hit the stop by now goes to the light hold anyway
+inline constexpr std::uint32_t CLAW_CLICK_MS = 250;  // L1 let go sooner than this is a click (open), longer is a hold (intake)
+inline constexpr double CLAW_GRIP_LIFT = 60;        // driver control: the lift comes up this much when the claw grips

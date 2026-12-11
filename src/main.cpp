@@ -27,7 +27,6 @@ void initialize() {
     initDrive();
     initLift();
     initClaw();
-    initToggle();
     initMcl();
     startBrainScreen();
     startControllerScreen();
@@ -41,7 +40,6 @@ void disabled() {}
 void competition_initialize() {}
 
 void autonomous() {
-    autograbAuto(false);  // autons arm autograb themselves
     runAuton();
 }
 
@@ -51,9 +49,9 @@ void opcontrol() {
     heading_correction = false; //possibly remove
     pros::Controller master(pros::E_CONTROLLER_MASTER);
 
-    // The claw keeps whatever auton left it holding (it starts open at power-on).
-    // From here on it closes by itself whenever a piece sits in it.
-    autograbAuto(true);
+    // The claw keeps whatever auton left it holding.
+    bool l1Was = false;
+    std::uint32_t l1Since = 0;
 
     applyDriverBrakes();
 
@@ -76,16 +74,25 @@ void opcontrol() {
             liftHome();
         }
 
-        // 3. L1: the claw, by hand. Closed: opens it (lets go). Open: closes it.
-        // Closing is usually automatic: the claw task (src/sub/claw.cpp) shuts
-        // it when the distance sensor sees a piece in place, and after a
-        // release waits for the claw to be empty first. L1 is for when the
-        // sensor misses a piece.
-        if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
-            clawToggle();
+        // 3. L1: the ratchet claw (include/claw.hpp).
+        //  - Held: intake (clockwise). It grips when it has a piece, and the
+        //    lift comes up a little. Letting go stops it; a gripped piece stays.
+        //  - Clicked (let go within CLAW_CLICK_MS): the other way, opens the claw.
+        bool l1 = master.get_digital(pros::E_CONTROLLER_DIGITAL_L1);
+        if (l1 && !l1Was) {
+            l1Since = pros::millis();
+            clawGrab();
+        } else if (!l1 && l1Was) {
+            if (pros::millis() - l1Since < CLAW_CLICK_MS) {
+                clawRelease();
+            } else {
+                clawRest();
+            }
         }
+        l1Was = l1;
 
-        // 4. Toggle (include/toggle.hpp). L2: the flaps spin for as long as it is held.
+        // 4. L2: the ratchet spins (the toggle flaps) for as long as it is held,
+        // without the grip check.
         bool spin = master.get_digital(pros::E_CONTROLLER_DIGITAL_L2);
         spinFlaps(spin ? 127 : 0);
 

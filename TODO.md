@@ -36,9 +36,9 @@ runs to be off, and tune from there.
 ## 1. Ports and a first check (15 min)
 
 - [ ] Plug everything in and fill in the port numbers:
-      - `src/rw-config.cpp`: drive motors, IMU (14), the four
+      - `src/rw-config.cpp`: drive motors, IMU (14), the three
         distance sensors.
-      - `include/config.hpp`: lift motors, `CLAW_PORT`, `AUTOGRAB_SENSOR`.
+      - `include/config.hpp`: lift motors, `RATCHET_MOTOR` (the ratchet claw, port 3).
         The lift's height comes from its motors' encoders (no lift sensor), so
         start the program with the lift down.
       - `include/config.hpp`: `RATCHET_MOTOR` and the ratchet motor's
@@ -46,16 +46,24 @@ runs to be off, and tune from there.
         if that changes, change the gearset in `src/sub/lift.cpp`.
 - [ ] **First motor test at low power:** `TEST_VOLTAGE_MV` in
       `include/config.hpp` caps every motor (3000 = 3 V of 12). Sticks drive,
-      R1/R2 lift (the ratchet motor helps on the way up), Down arrow lift to 0,
-      L1 claw, L2 (held) spins the flaps. The brain screen
+      R1/R2 lift, Down arrow lift to 0, L1 held claw intake, L1 click claw
+      open, L2 (held) spins the flaps. The brain screen
       shows "TEST" while it is on. **Set it back to 0 afterwards.**
-- [ ] **Ratchet check, robot off:** raise the lift by hand: the toggle flapper
-      should stay still (pawls clicking). Lower it by hand: the flapper should
-      turn. If it is the other way round, the pawls are on backwards for the
-      code.
-- [ ] **Ratchet check, robot on:** hold L2. The flapper should turn
-      and the lift should NOT move. If the lift moves, make `RATCHET_MOTOR`
-      negative.
+- [ ] **Ratchet claw, first run** (never run on the robot; every number in
+      `include/claw.hpp` is a guess):
+      - Hold L1: the ratchet should spin clockwise (intake). Click L1: the
+        claw should open. If they are swapped, make `RATCHET_MOTOR` negative.
+      - Intake onto a piece: the terminal prints `Claw: gripped`, the motor
+        drops to a light grip and the lift comes up a little. If it never
+        grips, lower `CLAW_SPIKE_MA`; if it "grips" on nothing, raise it. If
+        the piece slips, raise `CLAW_GRIP_POWER`; change how far the lift
+        comes up with `CLAW_GRIP_LIFT`.
+      - Open: it should stop pushing within a moment of reaching its stop. If
+        the claw sags shut, raise `CLAW_OPEN_HOLD_POWER`; if the motor gets
+        hot sitting open, lower it.
+      - The ratchet motor no longer helps the lift up, and spinning the flaps
+        (L2, and every auton toggle flip) is the same direction as the
+        intake. Check a flip with a piece in the claw doesn't crush or drop it.
 - [ ] **Every time, before starting the program:** turn the flapper by hand to
       where the flaps are clear of everything. The code reads the flapper from
       the ratchet motor's encoder, which starts at 0 with the program, so that
@@ -142,8 +150,8 @@ How the pieces fit together (and where the robot's weight comes in):
       and `liftHome()` (the Down arrow). Watch one auton lift move
       with a piece: if it overshoots or bounces, lower it toward 0.5.
 - [ ] **Claw**: how long it takes to close on a Cup+Pin and to open
-      (`CLAW_CLOSE_MS`, `CLAW_OPEN_MS` in `auton.hpp`, both 150), and the
-      distance at which the sensor sees a piece (`AUTOGRAB_MM` in `config.hpp`).
+      (`CLAW_CLOSE_MS`, `CLAW_OPEN_MS` in `auton.hpp`, both 150: guesses from
+      the piston claw, the motor claw is likely slower).
 - [ ] With the front of the robot flat on a wall and a wall stack in the claw,
       does the claw still close on it and centre it? (The stack sits 0.66 in
       deeper than usual there. The sleds end flush with the frame now, so the
@@ -175,8 +183,7 @@ Brain screen, middle button = Distance page.
       is off, the sensor offsets in `rw-config.cpp` are wrong.
 - [ ] **When the sensors are used**: all through every auton, by our own MCL
       (`include/mcl.hpp`, never run on the robot). It reads the right, back
-      and left sensors, and the claw's sensor as the front one (claw open
-      only), while the robot drives and eases x and y toward what
+      and left sensors while the robot drives and eases x and y toward what
       they say, a fraction of an inch at a time. It knows the walls and goals
       (to measure from) and the loaders, wall stacks, loose Cup+Pins and
       toggles (in the way until taken). The goal seat, wall contact and

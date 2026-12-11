@@ -1,7 +1,7 @@
 # vex-901e
 
 Code for team 901E's V5 robot (the "V4" build): a six-motor drive, a cascade
-lift, a piston claw that closes by itself on a piece, and a flapper that flips
+lift, a motor-driven ratchet claw, and a flapper (on the same motor) that flips
 the field's toggles. It is a [PROS](https://pros.cs.purdue.edu) project built
 on **RW-Template** ("RW" below), a library that provides odometry and the
 drive moves (`moveToPoint`, `turnToAngle`, `followPath`, ...).
@@ -37,8 +37,8 @@ Background tasks, all started from `initialize()`:
 | Task | File | Job |
 |---|---|---|
 | Lift | `src/sub/lift.cpp` | Runs the lift motors: by hand, or toward the point asked for. |
-| Claw | `src/sub/claw.cpp` | Watches the claw's distance sensor and closes the claw when a piece is in it. |
-| MCL | `src/sub/mcl.cpp` | During an auton, corrects the robot's x and y from the four distance sensors. |
+| Claw | `src/sub/claw.cpp` | Runs the ratchet claw's motor: intake until it grips, open until it stops, then a light hold. Also turns the toggle flaps. |
+| MCL | `src/sub/mcl.cpp` | During an auton, corrects the robot's x and y from the three distance sensors. |
 | Brain screen | `src/sub/brain_screen.cpp` | Auton picker, motor temperatures, position, the Distance page. |
 | Controller screen | `src/sub/controller_screen.cpp` | Match clock, battery, motor health, the menu. |
 | Run log | `src/sub/runlog.cpp` | During an auton, saves the run to the SD card. |
@@ -53,8 +53,9 @@ Background tasks, all started from `initialize()`:
 | Right stick left/right | Turn (`SPLIT_ARCADE` in `config.hpp`) |
 | R1 / R2 (held) | Lift up / down |
 | Down arrow | Lift back to 0 (the bottom) by itself; R1 or R2 takes over |
-| L1 | Open or close the claw by hand. It normally closes by itself on a piece. |
-| L2 (held) | The toggle flaps spin for as long as it is held |
+| L1 (held) | Claw intake: the ratchet spins clockwise. When it grips a piece it drops to a light grip and the lift comes up a little. |
+| L1 (click) | The other way: opens the claw, then holds it open lightly |
+| L2 (held) | The ratchet (toggle flaps) spins for as long as it is held, with no grip check |
 
 **Controller, menu**
 
@@ -182,34 +183,36 @@ starts: that position is 0.
 | `initLift()` | Set-up, once at power-on: zeroes the encoders and starts the lift's task. |
 | `powerNow(...)`, `loop()` | Internal. The task: every 10 ms works out the power (hand power, or proportional to the distance left to the point) and sends it. Never drives down below `LIFT_BOTTOM`; a move gives up after 3 s. |
 
-### Claw: `include/claw.hpp`, `src/sub/claw.cpp`
+### Ratchet claw: `include/claw.hpp`, `src/sub/claw.cpp`
+
+One motor (`RATCHET_MOTOR`, port 3) works the claw and the ratchet. Clockwise
+spins the ratchet: that is the claw's intake, and it turns the toggle flaps.
+Counter-clockwise opens the claw. There is no piston and no sensor in the claw:
+the code reads the motor's current to know when it can't turn any further.
 
 | Function | What it does |
 |---|---|
-| `initClaw()` | Starts the autograb task. The claw starts open. |
-| `clawGrab()` / `clawRelease()` / `clawToggle()` | Close, open, switch. |
-| `clawClosed()` | True if the claw is closed. |
-| `autograbArm(armed)` | While armed, the claw closes the first time the sensor sees something closer than `AUTOGRAB_MM`, then disarms. |
-| `autograbAuto(on)` | Driver control: re-arms by itself whenever the claw is open and empty, so each new piece is grabbed with no button. Autons turn it off. |
-| `autograbArmNear(x, y, radius, lift_after)` | For grabbing on the move: arms the sensor and also closes once the robot is within `radius` of a field point (the backup if the sensor misses). Can start the lift as soon as the claw shuts. |
-| `autograbHow()` / `autograbWhenMs()` | How the last armed grab closed (`'s'` sensor, `'o'` position) and when. |
-| `autograbWait(timeout_ms)` | Waits for an armed grab to fire, then disarms. True if the claw is closed. |
-| `setClaw(close)` | Internal. Moves the piston. |
-| `loop()` | Internal. The task that watches the sensor and the position trigger. |
+| `clawGrab()` | Intake: spins clockwise at full power until the current jumps past `CLAW_SPIKE_MA` (it has gripped), then holds at `CLAW_GRIP_POWER`. In driver control the lift then comes up by `CLAW_GRIP_LIFT`. |
+| `clawRelease()` | Opens: spins counter-clockwise until it can't turn (or `CLAW_OPEN_TIMEOUT_MS`), then holds open at `CLAW_OPEN_HOLD_POWER`, low enough not to burn the motor out. |
+| `clawRest()` | Stops an intake that hasn't gripped anything (L1 let go). A gripped piece stays gripped. |
+| `clawClosed()` | True from `clawGrab()` until `clawRelease()`. |
+| `autograbArmNear(x, y, radius, lift_after)` | For autons grabbing on the move: closes once the robot is within `radius` of a field point. Can start the lift as soon as the claw shuts. |
+| `autograbArm(armed)` | Disarms (or arms with no position). |
+| `autograbHow()` / `autograbWhenMs()` | Whether the last armed grab fired (`'o'`) and when. |
+| `autograbWait(timeout_ms)` | Waits for an armed grab to fire, then disarms. True if it fired. |
+| `initClaw()` | Set-up, once at power-on: zeroes the motor's encoder and starts the claw's task. |
+| `cantTurn()`, `setMode()`, `loop()` | Internal. The current check, and the task that sends the motor its power every 10 ms. |
 
-### Toggle flaps: `include/toggle.hpp`, `src/sub/toggle.cpp`
+### Toggle flaps: `include/toggle.hpp` (code in `src/sub/claw.cpp`)
 
-The ratchet motor turns the flaps. There is no sensor on the toggle: nothing
-checks its colour, and where the flaps are comes from the motor's encoder.
-Start the program with the flaps parked clear: that is angle 0. The header
-explains the ratchet and what to check on the robot.
+The ratchet claw's motor turns the flaps. There is no sensor on the toggle:
+nothing checks its colour, and where the flaps are comes from the motor's
+encoder. Start the program with the flaps parked clear: that is angle 0.
 
 | Function | What it does |
 |---|---|
 | `flapAngle()` | Where the flaps are: degrees turned since the program started (180 = half a turn, 360 = back where they started). |
-| `spinFlaps(power)` | Spins the flaps: 127 full speed, 0 stops (L2 held). |
-| `ratchetHelpLift(liftPower)` | Called by the lift, not by hand: whenever the lift goes up, the ratchet motor runs forward and helps it; otherwise it coasts. |
-| `initToggle()` | Set-up, once at power-on: zeroes the encoder. |
+| `spinFlaps(power)` | Spins the ratchet clockwise: 127 full speed, 0 stops (L2 held). It comes before whatever the claw is doing. |
 
 An auton's toggle flip is `flipToggle()` in `src/auton/moves.cpp`, built from those two.
 
@@ -222,7 +225,7 @@ See [How the robot knows where it is](#how-the-robot-knows-where-it-is).
 | `initMcl()` | Starts the background task. |
 | `mclEnable(on)` | On at the start of an auton (puts every piece back on its map), off at the end (prints a one-line summary). |
 | `mclTaken(x, y)` | Tells it the robot has taken the piece at that field point, so it no longer blocks a sensor. |
-| `distanceSensor(i)` | Sensor `i` (0 right, 1 back, 2 left, 3 front): its name, where it sits on the robot, which way it faces, its scale. |
+| `distanceSensor(i)` | Sensor `i` (0 right, 1 back, 2 left): its name, where it sits on the robot, which way it faces, its scale. |
 | `sensorInches(sensor)` | A sensor's reading in inches, or -1 if it sees nothing or is unplugged. |
 | `uniform()`, `gaussian(sigma)` | Internal. Random numbers. |
 | `spreadAround(x, y)` | Internal. Places all 150 guesses around a position. |
@@ -363,9 +366,8 @@ except Skills.
 2. **Contact resets.** When the robot is pressed on something whose place is
    known, the position is set from it outright: seated on a goal after scoring,
    front on a wall holding a wall stack, back flat on a wall at a toggle.
-3. **MCL.** Between those, the right, back and left distance sensors, and the
-   claw's sensor looking forward while the claw is open, keep x and y from
-   drifting. The heading is always the IMU's.
+3. **MCL.** Between those, the right, back and left distance sensors keep x
+   and y from drifting. The heading is always the IMU's.
 
 How the MCL works: 150 guesses of where the robot is move along with the
 odometry. Each new sensor reading makes the guesses that explain it count for

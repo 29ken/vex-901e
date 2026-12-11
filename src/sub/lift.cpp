@@ -1,5 +1,4 @@
 #include "lift.hpp"
-#include "toggle.hpp"
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -60,7 +59,6 @@ static void loop() {
     while (true) {
         int power = powerNow(liftPosition(), pros::millis());
         lift.move(power);
-        ratchetHelpLift(power);  // going up, the ratchet motor lifts too
         pros::delay(10);
     }
 }

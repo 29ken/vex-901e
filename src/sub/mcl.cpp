@@ -17,8 +17,7 @@ DistanceSensor distanceSensor(int i) {
     switch (i) {
         case 0: return {"right", &right_sensor, right_sensor_offsetX, right_sensor_offsetY, 90, SCALE_RIGHT};
         case 1: return {"back", &back_sensor, back_sensor_offsetX, back_sensor_offsetY, 180, SCALE_BACK};
-        case 2: return {"left", &left_sensor, left_sensor_offsetX, left_sensor_offsetY, 270, SCALE_LEFT};
-        default: return {"front", &front_sensor, front_sensor_offsetX, front_sensor_offsetY, 0, SCALE_FRONT};
+        default: return {"left", &left_sensor, left_sensor_offsetX, left_sensor_offsetY, 270, SCALE_LEFT};
     }
 }
 
@@ -259,7 +258,6 @@ void step() {
     for (int i = 0; i < DISTANCE_SENSORS; i++) {
         Sensor& sensor = sensors[i];
         DistanceSensor m = distanceSensor(i);
-        if (m.facing == 0 && clawClosed()) continue;  // the piece in the claw is in front of it
         double reading = sensorInches(*m.sensor);
         if (reading < 0) continue;
         reading *= m.scale * distance_sensor_scale;
