@@ -33,12 +33,29 @@ static void setMode(Mode m) {
     modeSince = pros::millis();
 }
 
-// The motor is pushing against something that won't move: its current is up
-// near its limit. Not counted just after it starts, when the current jumps too.
-static bool cantTurn() {
+// Intake: the motor's current has jumped, so it is squeezing something. Not
+// counted just after it starts, when the current jumps too.
+static bool currentSpike() {
     if (pros::millis() - modeSince < static_cast<std::uint32_t>(CLAW_SPIKE_IGNORE_MS)) return false;
     std::int32_t ma = motor.get_current_draw();
     return ma != PROS_ERR && ma > CLAW_SPIKE_MA;
+}
+
+// Opening: the motor has really stopped turning, for CLAW_STOPPED_MS in a row.
+// A jump in current alone doesn't count, so a stiff spot on the way doesn't
+// stop it short.
+static bool stoppedTurning() {
+    static std::uint32_t stillSince = 0;  // 0 = turning
+    std::uint32_t now = pros::millis();
+    double rpm = motor.get_actual_velocity();
+    bool still = std::isfinite(rpm) && std::fabs(rpm) < CLAW_STOPPED_RPM &&
+                 now - modeSince >= static_cast<std::uint32_t>(CLAW_SPIKE_IGNORE_MS);
+    if (!still) {
+        stillSince = 0;
+        return false;
+    }
+    if (!stillSince) stillSince = now;
+    return now - stillSince >= static_cast<std::uint32_t>(CLAW_STOPPED_MS);
 }
 
 static void loop() {
@@ -65,7 +82,7 @@ static void loop() {
                 break;
             case Mode::Intake:
                 power = 127;
-                if (cantTurn()) {
+                if (currentSpike()) {
                     setMode(Mode::Gripping);
                     say("Claw: gripped\n");
                     // Driver control only: an auton sets the lift itself right after a grab.
@@ -78,7 +95,7 @@ static void loop() {
                 break;
             case Mode::Opening:
                 power = -127;
-                if (cantTurn() || pros::millis() - modeSince > static_cast<std::uint32_t>(CLAW_OPEN_TIMEOUT_MS)) {
+                if (stoppedTurning() || pros::millis() - modeSince > static_cast<std::uint32_t>(CLAW_OPEN_TIMEOUT_MS)) {
                     setMode(Mode::OpenHold);
                 }
                 break;

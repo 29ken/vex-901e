@@ -192,7 +192,7 @@ the code reads the motor's current to know when it can't turn any further.
 | Function | What it does |
 |---|---|
 | `clawGrab()` | Intake: spins clockwise at full power until the current jumps past `CLAW_SPIKE_MA` (it has gripped), then holds at `CLAW_GRIP_POWER`. In driver control the lift then comes up by `CLAW_GRIP_LIFT`. |
-| `clawRelease()` | Opens: spins counter-clockwise until it can't turn (or `CLAW_OPEN_TIMEOUT_MS`), then holds open at `CLAW_OPEN_HOLD_POWER`, low enough not to burn the motor out. |
+| `clawRelease()` | Opens: spins counter-clockwise at full power until the motor has stopped turning for `CLAW_STOPPED_MS` (or `CLAW_OPEN_TIMEOUT_MS`), then holds open at `CLAW_OPEN_HOLD_POWER`, low enough not to burn the motor out. |
 | `clawRest()` | Stops an intake that hasn't gripped anything (L1 let go). A gripped piece stays gripped. |
 | `clawClosed()` | True from `clawGrab()` until `clawRelease()`. |
 | `autograbArmNear(x, y, radius, lift_after)` | For autons grabbing on the move: closes once the robot is within `radius` of a field point. Can start the lift as soon as the claw shuts. |
@@ -200,7 +200,7 @@ the code reads the motor's current to know when it can't turn any further.
 | `autograbHow()` / `autograbWhenMs()` | Whether the last armed grab fired (`'o'`) and when. |
 | `autograbWait(timeout_ms)` | Waits for an armed grab to fire, then disarms. True if it fired. |
 | `initClaw()` | Set-up, once at power-on: starts the claw's task. |
-| `cantTurn()`, `setMode()`, `loop()` | Internal. The current check, and the task that sends the motor its power every 10 ms. |
+| `currentSpike()`, `stoppedTurning()`, `setMode()`, `loop()` | Internal. The grip check (current), the fully-open check (speed), and the task that sends the motor its power every 10 ms. |
 
 ### Toggle flaps: `include/toggle.hpp`, `src/sub/toggle.cpp`
 

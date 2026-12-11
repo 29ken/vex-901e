@@ -55,7 +55,7 @@ runs to be off, and tune from there.
         claw should open. If they are swapped, make `CLAW_MOTOR` negative.
       - Intake onto a piece: the terminal prints `Claw: gripped`, the motor
         drops to a light grip and the lift comes up a little. If it never
-        grips, lower `CLAW_SPIKE_MA` (about 900 if the claw motor is a 5.5W); if it "grips" on nothing, raise it. If
+        grips, lower `CLAW_SPIKE_MA` (900, a guess for a 5.5W motor); if it "grips" on nothing, raise it. If
         the piece slips, raise `CLAW_GRIP_POWER`; change how far the lift
         comes up with `CLAW_GRIP_LIFT`.
       - Open: it should stop pushing within a moment of reaching its stop. If

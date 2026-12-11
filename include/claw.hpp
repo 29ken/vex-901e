@@ -10,7 +10,8 @@
 //  - Intake: when the current jumps, the claw has gripped something. The motor
 //    drops to a light grip, and in driver control the lift comes up a little
 //    so the piece is off the floor.
-//  - Opening: when the motor can't turn any further the claw is fully open,
+//  - Opening: when the motor has stopped turning (its speed, not its current:
+//    a stiff spot on the way doesn't stop it) the claw is fully open,
 //    and it drops to a very light hold: enough to stay open, not enough to
 //    burn the motor out.
 // There is no sensor in the claw and no piston.
@@ -41,10 +42,12 @@ unsigned autograbWhenMs();
 bool autograbWait(int timeout_ms);
 
 // Tuning. Every number is a starting guess. TODO: practice
-inline constexpr int CLAW_SPIKE_MA = 1800;          // motor current that means "can't turn any further" (an 11W motor's limit is 2500; a 5.5W never gets there: use about 900)
+inline constexpr int CLAW_SPIKE_MA = 900;           // intake: motor current that means it has gripped (the claw motor is a 5.5W)
+inline constexpr double CLAW_STOPPED_RPM = 5;       // opening: slower than this...
+inline constexpr int CLAW_STOPPED_MS = 250;         // ...for this long means it is fully open
 inline constexpr int CLAW_SPIKE_IGNORE_MS = 150;    // the current also jumps when the motor starts: ignore it this long
 inline constexpr int CLAW_GRIP_POWER = 30;          // of 127: holding a gripped piece
 inline constexpr int CLAW_OPEN_HOLD_POWER = 12;     // of 127: holding the claw open against its stop
-inline constexpr int CLAW_OPEN_TIMEOUT_MS = 1500;   // opening that hasn't hit the stop by now goes to the light hold anyway
+inline constexpr int CLAW_OPEN_TIMEOUT_MS = 4000;   // opening that hasn't hit the stop by now goes to the light hold anyway
 inline constexpr std::uint32_t CLAW_CLICK_MS = 250;  // L1 let go sooner than this is a click (open), longer is a hold (intake)
 inline constexpr double CLAW_GRIP_LIFT = 60;        // driver control: the lift comes up this much when the claw grips
