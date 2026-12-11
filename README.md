@@ -1,7 +1,7 @@
 # vex-901e
 
 Code for team 901E's V5 robot (the "V4" build): a six-motor drive, a cascade
-lift, a motor-driven ratchet claw, and a flapper (on the same motor) that flips
+lift, a motor-driven ratchet claw, and a flapper that flips
 the field's toggles. It is a [PROS](https://pros.cs.purdue.edu) project built
 on **RW-Template** ("RW" below), a library that provides odometry and the
 drive moves (`moveToPoint`, `turnToAngle`, `followPath`, ...).
@@ -37,7 +37,7 @@ Background tasks, all started from `initialize()`:
 | Task | File | Job |
 |---|---|---|
 | Lift | `src/sub/lift.cpp` | Runs the lift motors: by hand, or toward the point asked for. |
-| Claw | `src/sub/claw.cpp` | Runs the ratchet claw's motor: intake until it grips, open until it stops, then a light hold. Also turns the toggle flaps. |
+| Claw | `src/sub/claw.cpp` | Runs the ratchet claw's motor: intake until it grips, open until it stops, then a light hold. |
 | MCL | `src/sub/mcl.cpp` | During an auton, corrects the robot's x and y from the three distance sensors. |
 | Brain screen | `src/sub/brain_screen.cpp` | Auton picker, motor temperatures, position, the Distance page. |
 | Controller screen | `src/sub/controller_screen.cpp` | Match clock, battery, motor health, the menu. |
@@ -53,9 +53,9 @@ Background tasks, all started from `initialize()`:
 | Right stick left/right | Turn (`SPLIT_ARCADE` in `config.hpp`) |
 | R1 / R2 (held) | Lift up / down |
 | Down arrow | Lift back to 0 (the bottom) by itself; R1 or R2 takes over |
-| L1 (held) | Claw intake: the ratchet spins clockwise. When it grips a piece it drops to a light grip and the lift comes up a little. |
+| L1 (held) | Claw intake: the claw motor spins clockwise. When it grips a piece it drops to a light grip and the lift comes up a little. |
 | L1 (click) | The other way: opens the claw, then holds it open lightly |
-| L2 (held) | The ratchet (toggle flaps) spins for as long as it is held, with no grip check |
+| L2 (held) | The toggle flaps spin for as long as it is held |
 
 **Controller, menu**
 
@@ -185,9 +185,8 @@ starts: that position is 0.
 
 ### Ratchet claw: `include/claw.hpp`, `src/sub/claw.cpp`
 
-One motor (`RATCHET_MOTOR`, port 3) works the claw and the ratchet. Clockwise
-spins the ratchet: that is the claw's intake, and it turns the toggle flaps.
-Counter-clockwise opens the claw. There is no piston and no sensor in the claw:
+The claw has its own motor (`CLAW_MOTOR`, port 15). Clockwise is the intake;
+counter-clockwise opens the claw. There is no piston and no sensor in the claw:
 the code reads the motor's current to know when it can't turn any further.
 
 | Function | What it does |
@@ -200,19 +199,23 @@ the code reads the motor's current to know when it can't turn any further.
 | `autograbArm(armed)` | Disarms (or arms with no position). |
 | `autograbHow()` / `autograbWhenMs()` | Whether the last armed grab fired (`'o'`) and when. |
 | `autograbWait(timeout_ms)` | Waits for an armed grab to fire, then disarms. True if it fired. |
-| `initClaw()` | Set-up, once at power-on: zeroes the motor's encoder and starts the claw's task. |
+| `initClaw()` | Set-up, once at power-on: starts the claw's task. |
 | `cantTurn()`, `setMode()`, `loop()` | Internal. The current check, and the task that sends the motor its power every 10 ms. |
 
-### Toggle flaps: `include/toggle.hpp` (code in `src/sub/claw.cpp`)
+### Toggle flaps: `include/toggle.hpp`, `src/sub/toggle.cpp`
 
-The ratchet claw's motor turns the flaps. There is no sensor on the toggle:
-nothing checks its colour, and where the flaps are comes from the motor's
-encoder. Start the program with the flaps parked clear: that is angle 0.
+The toggle's ratchet motor (`RATCHET_MOTOR`, port 10, a 5.5W) turns the flaps.
+There is no sensor on the toggle: nothing checks its colour, and where the
+flaps are comes from the motor's encoder. Start the program with the flaps
+parked clear: that is angle 0. The header explains the ratchet and what to
+check on the robot.
 
 | Function | What it does |
 |---|---|
 | `flapAngle()` | Where the flaps are: degrees turned since the program started (180 = half a turn, 360 = back where they started). |
-| `spinFlaps(power)` | Spins the ratchet clockwise: 127 full speed, 0 stops (L2 held). It comes before whatever the claw is doing. |
+| `spinFlaps(power)` | Spins the flaps: 127 full speed, 0 stops (L2 held). |
+| `ratchetHelpLift(liftPower)` | Called by the lift, not by hand: whenever the lift goes up, the ratchet motor runs forward and helps it; otherwise it coasts. |
+| `initToggle()` | Set-up, once at power-on: zeroes the encoder. |
 
 An auton's toggle flip is `flipToggle()` in `src/auton/moves.cpp`, built from those two.
 

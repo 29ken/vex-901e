@@ -1,12 +1,10 @@
 #pragma once
 #include <cstdint>
 
-// The ratchet claw: one motor (RATCHET_MOTOR in config.hpp) works the claw and
-// the ratchet.
-//  - Clockwise (+): spins the ratchet. This is the intake: it pulls a piece in
-//    and grips it. The toggle flaps turn with it (toggle.hpp).
+// The ratchet claw: its own motor (CLAW_MOTOR in config.hpp).
+//  - Clockwise (+): the intake. It pulls a piece in and grips it.
 //  - Counter-clockwise (-): opens the claw.
-// If the two are swapped on the robot, make RATCHET_MOTOR negative.
+// If the two are swapped on the robot, make CLAW_MOTOR negative.
 //
 // The motor tells the code what is happening through its current:
 //  - Intake: when the current jumps, the claw has gripped something. The motor
@@ -43,7 +41,7 @@ unsigned autograbWhenMs();
 bool autograbWait(int timeout_ms);
 
 // Tuning. Every number is a starting guess. TODO: practice
-inline constexpr int CLAW_SPIKE_MA = 1800;          // motor current that means "can't turn any further" (its limit is 2500)
+inline constexpr int CLAW_SPIKE_MA = 1800;          // motor current that means "can't turn any further" (an 11W motor's limit is 2500; a 5.5W never gets there: use about 900)
 inline constexpr int CLAW_SPIKE_IGNORE_MS = 150;    // the current also jumps when the motor starts: ignore it this long
 inline constexpr int CLAW_GRIP_POWER = 30;          // of 127: holding a gripped piece
 inline constexpr int CLAW_OPEN_HOLD_POWER = 12;     // of 127: holding the claw open against its stop

@@ -25,7 +25,7 @@ pros::Rotation horizontal_tracker(7);
 pros::Rotation vertical_tracker(6);
 
 // Distance reset sensors (give unused ones any free port)
-// There is no front sensor: the ratchet claw's motor took its port (3). RW's
+// There is no front sensor: the claw's sensor is off the robot. RW's
 // library won't build without the name, so it stays on a free port, unread.
 pros::Distance front_sensor(21);
 pros::Distance left_sensor(2);

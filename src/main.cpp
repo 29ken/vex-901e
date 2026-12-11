@@ -19,6 +19,7 @@ static void limitMotorVoltage() {
     right_chassis.set_voltage_limit_all(mv);
     lift.set_voltage_limit_all(mv);
     if (RATCHET_MOTOR) pros::c::motor_set_voltage_limit(RATCHET_MOTOR, mv);
+    if (CLAW_MOTOR) pros::c::motor_set_voltage_limit(CLAW_MOTOR, mv);
 #endif
 }
 
@@ -27,6 +28,7 @@ void initialize() {
     initDrive();
     initLift();
     initClaw();
+    initToggle();
     initMcl();
     startBrainScreen();
     startControllerScreen();
@@ -91,8 +93,7 @@ void opcontrol() {
         }
         l1Was = l1;
 
-        // 4. L2: the ratchet spins (the toggle flaps) for as long as it is held,
-        // without the grip check.
+        // 4. Toggle (include/toggle.hpp). L2: the flaps spin for as long as it is held.
         bool spin = master.get_digital(pros::E_CONTROLLER_DIGITAL_L2);
         spinFlaps(spin ? 127 : 0);
 

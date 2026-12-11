@@ -13,10 +13,18 @@ inline constexpr int TEST_VOLTAGE_MV = 0;
 inline constexpr std::int8_t LIFT_LEFT  = 9;
 inline constexpr std::int8_t LIFT_RIGHT = -1;
 
-// The ratchet claw's motor (claw.hpp): clockwise (+) spins the ratchet, which
-// is the claw's intake and turns the toggle flaps; counter-clockwise opens the
-// claw. If they are swapped on the robot, make RATCHET_MOTOR negative.
-inline constexpr std::int8_t RATCHET_MOTOR = 3;
+// The ratchet claw's motor (claw.hpp): clockwise (+) is the intake,
+// counter-clockwise opens the claw. If they are swapped on the robot, make
+// CLAW_MOTOR negative.
+inline constexpr std::int8_t CLAW_MOTOR = 15;
+// Its cartridge: 100 red, 200 green (or a 5.5W motor), 600 blue. TODO: check
+inline constexpr int CLAW_MOTOR_RPM = 200;
+
+// The toggle's ratchet motor, a 5.5W (drives the toggle flapper, and the winch
+// one way: see toggle.hpp).
+// Positive power on it must be the way its pawls catch; if a flip moves the
+// lift instead of the flapper, make RATCHET_MOTOR negative.
+inline constexpr std::int8_t RATCHET_MOTOR = 10;
 // The ratchet motor's cartridge: 100 red, 200 green (or a 5.5W motor), 600
 // blue. Its encoder is how the code knows where the flapper is, and the wrong
 // cartridge here makes every flip stop in the wrong place. TODO: check

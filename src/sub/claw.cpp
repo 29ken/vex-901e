@@ -1,5 +1,4 @@
 #include "claw.hpp"
-#include "toggle.hpp"
 #include "main.h"
 #include "config.hpp"
 #include "drivetrain.hpp"
@@ -9,10 +8,10 @@
 #include <cmath>
 #include <cstdint>
 
-static pros::Motor motor(RATCHET_MOTOR,
-                         RATCHET_MOTOR_RPM == 100   ? pros::MotorGearset::red
-                         : RATCHET_MOTOR_RPM == 600 ? pros::MotorGearset::blue
-                                                    : pros::MotorGearset::green,
+static pros::Motor motor(CLAW_MOTOR,
+                         CLAW_MOTOR_RPM == 100   ? pros::MotorGearset::red
+                         : CLAW_MOTOR_RPM == 600 ? pros::MotorGearset::blue
+                                                 : pros::MotorGearset::green,
                          pros::MotorUnits::degrees);
 
 // What the claw is doing. The driver loop and the autons ask; the task below does it.
@@ -20,7 +19,6 @@ enum class Mode { Rest, Intake, Gripping, Opening, OpenHold };
 static std::atomic<Mode> mode{Mode::Rest};
 static std::atomic<std::uint32_t> modeSince{0};
 static std::atomic<bool> closed{false};
-static std::atomic<int> flapPower{0};  // spinFlaps()
 
 // autograbArmNear(): off while nearRadius is 0.
 static std::atomic<bool> armed{false};
@@ -88,9 +86,6 @@ static void loop() {
                 power = -CLAW_OPEN_HOLD_POWER;
                 break;
         }
-        // Spinning the flaps is the same way as the intake, and comes first.
-        int flaps = flapPower;
-        if (flaps > power) power = flaps;
         motor.move(power);
         pros::delay(10);
     }
@@ -98,7 +93,6 @@ static void loop() {
 
 void initClaw() {
     motor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
-    motor.tare_position();  // where the flaps are now is angle 0 (toggle.hpp)
     pros::Task task(loop, "Claw");
 }
 
@@ -151,13 +145,3 @@ bool autograbWait(int timeout_ms) {
     armed = false;
     return how != 0;
 }
-
-// ---- The toggle flaps (toggle.hpp): the same motor ---------------------------
-
-double flapAngle() {
-    double motorDegrees = motor.get_position();
-    if (!std::isfinite(motorDegrees)) return NAN;  // PROS_ERR_F is infinity
-    return motorDegrees / RATCHET_TURNS_PER_FLAP_TURN;
-}
-
-void spinFlaps(int power) { flapPower = power; }
