@@ -30,15 +30,16 @@ void mclEnable(bool on);
 // A piece the robot has taken (field coordinates): no longer in the way of a beam.
 void mclTaken(double x, double y);
 
-// The distance sensors it reads: right, back, left. (The robot has no front one.)
+// The distance sensors it reads: right, back, left, and the claw's sensor as
+// the front one (only while the claw is open: closed, the piece is in front of it).
 struct DistanceSensor {
     const char* name;
     pros::Distance* sensor;
     double x, y;    // the lens from the robot's centre (rw-config.cpp): +x right, +y forward
-    double facing;  // which way it looks, from the robot's front: 90 right, 180 back, 270 left
+    double facing;  // which way it looks, from the robot's front: 0 front, 90 right, 180 back, 270 left
     double scale;
 };
-inline constexpr int DISTANCE_SENSORS = 3;
+inline constexpr int DISTANCE_SENSORS = 4;
 DistanceSensor distanceSensor(int i);
 // A sensor's reading in inches before its scale, or -1 when it sees nothing or is unplugged.
 double sensorInches(pros::Distance& sensor);
@@ -52,3 +53,4 @@ double sensorInches(pros::Distance& sensor);
 inline constexpr double SCALE_RIGHT = 1.0;  // TODO: practice
 inline constexpr double SCALE_BACK = 1.0;   // TODO: practice
 inline constexpr double SCALE_LEFT = 1.0;   // TODO: practice
+inline constexpr double SCALE_FRONT = 1.0;  // TODO: practice

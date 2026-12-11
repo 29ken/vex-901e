@@ -22,7 +22,7 @@ static Page page = Page::Main;
 // Left/right set the tape distance.
 static int tapeInches = 24;
 static constexpr std::size_t AVERAGE_OVER = 40;  // readings, one per 50 ms loop = 2 s
-static constexpr const char* SCALE_NAMES[DISTANCE_SENSORS] = {"SCALE_RIGHT", "SCALE_BACK", "SCALE_LEFT"};
+static constexpr const char* SCALE_NAMES[DISTANCE_SENSORS] = {"SCALE_RIGHT", "SCALE_BACK", "SCALE_LEFT", "SCALE_FRONT"};
 static std::deque<double> recent[DISTANCE_SENSORS];  // raw readings, inches
 static double printedScale[DISTANCE_SENSORS] = {};
 
@@ -85,7 +85,6 @@ static void drawDistance() {
             printedAt[i] = now;
         }
     }
-    pros::lcd::print(4, "");
     pros::lcd::print(5, "X %.2f  Y %.2f  H %.1f", x_pos, y_pos, getInertialHeading());
     pros::lcd::print(6, "Park one lens the tape distance from a");
     pros::lcd::print(7, "wall, square; its x = scale (mcl.hpp)");
@@ -124,24 +123,24 @@ static void draw() {
     printSide(4, "R", right_chassis);
     
     // Raise the lift by hand to a pin or cone and read this number for the lift heights in config.hpp.
-    LiftStatus l = liftStatus();
+    double liftAt = liftPosition();
     char liftText[32];
-    if (!l.sensorOk) {
-        std::snprintf(liftText, sizeof(liftText), "Lift motors missing");
+    if (std::isfinite(liftAt)) {
+        std::snprintf(liftText, sizeof(liftText), "Lift %.0f", liftAt);
     } else {
-        std::snprintf(liftText, sizeof(liftText), "Lift %.0f%s", l.height, l.zeroed ? "" : " (restart lift down)");
+        std::snprintf(liftText, sizeof(liftText), "Lift motors missing");
     }
     pros::lcd::print(5, "Battery %.0f%%   %s", pros::battery::get_capacity(), liftText);
 
     // RW-Template odometry coordinates and heading
     pros::lcd::print(6, "X %.1f  Y %.1f  H %.1f", x_pos, y_pos, getInertialHeading());
 
-    // Flapper angle (from the ratchet motor's encoder; 0 is where it started).
-    ToggleStatus t = toggleStatus();
-    if (!t.motorWired) {
-        pros::lcd::print(2, "Toggle: ratchet motor port not set");
+    // Where the flaps are (from the ratchet motor's encoder; 0 is where they started).
+    double flaps = flapAngle();
+    if (std::isfinite(flaps)) {
+        pros::lcd::print(2, "Flaps %.0f deg", flaps);
     } else {
-        pros::lcd::print(2, "Toggle %.0f deg%s", t.angle, t.flipping ? "  flipping" : "");
+        pros::lcd::print(2, "Flaps: ratchet motor missing");
     }
 
     // Tuned values only last until reboot, so keep them up where they're easy to copy.

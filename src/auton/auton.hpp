@@ -146,7 +146,7 @@ constexpr double FINAL_VOLTS = 9;
 constexpr double FINAL_AIM_DEG = 3;  // re-aim before the last stretch when more off than this
 constexpr double EARLY_EXIT = 1;     // moveToPoint stops about this far short: aim this far past
 constexpr double DRIVE_IPS = 35;   // rough average speed, to guess whether the lift will be up in time. TODO: practice
-constexpr double LIFT_DPS = 550;   // rough lift speed, winch degrees per second (the simulator unloaded lift does ~600). TODO: measure at practice
+constexpr double LIFT_DPS = 1100;  // rough lift speed, degrees per second (200 rpm motors: 1200 with no load). TODO: measure at practice
 // Close enough to drive in: the lift finishes the last bit on the way. Scoring
 // only needs the piece above the goal; grabbing needs the claw right down.
 constexpr double LIFT_NEAR_SCORE = 40;  // winch degrees. TODO: practice
@@ -168,6 +168,7 @@ double turned(double heading);
 int msFor(double inches);
 void step(const char* what);
 void aimAt(Pt fieldPoint);
+void flipToggle();
 void driveToField(Pt p, double volts = 12);
 
 // ---- moves.cpp: stop-and-turn moves ----------------------------------------------

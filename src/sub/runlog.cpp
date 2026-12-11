@@ -3,6 +3,7 @@
 #include "rw-config.h"
 #include "claw.hpp"
 #include "lift.hpp"
+#include <cmath>
 #include "mcl.hpp"
 #include <atomic>
 #include <cstdarg>
@@ -70,11 +71,11 @@ void sampler(void*) {
             bool over = now - startMs > static_cast<std::uint32_t>(RUN_LOG_MAX_S) * 1000;
             // A run cut short by the field controller never reaches runLogStop().
             bool disabled = pros::competition::is_disabled() && now - startMs > 500;
-            LiftStatus lift = liftStatus();
+            double liftAt = liftPosition();
             fileMutex.take();
             if (file) {
                 std::fprintf(file, "P,%.2f,%.2f,%.2f,%.1f,%.0f,%d,%.1f,%.1f,%.1f,%.1f\n", sinceStart(), x_pos, y_pos,
-                             getInertialHeading(), lift.sensorOk ? lift.height : -1.0, clawClosed() ? 1 : 0,
+                             getInertialHeading(), std::isfinite(liftAt) ? liftAt : -1.0, clawClosed() ? 1 : 0,
                              sensorInches(front_sensor), sensorInches(right_sensor), sensorInches(back_sensor),
                              sensorInches(left_sensor));
                 if (over || disabled) {
