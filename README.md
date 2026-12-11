@@ -66,7 +66,7 @@ Background tasks, all started from `initialize()`:
 
 Menu items: **Auton** (pick the auton), **Brakes** (hold or coast in driver
 control), **Timer** (restart the match clock), **Cal dist** (push the robot
-48 in by hand, press A, paste the printed `wheel_distance_in`), **Cal turn**
+24 in by hand, press A, paste the printed `wheel_distance_in`), **Cal turn**
 (spin it 360 degrees by hand, press A, paste the printed `imu_scale`).
 Before a match (robot disabled) A and Left change the auton without opening
 the menu.
@@ -242,7 +242,7 @@ with the `Test: turn` and `Test: drive` autons (see `TODO.md`).
 
 | Function | What it does |
 |---|---|
-| `startDistCal()` | Lets the drive coast; push the robot 48 in, confirm, and it prints the `wheel_distance_in` to paste. |
+| `startDistCal()` | Lets the drive coast; push the robot 24 in, confirm, and it prints the `wheel_distance_in` to paste. |
 | `startTurnCal()` | The same for one full turn by hand; prints `imu_scale`. |
 | `confirmCal()` | The A press that ends a calibration. |
 | `cancelTune()` | Stops a calibration. Moving a stick does the same. |

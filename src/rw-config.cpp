@@ -48,7 +48,7 @@ pros::Distance back_sensor(20);
 double distance_between_wheels = 9.96;
 
 // motor to wheel gear ratio * wheel diameter (in inches) * pi
-double wheel_distance_in = (36.0 / 48.0) * 2.75 * M_PI;
+double wheel_distance_in = 2.067 * M_PI;
 
 // PID Constants for movement
 // distance_* : Linear PID for straight driving
@@ -125,7 +125,7 @@ double chase_power = 2;
 
 // Multiplies the IMU heading. Many V5 IMUs read a little off over full turns (e.g. 357 for 360).
 // Find yours with measureImuScale(), 1.0 = no correction
-double imu_scale = 1.0;
+double imu_scale = 1.0005;
 
 // End a motion early once the robot has been stuck (not moving or turning) for this long, in msec.
 // Saves time if the robot gets caught on something. 0 = off.

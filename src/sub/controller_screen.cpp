@@ -125,7 +125,9 @@ static void drawCalLine(TuneKind kind, const CalResult& r) {
     } else if (r.done) {
         setLine(2, dist || r.value > 5 ? "%s %.3f" : "%s %+.2f", r.label, r.value);
     } else {
-        setLine(2, "%s", center(dist ? "A: push 48in" : "A: spin 360", 15).c_str());
+        char push[16];
+        std::snprintf(push, sizeof push, "A: push %.0fin", CAL_INCHES);
+        setLine(2, "%s", center(dist ? push : "A: spin 360", 15).c_str());
     }
 }
 

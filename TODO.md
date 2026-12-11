@@ -75,7 +75,7 @@ Controller menu: X opens it, UP steps through it, A starts.
 
 - [ ] **Cal turn**: spin the robot exactly 360 degrees by hand, press A.
       Paste into `rw-config.cpp`: `imu_scale`.
-- [ ] **Cal dist**: push the robot exactly 48 in, press A.
+- [ ] **Cal dist**: push the robot exactly 24 in, press A.
       Paste into `rw-config.cpp`: `wheel_distance_in`.
 - [ ] **Turn PID**, then **Move PID**, by hand, with the two test autons in the
       auton picker (no pieces needed):
