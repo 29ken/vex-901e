@@ -13,8 +13,7 @@ ROOT=.
 FWDIR:=../firmware
 BINDIR=$(ROOT)/bin
 SRCDIR=$(ROOT)/src
-INCDIR=$(ROOT)/include
-EXTRA_INCDIR=../include
+INCDIR=../include
 
 WARNFLAGS+=
 EXTRA_CFLAGS=

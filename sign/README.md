@@ -47,14 +47,29 @@ needs it written again.
 ## Files
 
 ```
-src/main.cpp          the program: shows the intro GIF, then the loop GIF; a tap restarts it
+src/main.cpp          the program: shows the intro GIF, then the loop GIF; a tap restarts it.
+                      Its first part declares the graphics library's functions by hand
 assets/intro.gif      the part of the animation that plays once
 assets/loop.gif       the part that repeats
 assets/gifs.S         puts the two GIFs into the program
-include/liblvgl/      headers of the brain's graphics library (LVGL 9.2.0, from PROS; not ours)
 Makefile              builds with the PROS files of the folder above (common.mk, firmware/, include/)
 project.pros          tells PROS this is a program of its own: name, slot 2, icon
 ```
+
+## If PROS's graphics library is upgraded
+
+The sign calls the brain's graphics library (LVGL 9.2.0, `../firmware/liblvgl.a`)
+directly. The project doesn't carry that library's 495 header files, so the 15
+functions the sign uses are declared by hand at the top of `src/main.cpp`,
+copied from the 9.2.0 headers. The compiler can't check that copy against the
+library.
+
+Nothing changes unless someone installs a newer liblvgl. If that happens,
+compare each line of that block with the new version's headers before
+uploading the sign, or it may build and then show a black screen or crash.
+The robot program is not affected either way.
+
+## Screen size
 
 A program can draw on 480 x 240 of the brain's 480 x 272 screen. VEX keeps the
 top strip for its own status bar. The team's animation was made 272 tall, so
