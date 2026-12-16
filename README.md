@@ -314,7 +314,7 @@ at +-70.25), headings are compass (0 = +y, 90 = +x).
 | `grab(piece, name, nextLift)` | Stop-and-turn pickup of a loose Cup+Pin. |
 | `score(goal, liftHeight, name)` | Stop-and-turn score: drives in, lets go, backs off to where it can turn. |
 | `settle()` | Stops dead and holds for a moment. |
-| `grabWallStack(stack, faceWall, fromSide, name, nextLift, via)` | Takes a stack off a wall: curves in at 45 degrees until a front corner touches, turns square about that corner, grabs, sets the position from the wall and the stack, backs out. |
+| `grabWallStack(stack, faceWall, fromSide, name, nextLift, via)` | Takes a stack off a wall with the roller claw: runs in at 60 degrees off square, swings to 22 degrees off square facing the stack, pushes straight in until the rollers have it (stopping as the front brace reaches the wall), backs out to where it can spin. |
 | `curve(points, reverse, stop, topIps)` | Drives one smooth curve through the points. |
 | `take(piece, name, nextLift, via)` | Picks up a loose Cup+Pin without stopping. |
 | `scoreOn(goal, liftHeight, name, via)` | Curves into a goal, lets go while pressing onto it, and sets the position from the goal (the "goal seat"). |
@@ -326,7 +326,7 @@ at +-70.25), headings are compass (0 = +y, 90 = +x).
 | `liftLeft`, `waitLiftNear`, `topSpeedForLift`, `legLength` | Internal. Time the drive so the lift is ready on arrival. |
 | `clawTo(...)` | Internal. Drives so the claw ends on a point; shared by `grab` and `score`. |
 | `backOffToTurn(goal)` | Internal. Backs off just far enough to turn without hitting the goal or a wall. |
-| `squareMotion()` | Internal. The squaring turn in `grabWallStack`. |
+| `swingMotion()` | Internal. The swing toward the wall in `grabWallStack`. |
 | `clawFromGoal`, `seatReset` | Internal. The goal-seat position reset in `scoreOn`. |
 
 `DriveLimits` (in `auton.hpp`) raises the top speed and acceleration for one

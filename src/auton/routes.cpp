@@ -26,25 +26,23 @@ void redLeft() {
 // the wall stack in front of the black goal onto the black goal; the yellow
 // Cup+Pin by the Midfield onto the red goal. The video's robot took 14.9 s.
 void redLeft4() {
-    // preload -> RG, W1 -> RG, W2 -> BG, YN -> RG. Simulator: all 4 by 13.4 s, 20 of 20 runs.
+    // preload -> RG, W1 -> RG, W2 -> BG, YN -> RG. Simulator, roller claw: all 4 by 12.8 s, ends 12.9 s.
     startAtToggle({-WALL + BACK, -6}, 90, LIFT_ALLIANCE_GOAL, false);
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, "alliance goal (preload)", {{-55.8, -9}});  // one bend off the toggle, into RG from the NNW (~152 deg)
-    backAway(4, {{-51, -8.25}});  // 4 in straight off the goal, then reverse to just NE of W1's 45-degree line-up (rolling)
-    wallAimNext = 0.25;
-    grabWallStack(STACK_BY_RED_GOAL, 270, +1, "wall stack by the alliance goal", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);  // reverses straight into the forward run: one curve down the 45 line, no stop at the line-up
+    backAway(4, {{-50.9, -9.1}});  // 4 in straight off the goal, then reverse to short of W1's line-up point (-52.62, -8.55): it swings 1.8 in wide and rolls on to it
+    grabWallStack(STACK_BY_RED_GOAL, 270, +1, "wall stack by the alliance goal", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);  // reverses straight into the forward run: one curve down the run-in line, no stop at the line-up
     turnToAngle(turned(90), 900);  // spin to face RG (turnToAngle settles faster than face)
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, "alliance goal");
-    backAway(4, {{-59.2, -23.5}});  // straight off RG, then a short reverse to just short of the gap's turn spot...
-    settle();  // ...hold still (stops ~0.1 in past the aim, 0.3 in from RG / 0.8 in from the wall when turning)
+    backAway(4, {{-58.4, -21.3}});  // straight back along its own line (it came in from 2 in north of the goal's) toward the gap's turn spot...
+    settle();  // ...and hold still: it rolls about 1.3 in past the aim, to where the corners turn 0.9 in from RG and 1.2 in from the wall
     turnToAngle(turned(25), 900);  // aim NNE, clear of RG
-    wallAimNext = 1;
-    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL, {{-52, -3, 0.8}, {-50, 4, 0.6}});  // sweep north, then bend left onto W2's 45 line at 27 in/s
+    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL, {{-52, -3, 0.8}, {-50, 4, 0.6}});  // sweep north, then bend left onto W2's run-in line at 27 in/s
     turnToAngle(turned(90), 900);
     scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, "black goal");
-    backAway(4, {{-59.2, 23.5}});  // same gap move beside BG
+    backAway(4, {{-58.4, 21.3}});  // same gap move beside BG
     settle();
     turnToAngle(turned(143), 900);  // face straight down the line to YN (passes BG 1.6 in clear)
-    take({-22.8, -24.85}, "yellow Cup+Pin by the Midfield", LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-33.7, -11.66}});  // full speed until ~17 in out, decelerate into the piece, grab rolling
+    take(YELLOW_NEAR, "yellow Cup+Pin by the Midfield", LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-33.7, -11.66}});  // full speed until ~17 in out, decelerate into the piece, grab rolling
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, "alliance goal", {{-25.5, -33.5}, {-31.8, -37.2}, {-37.8, -34.8}});  // roll on round a right-hand loop (lift rising), last 16 in straight into RG from the SE
 }
 
@@ -53,27 +51,26 @@ void redLeft4() {
 // yellow Cup+Pin by the Midfield, then the wall stack by the black goal, onto
 // the black goal.
 void redLeft5() {
-    // preload -> RG, W1 -> RG, YF -> RG, YN -> BG, W2 -> BG. Simulator: all 5 by 14.6 s, ends 14.8 s, 20 of 20 runs.
+    // preload -> RG, W1 -> RG, YF -> RG, YN -> BG, W2 -> BG. Simulator, roller claw: all 5 by 14.2 s, ends 14.35 s.
     startAtToggle({-WALL + BACK, -6}, 90, LIFT_ALLIANCE_GOAL, false);
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, "alliance goal (preload)", {{-55.8, -9}});  // one bend off the toggle into RG from the NNW (a faster via makes the W1 grab a knife edge)
-    backAway(4, {{-51, -8.25}});  // ends within 0.75 in of W1's line-up, so the code's 0.6 cap there is dropped
-    wallAimNext = 0.25;
+    backAway(4, {{-50.9, -9.1}});  // ends within 0.75 in of W1's line-up (-52.62, -8.55), so the code's 0.6 cap there is dropped
     grabWallStack(STACK_BY_RED_GOAL, 270, +1, "wall stack by the alliance goal", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
     turnToAngle(turned(90), 900);
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, "alliance goal");
-    backAway(4, {{-59.2, -23.5}});  // straight off RG to the gap's spin spot
+    backAway(4, {{-58.4, -21.3}});  // straight back along its own line to the gap's spin spot (rolls about 1.3 in past the aim)
     settle();
     turnToAngle(turned(148), 900);
-    take({-45.03, -47.1}, "yellow Cup+Pin by the corner", LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-52.9, -35.7}});
+    take({-46.2, -46.6}, "yellow Cup+Pin by the corner", LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-52.4, -35.7}});
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, "alliance goal", {{-42, -48}, {-36, -41}, {-37, -35}});  // lift-bound leg; aim centred between the slide and stick wall models
     backAway(4, {{-29, -33.4, 0.8}, {-17.3, -37.9, 0.7}, {-14.6, -43.3}});  // judge: first point 0.2 in further from RGB (RGB pass 0.28 -> 0.47 in, same time)
-    take({-22.21, -25.39}, "yellow Cup+Pin by the Midfield", LIFT_NEUTRAL_GOAL, {{-17.3, -37.9}});  // from c: aim 0.6 in short of YN along the approach (slide grab depth 4.4 -> 5.0 in, limit 3.92)
-    scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, "black goal", {{-45, -5}, {-50.55, 8.55}});  // BG scored at ~20 deg, mirror of the preload's 157
-    backAway(4, {{-52, 8.6}});  // cusp on W2's line-up (mirror of W1's)
-    wallAimNext = 1;
-    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, {{-52.4, 9.2, 1}});  // usually dropped with the code's 0.6-capped line-up point (0.75 in rule); when kept, W2 is ~0.15 s slower
+    take(YELLOW_NEAR, "yellow Cup+Pin by the Midfield", LIFT_NEUTRAL_GOAL, {{-17.3, -37.9}});
+    scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, "black goal", {{-45, -5}, {-50.9, 6.5, 0.6}});  // BG scored at ~20 deg, mirror of the preload's 157
+    backAway(4, {{-50.9, 9.1}});  // cusp on W2's line-up (mirror of W1's)
+    wallLineupSkipNext = 3;  // it ends 0.9 to 1.8 in from the line-up point: close enough to leave it out (going back through it costs 0.35 s)
+    grabWallStack(STACK_BY_BLACK_GOAL, 270, -1, "wall stack by the black goal", LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
     turnToAngle(turned(90), 900);
-    scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, "black goal");  // aim centred after W2's reset
+    scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, "black goal");
 }
 
 // Solo Autonomous Win Point, Worlds-qualifying criteria: 7 visible pin halves,
@@ -88,28 +85,29 @@ void redLeft5() {
 // partner that rolled 4 in forward would be. It backs onto the right half.
 // It needs faster drive limits than the other routes (DriveLimits below): at
 // 52 in/s and 150 in/s^2 it ends at 15.1 s, at 45 and 100 well over 16.
-// The pickup before the toggle is a hairpin and the least forgiving grab: its
-// aim point is tuned to the simulator and must be re-found on the field.
+// The pickup before the toggle (M2) is the least forgiving grab: the robot
+// comes at it on a left-hand bend and runs 2 in wide of its aim, so the aim
+// point is 2 in to the left of the piece. Tuned to the simulator; it must be
+// re-found on the field. The same goes for YN's aim, 1 in to the left.
 void redSoloAwp() {
     // Partner on the left half of the bottom toggle; this robot backs in on the right half.
     // preload -> RG, ME -> BG, YN -> RG, M2 picked up and carried into the bottom toggle,
-    // M2 -> BK2, W4 -> BK2. Simulator at these drive limits: ends 14.95 s, 20 of 20 runs.
+    // M2 -> BK2, W4 -> BK2. Simulator at these drive limits, roller claw: all 5 by 14.25 s, ends 14.4 s.
     DriveLimits fast(55, 175);
     startAtToggle({-WALL + BACK, -6}, 90, LIFT_ALLIANCE_GOAL, false);
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, "alliance goal (preload)", {{-55.8, -9}});
     backAway(4, {{-55, -10}});
-    take({-22.4, -3}, "Cup+Pin at the Midfield's edge", LIFT_NEUTRAL_GOAL, {{-36, -6}});
-    scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, "black goal", {{-31, 8}, {-35.8, 12.3}});
+    take(MID_LEFT, "Cup+Pin at the Midfield's edge", LIFT_NEUTRAL_GOAL, {{-36, -6}});
+    scoreOn(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, "black goal", {{-30.5, 9.5}, {-35.5, 14}});
     curve({{-40, 14}}, true, true, TOP_IPS);
     turnToAngle(turned(168), 900);
-    take({-24.6, -25.5}, "yellow Cup+Pin by the Midfield", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, {{-27, -10}});
+    take({-24.6, -23.8}, "yellow Cup+Pin by the Midfield", LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, {{-27, -10}});
     scoreOn(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, "alliance goal", {{-26, -33}, {-34, -31}});
     backAway(5, {{-38, -33}, {-40, -36}});
-    take({-7.2, -25.7}, "Cup+Pin", LIFT_NEUTRAL_GOAL, {{-22, -36}, {2, -39.5}});
-    flipToggleAt({6, -62.61}, 0, {{4, -40}, {6, -48}});
+    take({-2.3, -22.3}, "Cup+Pin", LIFT_NEUTRAL_GOAL, {{-22, -36}, {-11, -36.5}});
+    flipToggleAt({6, -62.61}, 0, {{-5.5, -33}, {-1, -42}, {5.5, -50}});
     scoreOn(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, "bottom black goal", {{9, -55.8}});
-    backAway(4, {{8.25, -51}});
-    wallAimNext = 0.25;
+    backAway(4, {{9.1, -50.9}});
     wallLineupSkipNext = 4;
     grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, 180, +1, "wall stack by the bottom black goal", LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
     turnToAngle(turned(0), 900);

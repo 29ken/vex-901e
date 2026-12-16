@@ -69,16 +69,23 @@ struct Pt {
     double x, y;
 };
 
-// ---- V4 robot (CAD, 2026-11-25) --------------------------------------------
+// ---- V4 robot (CAD "Override Season V4", measured 2026-12-16) ----------------
 // Robot centre (the middle of the four drive wheels, where RW tracks) to the
-// centre of a pin, cup or goal in the claw. From the goal, pin and cup the CAD's
-// field reference puts in the claw.
+// centre of a pin, cup or goal in the claw: the claw point.
+// The roller claw (in the CAD as "V4 Roller Claw (draft from photos)") is two
+// upright rollers of 2 in flex wheels on swinging arms. Their axes are 7.42 in
+// ahead of the centre and 1.17 in either side of the centre line, the wheels'
+// rims 0.34 in apart at rest, and the wheels' fronts 8.42 in ahead: 1.28 in
+// ahead of the frame. A piece pulled through the wheels rests behind them
+// against both, at 6.25 in for a 0.65 in radius stem (6.05 for 0.8): the old
+// claw point, and the centre of the goal aligner's notch, so scoring is
+// unchanged. The CAD has no piece in the claw, so this is worked out from the
+// wheels, not measured: hold a Cup+Pin in the real claw and measure it from
+// the middle of the drive wheels. TODO: practice
 constexpr double REACH = 6.25;
 constexpr double BACK = 7.64;      // robot centre to the back of the frame
-// The front end braces: what touches a wall first, 7.14 in ahead. With them flat
-// on a wall the claw is 0.89 in from it, 0.69 in past a wall stack's centre
-// (1.58 in out), so the stack sits deep in the claw. Check at practice that the
-// claw still closes on it.
+// The front end braces, 7.14 in ahead: the front of the frame. The claw's
+// wheels reach a wall 1.28 in before they do.
 constexpr double FRONT = 7.14;
 constexpr double HALF_WIDTH = 6.14;  // the drive frame's sides
 // The back corners are 9.8 in from the centre, so with the back on a wall the
@@ -92,25 +99,39 @@ constexpr double BACK_OFF_VOLTS = 7;
 constexpr double FRONT_CORNER = 9.42, BACK_CORNER = 9.8;  // corner distances from the centre (CAD)
 constexpr double GOAL_RADIUS = 2.81;
 constexpr int SETTLE_MS = 100;  // holding still before a turn in a tight spot
-constexpr int CLAW_OPEN_MS = 150;  // time for the piece to drop after opening. TODO: practice
-constexpr int CLAW_CLOSE_MS = 150; // time for the claw to close on a stack. TODO: practice
+// The routes drive the claw through claw.hpp's clawGrab() and clawRelease(). For
+// the roller claw those have to mean: rollers pulling in (and holding what they
+// have), and letting it go. The curved routes call clawGrab() well before a
+// piece, with nothing in the claw.
+constexpr int CLAW_OPEN_MS = 150;  // time for the piece to leave the claw. TODO: practice
+constexpr int CLAW_CLOSE_MS = 150; // time for the rollers to pull a wall stack in once they have it. TODO: practice
 
 // ---- Field (red's side) -------------------------------------------------------
 constexpr double WALL = 70.25;
 constexpr Pt RED_GOAL_LEFT{-47.09, -23.55};    // red goal, left Quadrant (3.25 in tall)
 constexpr Pt RED_GOAL_BOTTOM{-23.55, -47.09};  // red goal, bottom Quadrant
 constexpr Pt BLACK_GOAL_LEFT{-47.09, 23.55};   // black goal, left Quadrant (5.8 in tall)
-// Cup+Pin stacks against the left wall, each with a goal 21.6 in in front of it.
-constexpr Pt STACK_BY_RED_GOAL{-68.7, -23.6};
-constexpr Pt STACK_BY_BLACK_GOAL{-68.7, 23.6};
+// Cup+Pin stacks against the left wall, each with a goal 21.54 in in front of
+// it and a bare cup touching it on each side, 3.16 in along the wall (official
+// field CAD 276-9250-000, 2026-04-26).
+constexpr Pt STACK_BY_RED_GOAL{-68.63, -23.55};
+constexpr Pt STACK_BY_BLACK_GOAL{-68.63, 23.55};
 // Loose Cup+Pin stacks, measured off the overhead video (+-3 in):
 constexpr Pt DIAG_NEAR{-23.4, -25.3};  // yellow pin, on the diagonal by the Midfield corner
 constexpr Pt DIAG_FAR{-45.9, -47.6};   // yellow pin, on the diagonal toward the corner
 constexpr Pt MID_EDGE{-22.8, -1.9};    // red/blue pin, middle of the Midfield's left edge
 constexpr Pt MID_BOTTOM{-2.4, -24.2};  // loose Cup+Pin by the Midfield's bottom edge (off the video, +-3 in)
+// The same four stacks in the official field CAD: exact. Red Left 4, Red Left 5
+// and Solo AWP use these; Red Left 3, Red Right 2 and Skills still use the
+// video's numbers above. Each is a cup (6.58 in tall) with a pin standing in
+// it, 10.02 in tall in all.
+constexpr Pt YELLOW_NEAR{-23.55, -23.55};  // yellow pin, by the Midfield corner (the video's DIAG_NEAR)
+constexpr Pt YELLOW_FAR{-47.09, -47.09};   // yellow pin, toward the corner (DIAG_FAR)
+constexpr Pt MID_LEFT{-23.55, 0};          // red/blue pin, Midfield's left edge (MID_EDGE)
+constexpr Pt MID_BELOW{0, -23.55};         // red/blue pin, Midfield's bottom edge (MID_BOTTOM)
 constexpr Pt BLACK_GOAL_BOTTOM{23.55, -47.09};  // black goal, bottom Quadrant: starts with a yellow pin on it
-constexpr Pt STACK_BY_RED_GOAL_BOTTOM{-23.6, -68.7};
-constexpr Pt STACK_BY_BLACK_GOAL_BOTTOM{23.6, -68.7};  // on the bottom wall, in front of the bottom black goal
+constexpr Pt STACK_BY_RED_GOAL_BOTTOM{-23.55, -68.63};
+constexpr Pt STACK_BY_BLACK_GOAL_BOTTOM{23.55, -68.63};  // on the bottom wall, in front of the bottom black goal
 
 // What the robot drives around: all nine goals, the eight wall stacks and the
 // four loaders, in field coordinates (the same set for red and blue), and how
@@ -178,7 +199,7 @@ void settle();
 void score(Pt goal, double liftHeight, const char* name);
 
 // ---- moves.cpp: wall stacks ------------------------------------------------------
-extern double wallAimNext, wallLineupSkipNext;  // for the next wall stack only
+extern double wallLineupSkipNext;  // for the next wall stack only
 void grabWallStack(Pt stack, double faceWall, int fromSide, const char* name, double nextLift = LIFT_CARRY,
                    std::vector<Via> via = {});
 
