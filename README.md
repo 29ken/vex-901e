@@ -94,6 +94,7 @@ include/                one header per subsystem, config.hpp (our ports and sett
                         rw/ and pros/ (library headers, not ours)
 firmware/               the PROS and RW-Template libraries the robot links against
 sim/                    the simulator: runs an auton on this computer and writes a replay
+sign/                   a separate program for slot 2 that only plays the team's animation (sign/README.md)
 vr-skills/              a separate Python program for VEX VR Skills; nothing to do with the robot code
 TODO.md                 the practice checklist
 ```
@@ -106,6 +107,15 @@ TODO.md                 the practice checklist
 pros make          # build
 pros upload        # upload to the brain
 pros terminal      # see what the code prints
+```
+
+The robot program uploads to slot 1 as "901E". The team sign is a second
+program in `sign/`, with no robot code. It uploads to slot 2 as "901E Sign":
+
+```
+cd sign
+pros make
+pros upload
 ```
 
 **Simulator** (needs only a C++ compiler). Runs one auton on a simulated robot
