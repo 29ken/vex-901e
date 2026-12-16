@@ -31,6 +31,10 @@ double flapAngle();
 // ratchet motor isn't helping the lift.
 void spinFlaps(int power);
 
+// One flip of the toggle the robot is at: spins the flaps on to their next rest
+// angle and returns when they are there. Autonomous uses it.
+void flipToggle();
+
 // Used by the lift (src/sub/lift.cpp), not by hand: the lift's power right
 // now. Going up, the ratchet motor runs forward with it; otherwise it coasts.
 void ratchetHelpLift(int liftPower);
