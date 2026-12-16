@@ -22,7 +22,7 @@ constexpr double BACK_OFF = 6.5;
 constexpr double BACK_OFF_VOLTS = 7;
 constexpr double GAP_VOLTS = 5;      // backing off between a goal and a wall: slowly
 constexpr double FRONT_CORNER = 9.42, BACK_CORNER = 9.8;  // the frame's corners from the robot's centre (CAD)
-constexpr double GOAL_RADIUS = 2.81;
+constexpr double GOAL_FLAT_RADIUS = 2.81;  // a goal's base, centre to its flats (these moves were worked out with this)
 
 // What the robot drives around: all nine goals, the eight wall stacks and the
 // four loaders, in field coordinates (the same set for red and blue), and how
@@ -188,7 +188,7 @@ static void backOffToTurn(Pt goal) {
     Pt away{-std::sin(h), -std::cos(h)};
     auto room = [&](double b) {
         Pt p{x_pos + away.x * b, y_pos + away.y * b};
-        double fromGoal = std::hypot(p.x - goal.x, p.y - goal.y) - FRONT_CORNER - GOAL_RADIUS;
+        double fromGoal = std::hypot(p.x - goal.x, p.y - goal.y) - FRONT_CORNER - GOAL_FLAT_RADIUS;
         double fromWall = std::min(WALL - std::fabs(p.x), WALL - std::fabs(p.y)) - BACK_CORNER;
         return std::min(fromGoal, fromWall);
     };

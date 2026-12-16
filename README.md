@@ -88,8 +88,10 @@ distance sensor's reading and works out its scale (see `TODO.md` section 4).
 src/main.cpp            what runs at power-on, in autonomous and in driver control
 src/rw-config.cpp       RW's settings: drive and sensor ports, wheel size, PID gains, sensor positions
 src/sub/                one file per subsystem (drive, lift, claw, toggle, MCL, screens, log, calibration)
-src/auton/              the autons: auton.hpp (numbers), moves.cpp (building blocks),
-                        routes.cpp (the routes), practice.cpp (calibration and test runs)
+src/auton/              the autons: routes.cpp (the routes), moves.cpp (the moves they are built from,
+                        with the numbers to tune), moves_simple.cpp (the older moves of Red Left 3,
+                        Red Right 2 and Skills), auton.hpp (robot size and field positions),
+                        practice.cpp (calibration and test runs)
 include/                one header per subsystem, config.hpp (our ports and settings),
                         rw/ and pros/ (library headers, not ours)
 firmware/               the PROS and RW-Template libraries the robot links against
@@ -146,10 +148,12 @@ Other useful options: `--seed N` (a different random run), `--wall stick`
 | Drive motor, IMU and distance sensor ports; wheel size; PID gains; feedforward; where each distance sensor sits on the robot | `src/rw-config.cpp` |
 | Lift, claw, ratchet motor ports; lift heights; driving feel; the test voltage cap (`TEST_VOLTAGE_MV`, **set to 0 before a match**) | `include/config.hpp` |
 | Lift tuning (gain, slowest speed, bottom limit) | `include/lift.hpp` |
-| How far a toggle flip turns the flaps | `flipToggle()` in `src/auton/moves.cpp` |
+| How far a toggle flip turns the flaps | `flipToggle()` in `src/sub/toggle.cpp` |
 | Distance sensor scales (`SCALE_RIGHT` / `BACK` / `LEFT` / `FRONT`) | `include/mcl.hpp` |
 | MCL tuning | top of `src/sub/mcl.cpp` |
-| Robot size, field positions, auton speeds | `src/auton/auton.hpp` and the constants in `src/auton/moves.cpp` |
+| Robot size, field positions | `src/auton/auton.hpp` |
+| Auton speeds, distances and waits | "NUMBERS TO TUNE AT PRACTICE" at the top of `src/auton/moves.cpp` |
+| The points a route drives through | `src/auton/routes.cpp` |
 
 ## Every file and function
 
@@ -221,7 +225,7 @@ explains the ratchet and what to check on the robot.
 | `ratchetHelpLift(liftPower)` | Called by the lift, not by hand: whenever the lift goes up, the ratchet motor runs forward and helps it; otherwise it coasts. |
 | `initToggle()` | Set-up, once at power-on: zeroes the encoder. |
 
-An auton's toggle flip is `flipToggle()` in `src/auton/moves.cpp`, built from those two.
+`flipToggle()` is one flip for an auton: it spins the flaps on to their next rest angle and returns.
 
 ### MCL (position from the distance sensors): `include/mcl.hpp`, `src/sub/mcl.cpp`
 
@@ -295,51 +299,57 @@ with the `Test: turn` and `Test: drive` autons (see `TODO.md`).
 
 ### Autons: `src/auton/`
 
-`auton.hpp` holds the robot's measurements, the field positions and what each
-file offers the others. Every route is written for **red**; blue runs the same
-route turned 180 degrees. Positions are in inches from the field centre (walls
-at +-70.25), headings are compass (0 = +y, 90 = +x).
+Every route is written for **red**; blue runs the same route turned 180
+degrees. Positions are in inches from the field centre (walls at +-70.25),
+headings are compass (0 = +y, 90 = +x).
 
-**`moves.cpp`: the building blocks**
+The driving itself is RW's: `followPath`, `driveTo`, `turnToAngle`,
+`turnToPoint`, `moveToPoint`, `curveCircle`, `setPose`. The moves below are short
+lists of those calls with the lift and the claw worked in.
 
-| Function | What it does |
-|---|---|
-| `at(point)`, `turned(heading)` | Turn a red position or heading into the right one for the alliance being run. |
-| `msFor(inches)` | A safety time limit for a move of that length. |
-| `step(what)` | Prints how long the step that just ended took. |
-| `aimAt(point)` | Turns to face a field point. |
-| `flipToggle()` | One flip of a toggle: spins the flaps on to their next rest angle (half a turn), watching `flapAngle()`. |
-| `driveToField(point, volts)` | Drives straight to a field point. |
-| `startAtToggle(centre, heading, firstLift, rollOff)` | The start of every route: sets the position, turns the MCL on, grips the preload, flips the toggle, starts the lift, rolls off the wall. |
-| `grab(piece, name, nextLift)` | Stop-and-turn pickup of a loose Cup+Pin. |
-| `score(goal, liftHeight, name)` | Stop-and-turn score: drives in, lets go, backs off to where it can turn. |
-| `settle()` | Stops dead and holds for a moment. |
-| `grabWallStack(stack, faceWall, fromSide, name, nextLift, via)` | Takes a stack off a wall with the roller claw: runs in at 60 degrees off square, swings to 22 degrees off square facing the stack, pushes straight in until the rollers have it (stopping as the front brace reaches the wall), backs out to where it can spin. |
-| `curve(points, reverse, stop, topIps)` | Drives one smooth curve through the points. |
-| `take(piece, name, nextLift, via)` | Picks up a loose Cup+Pin without stopping. |
-| `scoreOn(goal, liftHeight, name, via)` | Curves into a goal, lets go while pressing onto it, and sets the position from the goal (the "goal seat"). |
-| `backAway(straight, then)` | Backs off a goal, then a reverse curve toward the next piece, lowering the lift once clear. |
-| `flipToggleAt(centre, heading, via)` | Reverses onto a second toggle, flips it, and sets the position from the wall. |
-| `distanceTo`, `bearingTo`, `degreesApart`, `clawStop` | Internal. Geometry helpers. |
-| `aimIfNeeded(target, maxOff)` | Internal. Turns on the spot only when the target is far off the nose. |
-| `detour`, `roomToTurn`, `aroundObstacles` | Internal. Find and drive through a point beside a goal, stack or loader that is in the way. |
-| `liftLeft`, `waitLiftNear`, `topSpeedForLift`, `legLength` | Internal. Time the drive so the lift is ready on arrival. |
-| `clawTo(...)` | Internal. Drives so the claw ends on a point; shared by `grab` and `score`. |
-| `backOffToTurn(goal)` | Internal. Backs off just far enough to turn without hitting the goal or a wall. |
-| `swingMotion()` | Internal. The swing toward the wall in `grabWallStack`. |
-| `clawFromGoal`, `seatReset` | Internal. The goal-seat position reset in `scoreOn`. |
-
-`DriveLimits` (in `auton.hpp`) raises the top speed and acceleration for one
-route and puts them back when the route ends.
-
-**`routes.cpp`: the routes**
+**`routes.cpp`: the routes.** Start here. Each route is numbered steps, one move
+a line, and every point it drives through is written in the route.
 
 | Function | What it does |
 |---|---|
-| `redLeft`, `redLeft4`, `redLeft5`, `redSoloAwp`, `redRight`, `skills`, `none` | The routes (next section). |
-| `asBlue<route>()` | Runs a red route as blue. |
+| `redLeft3`, `redLeft4`, `redLeft5`, `redSoloAwp`, `redRight2`, `skills`, `none` | The routes (next section). |
+| `blueLeft3` ... `blueSoloAwp` | Set `blue` and run the red route. |
 | `runAuton()` | Runs the picked auton, with the run log around it, and stops the drive at the end. |
 | `registerSimAutons()` | Simulator only. Gives the simulator the list of autons. |
+
+**`moves.cpp`: the moves of Red Left 4, Red Left 5 and Solo AWP.** Every number
+to tune at practice is in one block at the top, with its unit.
+
+| Function | What it does |
+|---|---|
+| `startAtToggle(robotCentre, heading, firstLift)` | The start of every route: sets the position, turns the MCL on, grips the preload, flips the toggle, starts the lift. |
+| `grabLoosePiece(piece, nextLift, through)` | Picks up a loose Cup+Pin without stopping, then starts the lift. |
+| `grabWallStack(stack, nextLift, through)` | Takes a stack off a wall: runs in at 60 degrees off square, swings to 22 degrees off square facing the stack, pushes straight in until the rollers have it, then backs out round the same circle, tail first along the wall, until it is just past parallel to the wall and has room to turn. |
+| `scoreOnGoal(goal, liftHeight, through)` | Curves into a goal, lets go while pressing onto it, and sets the position from the goal. |
+| `backAway(inchesStraight, thenThrough)` | Backs straight off a goal, then a reverse path toward what comes next, lowering the lift once clear. |
+| `backOntoToggleAndFlip(robotCentreAtToggle, heading, through)` | Reverses onto a second toggle, flips it, and sets the position from the wall. |
+| `turnToFace(point)` | Turns on the spot to face a goal or piece (RW's `turnToPoint`). |
+| `stopAndHold()` | Stops dead and holds for a moment. |
+| `followPathThrough(points, backwards, stopAtEnd, topSpeed)` | One smooth curve through the points (RW's `followPath`). |
+| `forAlliance(point or heading)` | A route's point or heading, where it is for the alliance that's running. |
+| `robotOnRedSide()`, `distanceTo`, `degreesApart`, `timeLimitMs`, `logStep` | Small helpers: the robot's position in route coordinates, geometry, a safety time limit, the step timer. |
+| `liftDegreesLeft`, `waitForLift`, `topSpeedSoLiftIsReady` | Time the drive so the lift is ready on arrival. |
+| `stepFrom`, `shortOf` | Internal. A point a distance along a heading; a point short of a target. |
+| `stackAheadAtGrab`, `swingOntoStack` | Internal to `grabWallStack`. |
+| `setPositionFromGoal` | Internal to `scoreOnGoal`. |
+
+**`moves_simple.cpp`: the older stop-turn-drive moves** of Red Left 3, Red Right 2
+and Skills. Written for the piston claw; not re-measured for the roller claw.
+
+| Function | What it does |
+|---|---|
+| `rollOffWall()` | Drives off the wall after `startAtToggle`. |
+| `simpleGrab(piece, nextLift)` | Turn, drive to a loose Cup+Pin, stop, grab. |
+| `simpleScore(goal, liftHeight)` | Turn, drive to a goal, let go, back off to where it can turn. |
+| `aimIfNeeded`, `detour`, `roomToTurn`, `aroundObstacles`, `clawTo`, `clawStop`, `bearingTo`, `backOffToTurn` | Internal. |
+
+**`auton.hpp`:** the robot's size, where the goals, wall stacks and loose pieces
+are, and the list of moves.
 
 **`practice.cpp`: set-up and test runs, picked like autons**
 
@@ -359,10 +369,10 @@ except Skills.
 | Auton | Starts | What it does |
 |---|---|---|
 | Red Left 3 | Left wall toggle | Toggle; preload and the corner Cup+Pin on the red goal; the Midfield Cup+Pin on the black goal. Stop-and-turn moves. |
-| Red Left 4 | Left wall toggle | Toggle; preload, a wall stack and a loose Cup+Pin on the red goal; a wall stack on the black goal. Curved moves. |
-| Red Left 5 | Left wall toggle | Toggle; preload, wall stack and corner Cup+Pin on the red goal; Midfield Cup+Pin and wall stack on the black goal. |
+| Red Left 4 | Left wall toggle | Toggle; preload, a wall stack and a loose Cup+Pin on the red goal; a wall stack on the black goal. Curved moves. Ends 13.65 to 13.7 s in the simulator. |
+| Red Left 5 | Left wall toggle | Toggle; preload, wall stack and corner Cup+Pin on the red goal; Midfield Cup+Pin and wall stack on the black goal. Ends 14.7 to 14.75 s in the simulator: 0.25 s to spare. |
 | Red Right 2 | Bottom wall toggle | Toggle; preload and the corner Cup+Pin on the red goal. |
-| Red Solo AWP | Left wall toggle | Both toggles and three goals for the Autonomous Win Point alone. Needs faster drive limits nobody has confirmed on the robot, and finishes right at 15 s in the simulator. |
+| Red Solo AWP | Left wall toggle | Both toggles and three goals for the Autonomous Win Point alone. Needs faster drive limits nobody has confirmed on the robot (set at the top of the route). Ends 14.4 to 14.5 s in the simulator. |
 | Skills | Left wall toggle | Red Left 3, then the bottom toggle. Only the start is planned. |
 | Cal: feedforward, Cal: drive log, Test: turn, Test: drive | Anywhere | Practice runs (above). |
 
@@ -372,7 +382,8 @@ except Skills.
    heading all the time. There are no tracking wheels, so wheel slip adds error.
 2. **Contact resets.** When the robot is pressed on something whose place is
    known, the position is set from it outright: seated on a goal after scoring,
-   front on a wall holding a wall stack, back flat on a wall at a toggle.
+   back flat on a wall at a toggle. (Not at a wall stack: the roller claw can't
+   go flat on the wall.)
 3. **MCL.** Between those, the right, back and left distance sensors, and the
    claw's sensor looking forward while the claw is open, keep x and y from
    drifting. The heading is always the IMU's.

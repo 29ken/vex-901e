@@ -12,6 +12,10 @@
 // piece goes to next, so the lift is on its way up before the robot gets there.
 //
 // turnToAngle(heading, time limit in ms) is RW's turn on the spot.
+//
+// After a wall stack the robot can't turn on the spot between the wall and the
+// goal: there is 1.44 in to spare there in all. grabWallStack() ends with the
+// robot backed out along the wall to where it can (moves.cpp, "Backing out").
 #include "auton.hpp"
 #ifdef RW_SIM_PROS
 #include "rw/auton-selector.h"
@@ -27,7 +31,7 @@ void none() {}
 //   2. wall stack by the red goal       -> red goal
 //   3. wall stack by the black goal     -> black goal
 //   4. yellow Cup+Pin by the Midfield   -> red goal
-// Simulator, roller claw, 20 runs: all 4 on their goals, ends 12.8 to 12.9 s.
+// Simulator, roller claw, 20 runs: all 4 on their goals, ends 13.65 to 13.7 s.
 // ============================================================================
 void redLeft4() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
@@ -36,24 +40,27 @@ void redLeft4() {
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
     backAway(4, {{-50.9, -9.1}});  // ends where the run-in to the wall stack starts
 
-    // 2. Wall stack by the red goal.
+    // 2. Wall stack by the red goal. The grab ends backed out along the wall, with room to turn.
     grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    turnToAngle(forAlliance(90), 900);  // spin to face the goal
+    turnToFace(RED_GOAL_LEFT);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    backAway(4, {{-58.4, -21.3}});  // back to the middle of the gap between the goal and the wall...
-    stopAndHold();                  // ...and stop dead before spinning there
-    turnToAngle(forAlliance(25), 900);  // face north-north-east, clear of the goal
-
-    // 3. Wall stack by the black goal: north along the wall, then onto its run-in line.
-    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL, {{-52, -3, 0.8}, {-50, 4, 0.6}});
-    turnToAngle(forAlliance(90), 900);
-    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
-    backAway(4, {{-58.4, 21.3}});  // the same gap, beside the black goal
+    backAway(4, {{-46.5, -5.5}});  // reverse north-east, onto the line the next wall stack is run in on
     stopAndHold();
-    turnToAngle(forAlliance(143), 900);  // face straight down the line to the yellow Cup+Pin
+    turnToAngle(forAlliance(330), 900);  // face down that line
 
-    // 4. Yellow Cup+Pin by the Midfield, then round a right-hand loop into the red goal from the south-east.
-    grabLoosePiece(YELLOW_BY_MIDFIELD, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-33.7, -11.66}});
+    // 3. Wall stack by the black goal.
+    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
+    turnToFace(BLACK_GOAL_LEFT);
+    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
+    backAway(8);  // 8 in back: a turn there clears the goal by 2.6 in and the wall by 1.9
+    stopAndHold();
+    turnToFace(YELLOW_BY_MIDFIELD);
+
+    // 4. Yellow Cup+Pin by the Midfield, then round a right-hand loop into the red
+    //    goal from the south-east. The piece stands at (-23.55, -23.55); after this
+    //    many turns the simulator's robot runs about an inch to the right of where
+    //    it thinks it is, so it aims 1 in to the piece's left. Find the aim again on the field.
+    grabLoosePiece({-22.8, -22.9, "yellow Cup+Pin by the Midfield"}, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-25.5, -33.5}, {-31.8, -37.2}, {-37.8, -34.8}});
 }
 
@@ -64,7 +71,8 @@ void redLeft4() {
 //   3. yellow Cup+Pin by the corner     -> red goal
 //   4. yellow Cup+Pin by the Midfield   -> black goal
 //   5. wall stack by the black goal     -> black goal
-// Simulator, roller claw, 20 runs: all 5 on their goals, ends 14.4 to 14.5 s.
+// Simulator, roller claw, 20 runs: all 5 on their goals, ends 14.7 to 14.75 s.
+// That is 0.25 s inside the 15 s: the tightest of the three.
 // ============================================================================
 void redLeft5() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
@@ -73,28 +81,26 @@ void redLeft5() {
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
     backAway(4, {{-50.9, -9.1}});  // ends where the run-in to the wall stack starts
 
-    // 2. Wall stack by the red goal.
+    // 2. Wall stack by the red goal. The grab ends backed out along the wall, with room to turn.
     grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    turnToAngle(forAlliance(90), 900);  // spin to face the goal
+    turnToFace(RED_GOAL_LEFT);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    backAway(4, {{-58.4, -21.3}});  // back to the middle of the gap between the goal and the wall...
-    stopAndHold();                  // ...and stop dead before spinning there
-    turnToAngle(forAlliance(148), 900);
+    backAway(4, {{-57.5, -13}});  // reverse north-west then north, so the nose swings round to the south
 
-    // 3. Yellow Cup+Pin by the corner. It stands at (-47.09, -47.09); the robot is
-    //    still bending left when it gets there, so it aims 0.9 in to the piece's right.
-    grabLoosePiece({-46.2, -46.6, "yellow Cup+Pin by the corner"}, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-52.4, -35.7}});
+    // 3. Yellow Cup+Pin by the corner: south down the lane between the goal and the
+    //    wall (the robot is 12.3 in wide and the lane 19.9), then left to the piece.
+    grabLoosePiece(YELLOW_BY_CORNER, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-58.5, -26}});
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-42, -48}, {-36, -41}, {-37, -35}});
     backAway(4, {{-29, -33.4, 0.8}, {-17.3, -37.9, 0.7}, {-14.6, -43.3}});  // reverses east, past the bottom red goal
 
     // 4. Yellow Cup+Pin by the Midfield, then north to the black goal.
     grabLoosePiece(YELLOW_BY_MIDFIELD, LIFT_NEUTRAL_GOAL, {{-17.3, -37.9}});
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, {{-45, -5}, {-50.9, 6.5, 0.6}});
-    backAway(4, {{-50.9, 9.1}});  // ends where the run-in to the wall stack starts
+    backAway(4, {{-50.8, 7.5}});  // where the run-in to the wall stack starts. 1.6 in nearer the goal and the nose's corner passes it only 0.2 in clear
 
     // 5. Wall stack by the black goal.
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
-    turnToAngle(forAlliance(90), 900);
+    turnToFace(BLACK_GOAL_LEFT);
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
 }
 
@@ -113,7 +119,7 @@ void redLeft5() {
 // LEFT half of the bottom toggle and rolls forward off the wall during
 // autonomous; this robot backs onto the right half and passes 1.5 in from where
 // a partner that rolled 4 in forward would be.
-// Simulator, roller claw, 20 runs: all 5 on their goals, ends 14.3 to 14.4 s.
+// Simulator, roller claw, 20 runs: all 5 on their goals, ends 14.4 to 14.5 s.
 // ============================================================================
 void redSoloAwp() {
     // This route only fits in 15 s driven faster than the others. The drive's
@@ -151,7 +157,7 @@ void redSoloAwp() {
 
     // 5. Wall stack by the bottom black goal.
     grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
-    turnToAngle(forAlliance(0), 900);
+    turnToFace(BLACK_GOAL_BOTTOM);
     scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
 }
 

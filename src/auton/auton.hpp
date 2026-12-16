@@ -58,6 +58,10 @@ constexpr double ROBOT_HALF_WIDTH = 6.14;  // to either side
 // If the real claw holds it pinched between the rollers it is about 7.3.
 // TODO: practice. Hold a Cup+Pin in the claw and measure.
 constexpr double CLAW_REACH = 6.25;
+// Turning on the spot sweeps a circle 9.25 in from the centre: that is how far the
+// frame's front corners reach (6.05 across, 7.00 ahead). The back is chamfered and
+// reaches 8.52, the rollers 8.51. (The toggle's large flaps reach 10.48, but they
+// are 12.6 in up, and the field CAD puts the top of the wall at 12.1 to 12.2 in.)
 constexpr double OFF_WALL = 4;             // with its back on a wall, the robot drives this far out before it can turn
 
 // The claw is driven through claw.hpp: clawGrab() has to mean "rollers pulling in,
@@ -72,6 +76,8 @@ constexpr Pt RED_GOAL_LEFT{-47.09, -23.55, "alliance goal"};
 constexpr Pt RED_GOAL_BOTTOM{-23.55, -47.09, "bottom alliance goal"};
 constexpr Pt BLACK_GOAL_LEFT{-47.09, 23.55, "left black goal"};      // starts with a yellow pin on it
 constexpr Pt BLACK_GOAL_BOTTOM{23.55, -47.09, "bottom black goal"};  // starts with a yellow pin on it
+
+// A goal's base reaches 3.22 in from its centre at its corners, 2.81 at its flats.
 
 // Cup+Pin stacks standing against a wall. Each has a bare cup touching it on
 // either side (3.16 in along the wall) and a goal 21.54 in in front of it.
@@ -107,6 +113,8 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
 void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, std::vector<Waypoint> through = {});
 // Stops dead and holds still for a moment, before a turn in a tight spot.
 void stopAndHold();
+// Turns on the spot to face a goal or a piece: RW's turnToPoint.
+void turnToFace(Pt redPoint);
 
 // Drives one smooth curve from where the robot is through the points: RW's followPath.
 constexpr bool FORWARDS = false, BACKWARDS = true;       // which way it drives

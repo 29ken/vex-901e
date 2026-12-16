@@ -47,8 +47,9 @@ constexpr double BACK_AWAY_END_FRACTION = 0.3; // slow at the end: the next driv
 // The robot runs in at an angle, swings to face the stack, and pushes straight in.
 constexpr double WALL_RUN_IN_DEG = 60;            // the run-in's angle off square to the wall
 constexpr double WALL_GRAB_DEG = 22;              // the robot's angle off square when it has the stack (17 to 27 works on paper)
-constexpr double WALL_AIM_TOWARD_ROBOT_SIDE = 0.75;  // aims this far along the wall from the stack's centre, toward the side the robot
-                                                  // comes from. Change it if the stack ends off-centre the same way every time. TODO: practice
+constexpr double WALL_AIM_TOWARD_ROBOT_SIDE = 1.2;  // aims this far along the wall from the stack's centre, toward the side the robot
+                                                  // comes from: in the simulator the swing ends that far wide. Change it if the
+                                                  // stack ends off-centre the same way every time. TODO: practice
 constexpr double WALL_LINE_UP_BACK = 10;          // lines up on the run-in line this far before the swing starts
 constexpr double WALL_LINE_UP_SKIP_WITHIN = 4;    // already this close to the line-up point: leaves it out of the path
 constexpr double WALL_LINE_UP_FRACTION = 0.6;     // speed past the line-up point
@@ -58,14 +59,13 @@ constexpr double WALL_AIM_PAST = 1;               // aims this far past where th
 constexpr double WALL_SWING_RADIUS = 5;           // the swing's radius, at the robot's centre. TODO: practice
 constexpr double WALL_SWING_VOLTS = 8;
 constexpr int WALL_SWING_MS = 700;                // time limit for the swing
-constexpr double WALL_SWING_CLOSE_ENOUGH_DEG = 3; // the swing ends as soon as the robot is within this of facing the stack
+constexpr double WALL_SWING_CLOSE_ENOUGH_DEG = 3; // the swing is cut off this far before WALL_GRAB_DEG: the robot coasts the rest
 constexpr double WALL_PUSH = 1.5;                 // the swing ends about this far back from the stack; the push is at most twice this
 constexpr double WALL_PUSH_STOP_SHORT = 0;        // raise it if the robot bumps the wall (in the simulator it stops 0.3 in short by itself)
 constexpr double WALL_PUSH_VOLTS = 6;
 constexpr int WALL_PUSH_MS = 500;                 // time limit for the push
-constexpr double WALL_TURN_ROOM = 10.5;           // backs out until its centre is this far from the wall: there the corners
-                                                  // clear the goal by 0.9 in and the wall by 1.3 in when it spins
-constexpr double WALL_BACK_OUT_VOLTS = 5;         // slow: at 8 V it went an inch too far, and then it can't turn
+constexpr double WALL_BACK_OUT_DEG = 100;         // backs out round the swing's circle until it is this far off square: just past
+                                                  // parallel to the wall, where it has room to turn (see "Backing out" below)
 // Fixed by the field and the robot's CAD:
 constexpr double STACK_FROM_WALL = 1.62;          // a wall stack's centre from the wall's face
 constexpr double BRACE_TIP_FROM_CENTRE_LINE = 5.77;  // a front brace's tip: the part of the frame that would touch the wall
@@ -130,9 +130,14 @@ void waitForLift(double target, double closeEnough, int timeoutMs) {
     }
 }
 
-// Every RW move starts by letting the motors coast, so a robot still rolling
-// from a slow back-out kept going about 1 in into the next turn: enough to clip
-// the goal beside a wall stack. This stops it first.
+// RW's turnToPoint() for a point a route gives: turns on the spot to face it.
+void turnToFace(Pt redPoint) {
+    Pt p = forAlliance(redPoint);
+    turnToPoint(p.x, p.y, 1, 900);
+}
+
+// Every RW move starts by letting the motors coast, so a robot that is still
+// rolling when a turn starts keeps going about 1 in into the turn. This stops it first.
 void stopAndHold() {
     driveChassis(0, 0);
     stopChassis(pros::MotorBrake::hold);
@@ -284,7 +289,7 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
 // (the claw's arms are around the goal), then a reverse path through
 // `thenThrough`, which swings the nose toward what comes next. The lift comes
 // down once the claw is clear of the piece it left. Ends still rolling
-// backwards: the next line must be a drive or stopAndHold().
+// backwards: the next line must be a drive, or stopAndHold() and a turn.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
     double heading = getInertialHeading();
     Pt clawClear = forAlliance(stepFrom({x_pos, y_pos}, heading, -std::min(LIFT_DOWN_AFTER_BACKING, inchesStraight)));
@@ -317,15 +322,39 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
 //     facing the stack from about WALL_PUSH back.
 //  3. It pushes straight in, gently, until the stack is in the rollers' grip
 //     (stackAheadAtGrab()). They pull it out of the row.
-//  4. It backs out to WALL_TURN_ROOM from the wall, where it can spin to the goal.
-// It's a squeeze, on paper: the tail passes the goal 1.5 in clear, and the brace
-// nearest the wall ends 0.3 in into where the flanking cup stands (it nudges it).
+//  4. It backs out on round the same circle until it has room to turn (below).
+// It's a squeeze. In the simulator the tail passes the goal 0.6 to 1.7 in clear
+// on the way in, and the brace nearest the wall ends 0.3 in into where the
+// flanking cup stands (it nudges it).
 // More square takes room from the goal (0.15 in a degree); under 17 degrees the
 // rollers would reach the wall before the brace, and past 27 the brace reaches
 // the wall before the rollers reach the stack.
 // Nothing here feels the wall or the stack, so it is only as good as the robot's
 // own idea of where it is: about an inch. It must not press on the wall either:
 // on omni wheels a corner pressed on a wall at an angle slides along it.
+//
+// Backing out. The robot can't turn on the spot where it grabs, or anywhere
+// between the wall and the goal. From the CAD:
+//  - Wall face to the goal's centre is 23.16 in and the goal's base reaches 3.22
+//    from its centre, so the gap is 19.94 in.
+//  - The frame's front corners are 9.25 in from the robot's turning centre, so a
+//    turn on the spot sweeps a circle 18.50 in across: 1.44 in to spare in the
+//    whole gap. At the grab the centre is about 9.1 in from the wall: under 9.25.
+// So it reverses round the circle it swung in on (5 in radius, its centre 7.3 in
+// from the wall), tail first along the wall and away from the goal, from 22
+// degrees off square to WALL_BACK_OUT_DEG. On paper, to 100 degrees:
+//  - the robot's centre moves 6.8 in and ends 12.2 in from the wall, 8.5 in along
+//    it from the stack and 13.9 in from the goal's centre. A turn on the spot
+//    there clears the goal by 1.4 in and the wall by 2.9;
+//  - on the way round, the tail's far corner passes the goal 1.8 in clear and
+//    the nose's far corner 1.3 in clear;
+//  - the brace nearest the wall sweeps through where the flanking cup stands and
+//    pushes it about 1.5 in along the wall.
+// In the simulator (18 wall stacks) it ends 12.1 to 12.5 in from the wall with
+// 1.0 to 1.6 in to turn, and nothing comes nearer the goal than 1.1 in from the
+// grab until the robot faces the goal. Stopping at 90 degrees leaves 0.8 in to
+// turn; going on to 105 gives 1.7 but takes 0.05 s longer. The route then turns
+// to face the goal (turnToFace), about 40 degrees, and scores.
 
 // How far ahead of the robot's centre the stack is when the robot, WALL_GRAB_DEG
 // off square, has the tip of a front brace just touching the wall: 7.72 in at
@@ -336,7 +365,8 @@ static double stackAheadAtGrab() {
     return (centreFromWall - STACK_FROM_WALL) / std::cos(offSquare);
 }
 
-// RW's curveCircle() for the swing, run with runAsync() so it can be ended early.
+// RW's curveCircle() for the swing. It is run with RW's runAsync() so it can be
+// cut off just before the heading: left to settle by itself it takes 0.2 s longer.
 static double swingToHeading = 0, swingRadius = 0;
 static void swingOntoStack() { curveCircle(swingToHeading, swingRadius, WALL_SWING_MS, true, WALL_SWING_VOLTS); }
 
@@ -373,16 +403,12 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through) {
     followPathThrough(through, FORWARDS, STOP_AT_END, WALL_RUN_IN_TOP_SPEED);
     logStep("to the wall stack");
 
-    // 2. Swing to face the stack. It ends as soon as the robot is nearly facing it, instead of settling.
+    // 2. Swing to face the stack, cut off just before the heading: the robot coasts the rest.
     swingToHeading = forAlliance(grabHeading);
     swingRadius = side * WALL_SWING_RADIUS;
-    std::uint32_t started = pros::millis();
+    double toTurn = degreesApart(getInertialHeading(), swingToHeading);
     runAsync(swingOntoStack);
-    while (pros::millis() - started < 750) {
-        bool facingIt = degreesApart(getInertialHeading(), swingToHeading) <= WALL_SWING_CLOSE_ENOUGH_DEG;
-        if ((facingIt || !isMotionRunning()) && pros::millis() - started > 60) break;
-        pros::delay(5);
-    }
+    waitUntilTurned(toTurn - WALL_SWING_CLOSE_ENOUGH_DEG);  // RW's wait: returns when it has turned this far, or the swing ends
     cancelMotion();
     driveChassis(0, 0);
     logStep("swung to face it");
@@ -401,13 +427,11 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through) {
     if (sensorSawIt) mclTaken(forAlliance(stack).x, forAlliance(stack).y);
     liftTo(nextLift);  // rises while it backs out and turns
 
-    // 4. Back out along its own line to WALL_TURN_ROOM from the wall.
-    Pt robot = robotOnRedSide();
-    double fromWall = onLeftWall ? WALL + robot.x : WALL + robot.y;
-    double offSquare = degreesApart(getInertialHeading(), forAlliance(facingWall)) * M_PI / 180;
-    double back = (WALL_TURN_ROOM - fromWall) / std::max(std::cos(offSquare), 0.5);
-    if (back > 0.2) driveTo(-back, timeLimitMs(back) + 300, true, WALL_BACK_OUT_VOLTS);
-    stopAndHold();  // the next move spins here
+    // 4. Back out: RW's curveCircle() backwards, on round the circle it swung in on, until
+    //    the robot is WALL_BACK_OUT_DEG off square. It ends still rolling along the wall,
+    //    away from the goal, with room to turn (see "Backing out" above).
+    double backOutHeading = facingWall - side * WALL_BACK_OUT_DEG;
+    curveCircle(forAlliance(backOutHeading), side * WALL_SWING_RADIUS, 900 /* ms at most */, KEEP_ROLLING, WALL_SWING_VOLTS);
     logStep("wall stack");
     say("Grab %s: %s\n", stack.name, sensorSawIt ? "sensor saw it" : "no sensor reading");
 }
