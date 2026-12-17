@@ -53,6 +53,21 @@ matters. Each is a number in the code; measure it and change it.
       the flip 0.5 to 1.2 in to the left of its spot (6 runs, all 5 pieces
       still scored). If the real robot does the same, move the spot:
       `BOTTOM_TOGGLE_RIGHT_HALF` in `src/auton/auton.hpp`.
+- [ ] **How many flips turn a toggle to our colour: 1, for red and for blue**
+      (`TOGGLE_FLIPS_RED`, `TOGGLE_FLIPS_BLUE` in `src/auton/moves.cpp`). By the
+      official field CAD red's toggles are the mirror image of blue's (the same
+      three-sided bar, turned end for end), so the number should be the same
+      for both. Whether it is 1 or 2 isn't known: the CAD has no colours, and
+      it depends on which way the flaps roll the bar. Check on a red toggle
+      and on a blue one.
+- [ ] **The Right autons assume the robot turns left as well as it turns
+      right.** They are the Left routes mirrored, so every turn and every swing
+      at a wall stack goes the other way. Run "Test: turn" both ways; if a
+      Left route works and its Right twin doesn't, that is where to look.
+      What isn't mirrored on the field (official field CAD): the red loader is
+      on the left wall only, by red's corner (a Right route has nothing in its
+      place on the bottom wall, so more room, not less); the goals' AprilTag
+      numbers; the wall panels' numbers.
 - [ ] **The simulator's walls and brakes** are simple models. The backing onto
       the toggle, the wall-stack pushes and every stop depend on them.
 
@@ -349,6 +364,9 @@ terminal (it prints each step's time and what the claw sensor saw).
       Red Left 4's first three deliveries, then the bottom black goal and the
       bottom toggle. Run it once Red Left 4 works. See "Solo AWP" below.
 - [ ] Blue versions: the same routes turned 180 degrees. Check one.
+- [ ] Right versions (Red Right 4, Red Right 5, Red Right AWP): the same routes
+      mirrored, from the bottom wall's toggle. Sim: the same as the Left ones.
+      Check one once its Left twin works.
 
 ## 7. Bring back
 
@@ -364,11 +382,11 @@ terminal (it prints each step's time and what the claw sensor saw).
 | Auton | Pieces placed | Sim result |
 |---|---|---|
 | Red/Blue Left 3 | preload, corner Cup+Pin → red goal; Midfield Cup+Pin → black goal | 3 placed, ends 12.4 s |
-| Red/Blue Left 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 12.35 s (20 of 20 runs, red and blue) |
-| Red/Blue Left 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 14.0 s (20 of 20 runs, red and blue) |
+| Red/Blue Left 4, Right 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 12.35 s (20 of 20 runs, red and blue) |
+| Red/Blue Left 5, Right 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 14.0 s (20 of 20 runs, red and blue) |
 | Red/Blue Right 2 | bottom toggle, preload, corner Cup+Pin → bottom red goal | 2 placed, ends 8.4 s |
 | Skills | Red Left 3, then the bottom toggle | 16.7 s of 60; the rest isn't planned |
-| Red/Blue Solo AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin, bottom wall stack → bottom black goal; bottom toggle | 5 placed and both toggles, ends 14.7 to 14.8 s (20 of 20 runs, red and blue) |
+| Red/Blue Solo AWP, Right AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin, bottom wall stack → bottom black goal; bottom toggle | 5 placed and both toggles, ends 14.7 to 14.8 s (20 of 20 runs, red and blue) |
 | `Cal: feedforward`, `Cal: drive log` | set-up runs, not match autons | |
 
 ### What the pieces are worth (game manual v2.2, read 2026-12-17)

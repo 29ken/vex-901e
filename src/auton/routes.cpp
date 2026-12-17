@@ -1,7 +1,9 @@
 // The routes, the auton list, and runAuton().
 //
-// Every route is written for red; the blue autons run the same routes turned
-// half a turn about the field's centre. A route is read top to bottom: each
+// Every route is written once, for red starting on the left wall's toggle. The
+// Red Right, Blue Left and Blue Right autons at the bottom of this file run the
+// same routes mirrored and turned (auton.hpp says how), so a number changed in a
+// Red Left route changes all four. A route is read top to bottom: each
 // line is one move (moves.cpp), and every {x, y} is a point on the field in
 // inches from its centre. {x, y, 0.6} passes that point no faster than 0.6 of
 // top speed.
@@ -19,6 +21,7 @@
 #include "auton.hpp"
 #ifdef RW_SIM_PROS
 #include "rw/auton-selector.h"
+#include <cstdlib>
 #endif
 
 namespace auton {
@@ -45,7 +48,7 @@ void redLeft4() {
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
     backAway(4, {{-52.6, -9.3}});        // reverses to the wall stack's line-up point
     stopAndHold();
-    turnToAngle(forAlliance(210), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
+    turnToAngle(onField(210), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
 
     // 2. Wall stack by the red goal. Lined up, the robot drives the run-in straight.
     //    The grab ends backed out along the wall, with room to turn.
@@ -57,7 +60,7 @@ void redLeft4() {
     turnToFace({-47.6, 0.6});            // a point on the next wall stack's run-in line, 10 in before its line-up point
     followPathThrough({{-47.6, 0.6}}, FORWARDS, STOP_AT_END);
     stopAndHold();
-    turnToAngle(forAlliance(330), 900);  // faces down the run-in: 20 in of straight line to settle on before the swing
+    turnToAngle(onField(330), 900);  // faces down the run-in: 20 in of straight line to settle on before the swing
 
     // 3. Wall stack by the black goal.
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
@@ -95,7 +98,7 @@ void redLeft5() {
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
     backAway(4, {{-52.6, -9.3}});        // reverses to the wall stack's line-up point
     stopAndHold();
-    turnToAngle(forAlliance(210), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
+    turnToAngle(onField(210), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
 
     // 2. Wall stack by the red goal. Lined up, the robot drives the run-in straight.
     //    The grab ends backed out along the wall, with room to turn.
@@ -132,7 +135,7 @@ void redLeft5() {
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, {{-45, -5}, {-50.4, 6.5, 0.6}});
     backAway(9);
     stopAndHold();
-    turnToAngle(forAlliance(330), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.5 in clear
+    turnToAngle(onField(330), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.5 in clear
 
     // 5. Wall stack by the black goal.
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
@@ -242,12 +245,12 @@ void skills() {
     redLeft3();
     // Back into the bottom wall at its toggle: drive to a point 12 in in front of
     // it, face away from the wall, back in slowly, flip, drive off.
-    Pt inFront = forAlliance({START_BOTTOM_TOGGLE.x, START_BOTTOM_TOGGLE.y + 12});
+    Pt inFront = onField({START_BOTTOM_TOGGLE.x, START_BOTTOM_TOGGLE.y + 12});
     turnToPoint(inFront.x, inFront.y, 1, 800);
     moveToPoint(inFront.x, inFront.y, 1, timeLimitMs(distanceTo(inFront)));
-    turnToAngle(forAlliance(0), 1000);
+    turnToAngle(onField(0), 1000);
     logStep("to the bottom toggle");
-    Pt intoWall = forAlliance({START_BOTTOM_TOGGLE.x, START_BOTTOM_TOGGLE.y + 0.5});
+    Pt intoWall = onField({START_BOTTOM_TOGGLE.x, START_BOTTOM_TOGGLE.y + 0.5});
     moveToPoint(intoWall.x, intoWall.y, -1, timeLimitMs(12), true, 6);
     flipToggle();
     logStep("toggle");
@@ -255,12 +258,29 @@ void skills() {
     logStep("off the wall");
 }
 
-// ---- The blue autons: the same routes, turned half a turn ------------------------
-void blueLeft3() { blue = true; redLeft3(); }
+// ============================================================================
+// The other three starts: the Red Left routes above, mirrored and turned.
+//   Right: starts on the bottom wall's toggle, facing 0. Everything is mirrored
+//          across the diagonal through red's corner: the "left black goal"
+//          becomes the bottom black goal, and Solo AWP ends on the left wall's
+//          toggle (its upper half).
+//   Blue:  the same, from blue's side of the field.
+// ============================================================================
+void redRight4() { rightSide = true; redLeft4(); }
+void redRight5() { rightSide = true; redLeft5(); }
+void redRightSoloAwp() { rightSide = true; redSoloAwp(); }
+
 void blueLeft4() { blue = true; redLeft4(); }
 void blueLeft5() { blue = true; redLeft5(); }
-void blueRight2() { blue = true; redRight2(); }
 void blueSoloAwp() { blue = true; redSoloAwp(); }
+
+void blueRight4() { blue = true; rightSide = true; redLeft4(); }
+void blueRight5() { blue = true; rightSide = true; redLeft5(); }
+void blueRightSoloAwp() { blue = true; rightSide = true; redSoloAwp(); }
+
+// The older routes' blue twins.
+void blueLeft3() { blue = true; redLeft3(); }
+void blueRight2() { blue = true; redRight2(); }
 
 }  // namespace auton
 
@@ -270,16 +290,23 @@ using namespace auton;
 // The number in a name is how many pins that auton puts on goals.
 const Auton autons[] = {
     {"None", none},
-    {"Red Left 3", redLeft3},
     {"Red Left 4", redLeft4},
     {"Red Left 5", redLeft5},
-    {"Red Right 2", redRight2},
-    {"Red Solo AWP", redSoloAwp},
-    {"Blue Left 3", blueLeft3},
+    {"Red Solo AWP", redSoloAwp},  // starts on the left
+    {"Red Right 4", redRight4},
+    {"Red Right 5", redRight5},
+    {"Red Right AWP", redRightSoloAwp},
     {"Blue Left 4", blueLeft4},
     {"Blue Left 5", blueLeft5},
+    {"Blue Solo AWP", blueSoloAwp},  // starts on the left
+    {"Blue Right 4", blueRight4},
+    {"Blue Right 5", blueRight5},
+    {"Blue Right AWP", blueRightSoloAwp},  // the controller's screen shows 13 letters of a name: "Blue Right AW"
+    // The older routes (moves_simple.cpp).
+    {"Red Left 3", redLeft3},
+    {"Red Right 2", redRight2},
+    {"Blue Left 3", blueLeft3},
     {"Blue Right 2", blueRight2},
-    {"Blue Solo AWP", blueSoloAwp},
     {"Skills", skills},
 #ifndef RW_SIM_PROS
     // Practice set-up runs, not match autons (the simulator's list has no room for them).
@@ -293,7 +320,8 @@ const int autonCount = sizeof(autons) / sizeof(autons[0]);
 int selectedAuton = 0;
 
 void runAuton() {
-    blue = false;  // red unless a blue auton says otherwise
+    blue = false;       // Red Left unless the auton says otherwise
+    rightSide = false;
 
     // Hold so the robot stops dead at the end of each move instead of rolling on.
     stopChassis(pros::MotorBrake::hold);
@@ -322,8 +350,15 @@ void runAuton() {
 // --start is where the simulated robot really is. Give the auton's own
 // setPose(), or the simulator treats the auton's coordinates as relative and
 // the walls won't be where it thinks. The replay is written to sim/out/.
+// RW's list holds 12, and there are 17 autons. It gets the twelve roller-claw
+// ones. To simulate an older route instead, set OLDER_ROUTES:
+//   OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6,90
 void registerSimAutons() {
-    // Leaves out "None" (index 0). RW's list holds 12.
-    for (int i = 1; i < autonCount; i++) addAuton(autons[i].name, autons[i].run);
+    bool wantOlder = std::getenv("OLDER_ROUTES") != nullptr;
+    for (int i = 1; i < autonCount; i++) {  // leaves out "None" (index 0)
+        void (*run)() = autons[i].run;
+        bool isOlder = run == redLeft3 || run == redRight2 || run == blueLeft3 || run == blueRight2 || run == skills;
+        if (isOlder == wantOlder) addAuton(autons[i].name, run);
+    }
 }
 #endif

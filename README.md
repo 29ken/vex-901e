@@ -134,9 +134,14 @@ simulated walls are not where the code thinks they are.
 | Auton | `--start` |
 |---|---|
 | Red Left 3 / 4 / 5, Red Solo AWP, Skills (`--time 60`) | `-62.61,-6,90` |
-| Red Right 2 | `-6,-62.61,0` |
+| Red Right 2 / 4 / 5, Red Right AWP | `-6,-62.61,0` |
 | Blue Left 3 / 4 / 5, Blue Solo AWP | `62.61,6,270` |
-| Blue Right 2 | `6,62.61,180` |
+| Blue Right 2 / 4 / 5, Blue Right AWP | `6,62.61,180` |
+
+The simulator's auton list holds 12, so it has the twelve roller-claw autons
+(Left and Right 4, 5 and Solo AWP, red and blue). For an older route (Left 3,
+Right 2, Skills) put `OLDER_ROUTES=1` in front:
+`OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6,90`.
 
 Other useful options: `--seed N` (a different random run), `--wall stick`
 (a wall that grips a corner instead of letting it slide), `--help`.
@@ -299,8 +304,17 @@ with the `Test: turn` and `Test: drive` autons (see `TODO.md`).
 
 ### Autons: `src/auton/`
 
-Every route is written for **red**; blue runs the same route turned 180
-degrees. Positions are in inches from the field centre (walls at +-70.25),
+Every route is written once, for **red starting on the left wall's toggle**.
+The other three starts run that same route, so a number changed in a Red Left
+route changes all four:
+
+| Start | How the Red Left route is used |
+|---|---|
+| Red Right (bottom wall's toggle) | Mirrored across the diagonal through red's corner: (x, y) becomes (y, x), and every turn goes the other way. This assumes the robot turns left as well as it turns right. |
+| Blue Left | Turned half a turn about the field's centre: (x, y) becomes (-x, -y). Turns go the same way. |
+| Blue Right | Both. |
+
+Positions are in inches from the field centre (walls at +-70.25),
 headings are compass (0 = +y, 90 = +x).
 
 The driving itself is RW's: `followPath`, `driveTo`, `turnToAngle`,
@@ -313,7 +327,10 @@ a line, and every point it drives through is written in the route.
 | Function | What it does |
 |---|---|
 | `redLeft3`, `redLeft4`, `redLeft5`, `redSoloAwp`, `redRight2`, `skills`, `none` | The routes (next section). |
-| `blueLeft3` ... `blueSoloAwp` | Set `blue` and run the red route. |
+| `redRight4`, `redRight5`, `redRightSoloAwp` | Set `rightSide` and run the Red Left route. |
+| `blueLeft4`, `blueLeft5`, `blueSoloAwp` | Set `blue` and run the Red Left route. |
+| `blueRight4`, `blueRight5`, `blueRightSoloAwp` | Set both. |
+| `blueLeft3`, `blueRight2` | The older routes' blue twins. |
 | `runAuton()` | Runs the picked auton, with the run log around it, and stops the drive at the end. |
 | `registerSimAutons()` | Simulator only. Gives the simulator the list of autons. |
 
@@ -331,8 +348,8 @@ to tune at practice is in one block at the top, with its unit.
 | `turnToFace(point)` | Turns on the spot to face a goal or piece (RW's `turnToPoint`). |
 | `stopAndHold()` | Stops dead and holds for a moment. |
 | `followPathThrough(points, backwards, stopAtEnd, topSpeed)` | One smooth curve through the points (RW's `followPath`). |
-| `forAlliance(point or heading)` | A route's point or heading, where it is for the alliance that's running. |
-| `robotOnRedSide()`, `distanceTo`, `degreesApart`, `timeLimitMs`, `logStep` | Small helpers: the robot's position in route coordinates, geometry, a safety time limit, the step timer. |
+| `onField(point or heading)` | A route's point or heading, where it is on the field for the start that's running (`blue`, `rightSide`). |
+| `robotOnRoute()`, `distanceTo`, `degreesApart`, `timeLimitMs`, `logStep` | Small helpers: the robot's position in route coordinates, geometry, a safety time limit, the step timer. |
 | `liftDegreesLeft`, `waitForLift`, `topSpeedSoLiftIsReady` | Time the drive so the lift is ready on arrival. |
 | `stepFrom`, `shortOf` | Internal. A point a distance along a heading; a point short of a target. |
 | `stackAheadAtGrab` | Internal to `grabWallStack`. |
@@ -365,7 +382,12 @@ are, and the list of moves.
 ## The autons
 
 The number in a name is how many pins it puts on goals. Each has a Blue twin
-except Skills.
+except Skills. Red Left 4, Red Left 5 and Red Solo AWP also have Right twins
+(Red Right 4, Red Right 5, Red Right AWP, and blue's): the same route mirrored,
+starting on the bottom wall's toggle. On a Right start the "left black goal"
+below is the bottom black goal, and Solo AWP's second toggle is the left wall's
+(upper half). In the simulator the Right twins score and finish like the Left
+ones (20 of 20 runs each, red and blue).
 
 | Auton | Starts | What it does |
 |---|---|---|

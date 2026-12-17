@@ -13,9 +13,13 @@
 // lift and the claw: the part RW can't know, which is the game.
 //
 // Coordinates are inches from the field's centre, with the walls at +-70.25. Headings are
-// compass style: 0 faces +y, 90 faces +x. Every route is written for RED, whose side is the
-// left wall (x < 0) and the bottom wall (y < 0). Blue's side is red's turned half a turn about
-// the field's centre, so the blue autons run the red routes turned that way (forAlliance()).
+// compass style: 0 faces +y, 90 faces +x. Red's side is the left wall (x < 0) and the bottom
+// wall (y < 0). Every route is written once, for RED starting on the LEFT wall's toggle. The
+// other three starts run that same route (onField() in moves.cpp):
+//   Red Right    starts on the bottom wall's toggle: the route mirrored across the diagonal
+//                through red's corner, (x, y) -> (y, x), so every turn goes the other way.
+//   Blue Left    blue's side is red's turned half a turn about the field's centre: (-x, -y).
+//   Blue Right   both.
 //
 // To try a route in the simulator: sh sim/run-sim.sh "Red Left 4" --start -62.61,-6,90
 // (README.md has the start for each auton).
@@ -46,7 +50,7 @@ struct Pt {
 };
 
 // The points a route gives a move are RW's Waypoint: {x, y}, or {x, y, 0.6} to pass
-// that point no faster than 0.6 of TOP_SPEED. They are written for red's side.
+// that point no faster than 0.6 of TOP_SPEED. They are written for Red Left.
 
 // ---- The robot (Fusion model "Override Season V4"), inches from the robot's centre ----
 // The centre is the middle of the four drive wheels: the point RW tracks.
@@ -119,7 +123,7 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading);
 // Stops dead and holds still for a moment, before a turn in a tight spot.
 void stopAndHold();
 // Turns on the spot to face a goal or a piece: RW's turnToPoint.
-void turnToFace(Pt redPoint);
+void turnToFace(Pt routePoint);
 
 // Drives one smooth curve from where the robot is through the points: RW's followPath.
 constexpr bool FORWARDS = false, BACKWARDS = true;       // which way it drives
@@ -127,10 +131,11 @@ constexpr bool KEEP_ROLLING = false, STOP_AT_END = true;  // KEEP_ROLLING: the n
 void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool stopAtEnd, double topSpeed = TOP_SPEED);
 
 // Small things the routes and both move files use.
-extern bool blue;                         // true while a blue auton runs a red route
-Pt forAlliance(Pt redPoint);              // a route's point, where it is for the alliance that's running
-double forAlliance(double redHeading);    // the same for a heading
-Pt robotOnRedSide();                      // where the robot is, in the coordinates the routes are written in
+extern bool blue;                         // true while a blue auton runs the route
+extern bool rightSide;                    // true while a right-side auton runs the route
+Pt onField(Pt routePoint);                // a route's point, where it is on the field for the start that's running
+double onField(double routeHeading);      // the same for a heading
+Pt robotOnRoute();                        // where the robot is, in the coordinates the routes are written in
 void logStep(const char* what);           // prints how long the step that just finished took
 int timeLimitMs(double inches);           // a safety time limit for driving that far: a move ends when it arrives
 double distanceTo(Pt fieldPoint);         // from the robot's centre, inches

@@ -170,7 +170,7 @@ static void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear) {
 void simpleGrab(Pt piece, double nextLift) {
     clawRelease();
     liftTo(LIFT_GRAB);
-    clawTo(forAlliance(piece), true, LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB);  // the lift has to be down before the claw gets there
+    clawTo(onField(piece), true, LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB);  // the lift has to be down before the claw gets there
     bool seen = autograbWait(80);
     clawGrab();  // close anyway: a cup's clear half can hide it from the sensor
     pros::delay(CLAW_PULL_IN_MS);
@@ -210,10 +210,10 @@ static void backOffToTurn(Pt goal) {
 // stop) and lowers the lift.
 void simpleScore(Pt goal, double liftHeight) {
     liftTo(liftHeight);  // usually already on its way up
-    clawTo(forAlliance(goal), false, liftHeight, LIFT_CLOSE_ENOUGH_TO_SCORE);
+    clawTo(onField(goal), false, liftHeight, LIFT_CLOSE_ENOUGH_TO_SCORE);
     clawRelease();
     pros::delay(CLAW_LET_GO_MS);
-    backOffToTurn(forAlliance(goal));
+    backOffToTurn(onField(goal));
     liftTo(LIFT_GRAB);
     logStep("release + back off");
     say("Scored on %s\n", goal.name);

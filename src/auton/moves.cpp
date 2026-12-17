@@ -72,6 +72,15 @@ constexpr double BRACE_TIP_FROM_CENTRE_LINE = 5.77;  // a front brace's tip: the
 // straight onto it. In the simulator it reaches the wall about 5 degrees short of
 // square, still turning toward it, and the press flattens it within 0.2 s. All of
 // these were found in the simulator. TODO: practice
+// How many flips of the flapper turn a yellow toggle to our colour. The same
+// number for the toggle the robot starts on and for a second one.
+// By the official field CAD, red's two toggles are the mirror image of blue's
+// two (the same three-sided bar, turned end for end), so whatever number is
+// right for red is right for blue. Which number that is, 1 or 2, the CAD can't
+// say (it has no colours) and no robot of ours has flipped a toggle yet.
+// TODO: practice, on a red toggle and on a blue one.
+constexpr int TOGGLE_FLIPS_RED = 1;
+constexpr int TOGGLE_FLIPS_BLUE = 1;
 constexpr double TOGGLE_STRAIGHT_VOLTS = 8;       // the straight reverse before the arc, if the arc needs one
 constexpr double TOGGLE_ROLLS_ON = 2.5;           // the arc is started this far early: the robot rolls on straight while the arc gets going
 constexpr double TOGGLE_ARC_VOLTS = 8;            // the arc. Faster and it is still spinning when it reaches the wall
@@ -99,12 +108,31 @@ constexpr double TURN_CLOSE_ENOUGH_DEG = 4;       // a turn is cut off this far 
 // Small helpers
 // ============================================================================
 
-// Red or blue. The blue autons set `blue` and run the red route: every point
-// and heading a route gives goes through forAlliance() on its way to RW.
+// The four starts. Every route is written once, for red starting on the left
+// wall's toggle. The other three autons set these and run that same route: every
+// point and heading a route gives goes through onField() on its way to RW.
+//   rightSide  starting on the bottom wall's toggle instead: the route mirrored
+//              across the diagonal through red's corner, (x, y) -> (y, x). Every
+//              turn goes the other way, so this assumes the robot turns left as
+//              well as it turns right.
+//   blue       the blue alliance: the route turned half a turn about the field's
+//              centre, (x, y) -> (-x, -y). Turns go the same way as red's.
 bool blue = false;
-Pt forAlliance(Pt redPoint) { return blue ? Pt{-redPoint.x, -redPoint.y, redPoint.name} : redPoint; }
-double forAlliance(double redHeading) { return blue ? std::fmod(redHeading + 180, 360) : redHeading; }
-Pt robotOnRedSide() { return forAlliance({x_pos, y_pos}); }  // the half turn undoes itself
+bool rightSide = false;
+Pt onField(Pt routePoint) {
+    Pt p = routePoint;
+    if (rightSide) std::swap(p.x, p.y);
+    if (blue) { p.x = -p.x; p.y = -p.y; }
+    return p;
+}
+double onField(double routeHeading) {
+    double heading = routeHeading;
+    if (rightSide) heading = 90 - heading;
+    if (blue) heading += 180;
+    return std::fmod(heading + 360, 360);
+}
+// The mirror and the half turn each undo themselves, so onField() also takes the field back to the route.
+Pt robotOnRoute() { return onField({x_pos, y_pos}); }
 
 double distanceTo(Pt fieldPoint) { return std::hypot(fieldPoint.x - x_pos, fieldPoint.y - y_pos); }
 double degreesApart(double headingA, double headingB) { return std::fabs(std::remainder(headingA - headingB, 360.0)); }
@@ -149,8 +177,8 @@ void waitForLift(double target, double closeEnough, int timeoutMs) {
 // for a moment before it returns, about 0.3 s; the drive that follows steers anyway.
 static double turnToHeading = 0;
 static void turnOnTheSpot() { turnToAngle(turnToHeading, 900); }
-void turnToFace(Pt redPoint) {
-    Pt p = forAlliance(redPoint);
+void turnToFace(Pt routePoint) {
+    Pt p = onField(routePoint);
     turnToHeading = std::atan2(p.x - x_pos, p.y - y_pos) * 180 / M_PI;
     double toTurn = degreesApart(getInertialHeading(), turnToHeading);
     runAsync(turnOnTheSpot);
@@ -168,17 +196,18 @@ void stopAndHold() {
 }
 
 // RW's curveCircle(), cut off from here when the robot is `cutEarlyDeg` short of
-// `redHeading`. Left to finish by itself, curveCircle() slows down as it nears
+// `routeHeading`. Left to finish by itself, curveCircle() slows down as it nears
 // its heading and then holds still for a moment. `askExtraDeg` asks it for a
 // heading that much further on, so it is still at full power when it is cut off.
-// radius > 0: the circle's centre is on the robot's right.
+// radius > 0: the circle's centre is on the robot's right, as the route is
+// written. On a right-side start it is on the robot's left (the route is mirrored).
 static double curveToHeading = 0, curveRadius = 0, curveVolts = 0;
 static void curveOnItsOwn() { curveCircle(curveToHeading, curveRadius, 1200, true, curveVolts); }
-static void curveUntilHeading(double redHeading, double radius, double volts, double cutEarlyDeg, double askExtraDeg) {
-    double heading = forAlliance(redHeading);
+static void curveUntilHeading(double routeHeading, double radius, double volts, double cutEarlyDeg, double askExtraDeg) {
+    double heading = onField(routeHeading);
     double toTurn = std::remainder(heading - getInertialHeading(), 360.0);  // + : clockwise
     curveToHeading = heading + (toTurn > 0 ? askExtraDeg : -askExtraDeg);
-    curveRadius = radius;
+    curveRadius = rightSide ? -radius : radius;
     curveVolts = volts;
     runAsync(curveOnItsOwn);
     waitUntilTurned(std::fabs(toTurn) - cutEarlyDeg);  // RW's wait: returns when it has turned this far, or the curve ends
@@ -190,15 +219,15 @@ static void curveUntilHeading(double redHeading, double radius, double volts, do
     correct_angle = now + std::remainder(heading - now, 360.0);
 }
 
-// One smooth curve from where the robot is through `points` (red's side):
+// One smooth curve from where the robot is through `points` (as the route gives them):
 // RW's pathFromPoints() makes the curve and RW's followPath() drives it. It
 // slows for bends by itself.
 void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool stopAtEnd, double topSpeed) {
-    std::vector<Waypoint> onField;
-    onField.emplace_back(x_pos, y_pos, 1.0);  // starts where the robot is
+    std::vector<Waypoint> fieldPoints;
+    fieldPoints.emplace_back(x_pos, y_pos, 1.0);  // starts where the robot is
     for (const Waypoint& point : points) {
-        Pt p = forAlliance({point.x, point.y});
-        Waypoint last = onField.back();
+        Pt p = onField({point.x, point.y});
+        Waypoint last = fieldPoints.back();
         double fromLast = std::hypot(p.x - last.x, p.y - last.y);
         if (fromLast < 0.75) continue;  // on top of the last point
         // RW blends a slower point's speed limit back along the whole stretch from the
@@ -207,12 +236,12 @@ void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool
         // it. RW's speed plan still brakes in time (profile_max_accel).
         if (point.speed < last.speed && fromLast > 1.5 * SLOW_ONLY_NEAR) {
             double f = 1 - SLOW_ONLY_NEAR / fromLast;
-            onField.emplace_back(last.x + (p.x - last.x) * f, last.y + (p.y - last.y) * f, last.speed);
+            fieldPoints.emplace_back(last.x + (p.x - last.x) * f, last.y + (p.y - last.y) * f, last.speed);
         }
-        onField.emplace_back(p.x, p.y, point.speed);
+        fieldPoints.emplace_back(p.x, p.y, point.speed);
     }
-    if (onField.size() < 2) return;
-    Path path = pathFromPoints(onField);
+    if (fieldPoints.size() < 2) return;
+    Path path = pathFromPoints(fieldPoints);
     double timeLimit = 1500 + path.length / 15 * 1000;  // ms: as if it crawled at 15 in/s, plus 1.5 s
     followPath(path, timeLimit, backwards, stopAtEnd, topSpeed);
 }
@@ -224,7 +253,7 @@ static double topSpeedSoLiftIsReady(const std::vector<Waypoint>& points, double 
     double liftSeconds = liftDegreesLeft(liftTarget, closeEnough) / LIFT_SPEED_DPS;
     if (liftSeconds <= 0.05) return TOP_SPEED;
     double inches = 0;
-    Pt last = robotOnRedSide();
+    Pt last = robotOnRoute();
     for (const Waypoint& point : points) {
         inches += std::hypot(point.x - last.x, point.y - last.y);
         last = {point.x, point.y};
@@ -236,16 +265,24 @@ static double topSpeedSoLiftIsReady(const std::vector<Waypoint>& points, double 
 // The start
 // ============================================================================
 
+// Flips the toggle the robot's back is on from yellow to our colour.
+static void flipToggleToOurColour() {
+    int flips = blue ? TOGGLE_FLIPS_BLUE : TOGGLE_FLIPS_RED;
+    for (int i = 0; i < flips; i++) flipToggle();
+}
+
 // The robot starts with its back against the wall at a toggle, holding the
 // preload. The next move has to drive off the wall: a toggle only counts once no
 // robot touches it.
 void startAtToggle(Pt robotCentre, double heading, double firstLift) {
-    Pt centre = forAlliance(robotCentre);
-    setPose(centre.x, centre.y, forAlliance(heading));
+    Pt centre = onField(robotCentre);
+    setPose(centre.x, centre.y, onField(heading));
+    // The terminal's messages name goals and pieces as the route does, for Red Left.
+    say("Start: %s %s, at (%.2f, %.2f) facing %.0f\n", blue ? "blue" : "red", rightSide ? "right" : "left", centre.x, centre.y, onField(heading));
     mclEnable(true);  // the distance sensors keep x and y right from here on (mcl.hpp)
     stepStartedMs = pros::millis();
     clawGrab();  // the preload goes in the claw before the match
-    flipToggle();
+    flipToggleToOurColour();
     logStep("toggle");
     liftTo(firstLift);  // not during the flip: the ratchet motor drives both the winch and the flapper
 }
@@ -264,14 +301,14 @@ void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through) {
     liftTo(LIFT_GRAB);
     clawGrab();  // rollers pulling in all the way there
 
-    Pt comingFrom = through.empty() ? robotOnRedSide() : Pt{through.back().x, through.back().y};
+    Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};
     Pt slowBy = shortOf(piece, comingFrom, CLAW_REACH + GRAB_SLOW_BEFORE);
     Pt rollTo = shortOf(piece, comingFrom, CLAW_REACH - GRAB_ROLL_PAST);
     through.push_back({slowBy.x, slowBy.y, GRAB_SPEED / TOP_SPEED});
     through.push_back({rollTo.x, rollTo.y, GRAB_SPEED / TOP_SPEED});
 
     // The lift starts up as soon as the claw's sensor sees the piece, or the robot is close enough that it must be in.
-    Pt pieceOnField = forAlliance(piece);
+    Pt pieceOnField = onField(piece);
     autograbArmNear(pieceOnField.x, pieceOnField.y, CLAW_REACH + GRAB_LIFT_EARLY, nextLift);
     // The lift has to be down before the claw gets there.
     followPathThrough(through, FORWARDS, KEEP_ROLLING, topSpeedSoLiftIsReady(through, LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB));
@@ -301,7 +338,7 @@ static void setPositionFromGoal(Pt goal, double clawMissOnArrival) {
         return;
     }
     double heading = getInertialHeading();
-    Pt centre = stepFrom(forAlliance(goal), heading, -GOAL_FROM_CENTRE_WHEN_SEATED);
+    Pt centre = stepFrom(onField(goal), heading, -GOAL_FROM_CENTRE_WHEN_SEATED);
     say("Goal seat: (%.2f, %.2f) -> (%.2f, %.2f)\n", x_pos, y_pos, centre.x, centre.y);
     setPose(centre.x, centre.y, heading);
 }
@@ -312,7 +349,7 @@ static void setPositionFromGoal(Pt goal, double clawMissOnArrival) {
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     liftTo(liftHeight);  // usually already on its way up
 
-    Pt comingFrom = through.empty() ? robotOnRedSide() : Pt{through.back().x, through.back().y};
+    Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};
     bool roomToSlowDown = std::hypot(goal.x - comingFrom.x, goal.y - comingFrom.y) > CLAW_REACH + SCORE_SLOW_FROM + 2;
     Pt slowBy = shortOf(goal, comingFrom, CLAW_REACH + SCORE_SLOW_FROM);
     Pt stopAt = shortOf(goal, comingFrom, CLAW_REACH - SCORE_AIM_PAST);
@@ -331,7 +368,7 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     // stop up to an inch short, and the position reset is only right once the
     // aligner is against the goal's base. Costs no time.
     Pt claw = stepFrom({x_pos, y_pos}, getInertialHeading(), CLAW_REACH);  // where RW has the claw
-    Pt goalOnField = forAlliance(goal);
+    Pt goalOnField = onField(goal);
     double clawMissOnArrival = std::hypot(claw.x - goalOnField.x, claw.y - goalOnField.y);
     driveChassis(SCORE_PRESS_VOLTS, SCORE_PRESS_VOLTS);
     pros::delay(CLAW_LET_GO_MS);
@@ -348,8 +385,8 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
 // backwards: the next line must be a drive, or stopAndHold() and a turn.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
     double heading = getInertialHeading();
-    Pt clawClear = forAlliance(stepFrom({x_pos, y_pos}, heading, -std::min(LIFT_DOWN_AFTER_BACKING, inchesStraight)));
-    Pt straightEnd = forAlliance(stepFrom({x_pos, y_pos}, heading, -inchesStraight));  // followPathThrough() takes red's side
+    Pt clawClear = onField(stepFrom({x_pos, y_pos}, heading, -std::min(LIFT_DOWN_AFTER_BACKING, inchesStraight)));
+    Pt straightEnd = onField(stepFrom({x_pos, y_pos}, heading, -inchesStraight));  // followPathThrough() takes route coordinates
 
     followPathThrough({{clawClear.x, clawClear.y}}, BACKWARDS, KEEP_ROLLING, BACK_AWAY_SPEED);
     liftTo(LIFT_GRAB);
@@ -431,17 +468,17 @@ static double stackAheadAtGrab() {
 // The robot comes at the stack from the side the last `through` point is on (or
 // the robot itself, with none).
 void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, double backOutDeg) {
-    // Everything here is on red's side. Which wall, and from which side along it?
+    // Everything here is as the route is written (Red Left). Which wall, and from which side along it?
     bool onLeftWall = std::fabs(stack.x) > std::fabs(stack.y);  // otherwise the bottom wall
     double facingWall = onLeftWall ? 270 : 180;
-    Pt comingFrom = through.empty() ? robotOnRedSide() : Pt{through.back().x, through.back().y};
+    Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};
     bool wallOnRight = onLeftWall ? comingFrom.y > stack.y : comingFrom.x < stack.x;  // as the robot runs in
     int side = wallOnRight ? +1 : -1;
     double runInHeading = facingWall - side * WALL_RUN_IN_DEG;
     double grabHeading = facingWall - side * WALL_GRAB_DEG;
     double towardWall = side * 90;  // added to the robot's heading: the direction of its wall side
     // Stopped and facing down the run-in, the robot drives it straight and ends on it. Curving in, it needs the two corrections.
-    bool linedUp = through.empty() && degreesApart(getInertialHeading(), forAlliance(runInHeading)) <= WALL_LINED_UP_WITHIN_DEG;
+    bool linedUp = through.empty() && degreesApart(getInertialHeading(), onField(runInHeading)) <= WALL_LINED_UP_WITHIN_DEG;
 
     // The points, worked back from the stack.
     Pt aim = linedUp ? stack : stepFrom(stack, facingWall + side * 90, WALL_CURVING_IN_ENDS_WIDE);
@@ -455,7 +492,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     clawGrab();  // rollers pulling in from here on: the stack only has to meet them
 
     // 1. Run in: through the line-up point and down the run-in line to where the swing starts.
-    double fromLineUp = distanceTo(forAlliance(lineUp));
+    double fromLineUp = distanceTo(onField(lineUp));
     bool alreadyLinedUp = fromLineUp <= WALL_LINE_UP_SKIP_WITHIN;  // at the line-up point already
     say("Wall stack: %.2f in from the line-up point (%.2f, %.2f)%s\n", fromLineUp, lineUp.x, lineUp.y, linedUp ? ", lined up" : alreadyLinedUp ? ", curving in" : ", curving in through it");
     if (!alreadyLinedUp) through.push_back({lineUp.x, lineUp.y, WALL_LINE_UP_FRACTION});
@@ -466,12 +503,12 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     // 2. Swing to face the stack, cut off just before the heading: the robot coasts the rest,
     //    and a few degrees more. Lined up, there is time to turn those back.
     curveUntilHeading(grabHeading, side * WALL_SWING_RADIUS, WALL_SWING_VOLTS, WALL_SWING_CLOSE_ENOUGH_DEG, 0);
-    if (linedUp) turnToAngle(forAlliance(grabHeading), WALL_SQUARE_UP_MS);
+    if (linedUp) turnToAngle(onField(grabHeading), WALL_SQUARE_UP_MS);
     driveChassis(0, 0);
     logStep("swung to face it");
 
     // 3. Push straight in, from wherever the swing really ended, until the stack is stackAheadAtGrab() ahead.
-    double push = std::clamp(distanceTo(forAlliance(aim)) - stackAheadAtGrab() - WALL_PUSH_STOP_SHORT, 0.0, 2 * WALL_PUSH);
+    double push = std::clamp(distanceTo(onField(aim)) - stackAheadAtGrab() - WALL_PUSH_STOP_SHORT, 0.0, 2 * WALL_PUSH);
     driveTo(push, WALL_PUSH_MS, true, WALL_PUSH_VOLTS);
     driveChassis(0, 0);
     // The rollers pull the stack out of the row. The claw's sensor says when
@@ -481,7 +518,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     bool sensorSawIt = autograbHow() == 's';
     logStep("pushed onto the stack");
     // Only if the sensor saw it: a stack left at the wall still blocks the distance sensors.
-    if (sensorSawIt) mclTaken(forAlliance(stack).x, forAlliance(stack).y);
+    if (sensorSawIt) mclTaken(onField(stack).x, onField(stack).y);
     liftTo(nextLift);  // rises while it backs out and turns
 
     // 4. Back out: RW's curveCircle() backwards, on round the circle it swung in on, until
@@ -512,12 +549,12 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading) {
     //   toTheSide    how far it is to the right of the line it has to back down,
     //   outFromWall  how far it still is from having its back on the wall,
     //   toTurn       how far it still has to turn (+ : anticlockwise).
-    Pt robot = robotOnRedSide();
+    Pt robot = robotOnRoute();
     double h = heading * M_PI / 180;
     double dx = robot.x - robotCentreAtToggle.x, dy = robot.y - robotCentreAtToggle.y;
     double toTheSide = dx * std::cos(h) - dy * std::sin(h);
     double outFromWall = dx * std::sin(h) + dy * std::cos(h);
-    double toTurn = std::remainder(forAlliance(getInertialHeading()) - heading, 360.0);
+    double toTurn = std::remainder(onField(getInertialHeading()) - heading, 360.0);
 
     // One arc backwards ends square to the wall and in line with the toggle
     // (RW's curveCircle). If that arc would reach the wall too soon, the robot
@@ -539,21 +576,21 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading) {
     logStep("to the toggle");
 
     // Straight back onto the wall: RW's moveToPoint(), backwards.
-    Pt intoWall = forAlliance(stepFrom(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
+    Pt intoWall = onField(stepFrom(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
     moveToPoint(intoWall.x, intoWall.y, -1, TOGGLE_REVERSE_MS, true, TOGGLE_REVERSE_VOLTS);
     // The move can stop up to an inch short, so press the back onto the wall and
     // keep a light press on through the flip: the flapper has to reach the
     // toggle and its push must not walk the robot off the wall.
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
     pros::delay(TOGGLE_PRESS_MS);
-    flipToggle();
+    flipToggleToOurColour();
     driveChassis(0, 0);
 
     // Back flat on the wall: the robot's centre is ROBOT_BACK from it. Set that coordinate, keep the other.
-    if (degreesApart(getInertialHeading(), forAlliance(heading)) <= TOGGLE_SQUARE_WITHIN_DEG) {
-        robot = robotOnRedSide();
+    if (degreesApart(getInertialHeading(), onField(heading)) <= TOGGLE_SQUARE_WITHIN_DEG) {
+        robot = robotOnRoute();
         bool onLeftOrRightWall = std::fabs(std::sin(heading * M_PI / 180)) > 0.7;
-        Pt corrected = forAlliance(onLeftOrRightWall ? Pt{robotCentreAtToggle.x, robot.y} : Pt{robot.x, robotCentreAtToggle.y});
+        Pt corrected = onField(onLeftOrRightWall ? Pt{robotCentreAtToggle.x, robot.y} : Pt{robot.x, robotCentreAtToggle.y});
         say("Back on the wall: (%.2f, %.2f) -> (%.2f, %.2f)\n", x_pos, y_pos, corrected.x, corrected.y);
         setPose(corrected.x, corrected.y, getInertialHeading());
     }
