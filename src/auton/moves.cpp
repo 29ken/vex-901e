@@ -17,7 +17,7 @@ namespace auton {
 // The rollers meet the piece 2.6 in before it is at the claw point and have to
 // pull it in faster than the robot arrives: their rims run at about 40 in/s with
 // no load (200 rpm, 24:12 sprockets, 2 in wheels). TODO: practice
-constexpr double GRAB_SPEED = 30;          // the robot's speed through the piece
+constexpr double GRAB_SPEED = 45;          // the robot's speed through the piece
 constexpr double GRAB_SLOW_BEFORE = 6.5;   // already down to GRAB_SPEED this far before the piece is at the claw point
 constexpr double GRAB_ROLL_PAST = 1.0;     // keeps rolling this far past where the piece stood
 constexpr double GRAB_LIFT_EARLY = 0.75;   // the lift may start up once the piece is within this of the claw point

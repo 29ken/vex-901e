@@ -66,7 +66,7 @@ constexpr double OFF_WALL = 4;             // with its back on a wall, the robot
 
 // The claw is driven through claw.hpp: clawGrab() has to mean "rollers pulling in,
 // and holding what they have", clawRelease() "let go".
-constexpr int CLAW_PULL_IN_MS = 150;  // how long the rollers need to pull a piece in once they have it. TODO: practice
+constexpr int CLAW_PULL_IN_MS = 100;  // how long the rollers need to pull a piece in once they have it. TODO: practice
 constexpr int CLAW_LET_GO_MS = 150;   // how long a piece takes to leave the claw. TODO: practice
 
 // ---- The field, red's side (official field CAD 276-9250-000) ---------------------------

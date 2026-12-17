@@ -182,12 +182,12 @@ void redSoloFull() {
     grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
     turnToFace(RED_GOAL_LEFT);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    backAway(4, {{-46.5, -5.5}});  // reverse north-east, onto the line the next wall stack is run in on
+    backAway(6.5);                 // far enough off the goal to turn on the spot
     stopAndHold();
-    turnToFace({-82.6, 60.1});     // face along that line (a point far down it)
+    turnToFace({-50.1, 3.8});      // north, at a point on the line the next wall stack is run in on
 
     // 3. Wall stack by the left black goal, onto the left black goal.
-    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
+    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL, {{-50.1, 3.8}});
     turnToFace(BLACK_GOAL_LEFT);
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
     backAway(8);
@@ -207,6 +207,7 @@ void redSoloFull() {
 
     // 7. Off the wall and onto the bottom black goal: the preload's bend again.
     scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE, {{9, -55.8}});
+    backAway(2);  // the open claw clear of the piece it left
 }
 
 // ============================================================================
