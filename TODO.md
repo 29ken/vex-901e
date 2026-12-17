@@ -235,7 +235,7 @@ How the pieces fit together (and where the robot's weight comes in):
       and `liftHome()` (the Down arrow). Watch one auton lift move
       with a piece: if it overshoots or bounces, lower it toward 0.5.
 - [ ] **Claw**: how long it takes to close on a Cup+Pin and to open
-      (`CLAW_PULL_IN_MS`, `CLAW_LET_GO_MS` in `auton.hpp`, both 150), and the
+      (`CLAW_PULL_IN_MS`, `CLAW_LET_GO_MS` in `auton.hpp`, 100 and 150), and the
       distance at which the sensor sees a piece (`AUTOGRAB_MM` in `config.hpp`).
 - [ ] **Claw on a cup**: close the claw on a cup by hand. A cup is about 2.3 in
       across at jaw height, an inch narrower than a pin's collar, and the CAD
