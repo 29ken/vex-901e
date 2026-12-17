@@ -325,8 +325,15 @@ terminal (it prints each step's time and what the claw sensor saw).
       - Wall stack off-centre the same way every run: `WALL_AIM_TOWARD_ROBOT_SIDE`.
       - The swing ends too near or too far from the stack: `WALL_SWING_RADIUS`.
       - Tight when it turns after backing out from a wall stack: `BACK_OUT_TO_TURN`.
-- [ ] **Red Left 5** (5 pieces, sim: ends 14.7 to 14.75 s, so 0.25 s to
-      spare). Same tuning as Red Left 4.
+- [ ] **Red Left 5** (5 pieces, sim: ends 12.4 to 12.45 s). Same tuning as
+      Red Left 4. After the corner Cup+Pin it backs only 7 in off the red
+      goal, turns sharply and drives straight at the Midfield Cup+Pin, so it
+      stays out of the bottom quadrant, where the partner works: the frame
+      goes at most 5.9 in over the line before the pickup and 7.7 in in the
+      turn after it (the older loop went 30.5 in over). Watch at the field:
+      - the turn off the red goal: `backAway(7)` stops about 8 in back in the
+        simulator. At exactly 7 the turn has about 0.5 in to spare;
+      - the stop after the pickup, from about 40 in/s with a piece in the claw.
 - [ ] **Red Solo AWP** (5 pieces and both toggles, sim: ends 14.7 to 14.8 s).
       Red Left 4's first three deliveries, then the bottom black goal and the
       bottom toggle. Run it once Red Left 4 works. See "Solo AWP" below.
@@ -347,7 +354,7 @@ terminal (it prints each step's time and what the claw sensor saw).
 |---|---|---|
 | Red/Blue Left 3 | preload, corner Cup+Pin → red goal; Midfield Cup+Pin → black goal | 3 placed, ends 12.4 s |
 | Red/Blue Left 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 10.8 to 10.9 s (20 of 20 runs, red and blue) |
-| Red/Blue Left 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 14.7 to 14.75 s (roller claw; 20 of 20 runs) |
+| Red/Blue Left 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 12.4 to 12.45 s (20 of 20 runs, red and blue) |
 | Red/Blue Right 2 | bottom toggle, preload, corner Cup+Pin → bottom red goal | 2 placed, ends 8.4 s |
 | Skills | Red Left 3, then the bottom toggle | 16.7 s of 60; the rest isn't planned |
 | Red/Blue Solo AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin, bottom wall stack → bottom black goal; bottom toggle | 5 placed and both toggles, ends 14.7 to 14.8 s (20 of 20 runs, red and blue) |
@@ -401,8 +408,9 @@ Check the sentence in <SC3> on the live manual before a Signature event.
         if the partner has already flipped the bottom toggle?
       - **Preload**: either way up counts. Yellow half up is worth 10, red
         half up 5.
-- [x] **Red Left 5 under 15 s** in the simulator (ends 14.7 to 14.75 s). The
-      margin is 0.25 s and depends on the real lift, claw and toggle times.
+- [x] **Red Left 5 under 15 s** in the simulator (ends 12.4 to 12.45 s at
+      57 in/s; 14.7 to 14.75 s at 45 in/s by the older route).
+- [x] **Red Left 5 out of the partner's quadrant** (2026-12-17): see section 6.
 - [ ] **Goal-seat reset** (new, never run on the robot): every score presses
       lightly onto the goal while the claw opens, then sets the robot's
       position from the goal. At practice: watch that the robot really ends
