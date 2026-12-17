@@ -162,44 +162,50 @@ void redSoloAwp() {
 }
 
 // ============================================================================
-// Red Solo 2T: flips BOTH of red's toggles itself. For a partner that cannot flip its own.
-//   1. preload                          -> red goal
-//   2. wall stack by the red goal       -> red goal
-//   3. yellow Cup+Pin by the Midfield, carried onto the bottom toggle, then -> bottom black goal
-//   4. wall stack by the bottom black goal -> bottom black goal
-// DRAFT, not reviewed by Ken and not practised. No blue version yet.
-// The partner has to be gone from its start spot on the bottom toggle by 8.5 s.
-// Simulator, roller claw, 20 runs: all 4 on their goals, second toggle at 9.6 s, ends 13.82 to 13.86 s.
-// Passes the red-and-blue Cup+Pin on the Midfield's bottom edge 2.85 in clear; the
-// frame is over the Midfield's corner for 0.8 s, 4.5 in at most.
+// Red Solo Full: DRAFT, too slow. 11111Y's order (video of 2026-12-08): both toggles and five pieces.
+//   1. preload -> red goal            2. wall stack by the red goal -> red goal
+//   3. wall stack by the black goal -> left black goal
+//   4. yellow Cup+Pin by the Midfield -> bottom black goal
+//   5. wall stack by the bottom black goal -> bottom black goal    6. bottom toggle
+// Counts 2 + 2 + 3 = 7 pin halves on 3 goals with no help from the partner.
+// Simulator, one run: all 5 on their goals, but the toggle flips at 19.8 s (18.3 s at
+// 60 in/s and 250 in/s^2). 11111Y's robot does it in about 14.75 s. Red only.
 // ============================================================================
-void redSolo2T() {
+void redSoloFull() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
 
-    // 1. Preload: one bend off the wall and into the red goal from the north-west.
+    // 1. Preload.
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
-    backAway(4, {{-50.9, -9.1}});  // ends where the run-in to the wall stack starts
+    backAway(4, {{-50.9, -9.1}});
 
     // 2. Wall stack by the red goal.
     grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
     turnToFace(RED_GOAL_LEFT);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    backAway(6);
+    backAway(4, {{-46.5, -5.5}});
     stopAndHold();
-    turnToAngle(forAlliance(65), 900);
+    turnToAngle(forAlliance(330), 900);
 
-    // 3. Yellow Cup+Pin by the Midfield, then a left-hand U south of the Midfield
-    //    to end north of the bottom toggle, facing north, and back onto it.
-    grabLoosePiece(YELLOW_BY_MIDFIELD, LIFT_NEUTRAL_GOAL, {{-46, -11}, {-36, -14}});
-    followPathThrough({{-17, -31}, {-7, -38}, {3, -39}, {6, -35}}, FORWARDS, STOP_AT_END);
-    backOntoToggleAndFlip(BOTTOM_TOGGLE_RIGHT_HALF, 0, {{6, -50}});
-    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{9, -55.8}});
-    backAway(4, {{9.1, -50.9}});  // ends where the run-in to the wall stack starts
+    // 3. Wall stack by the black goal.
+    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
+    turnToFace(BLACK_GOAL_LEFT);
+    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
+    backAway(8);
+    stopAndHold();
+    turnToFace(YELLOW_BY_MIDFIELD);
 
-    // 4. Wall stack by the bottom black goal.
+    // 4. Yellow Cup+Pin by the Midfield, taken on the way across.
+    grabLoosePiece({-22.3, -22.4, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
+    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{2, -38}, {9, -54}});
+    backAway(4, {{9.1, -50.9}});
+
+    // 5. Wall stack by the bottom black goal.
     grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
     turnToFace(BLACK_GOAL_BOTTOM);
     scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
+
+    // 6. The bottom toggle.
+    backOntoToggleAndFlip(BOTTOM_TOGGLE_RIGHT_HALF, 0, {{8, -57}});
 }
 
 // ============================================================================
@@ -270,7 +276,7 @@ const Auton autons[] = {
     {"Red Left 5", redLeft5},
     {"Red Right 2", redRight2},
     {"Red Solo AWP", redSoloAwp},
-    {"Red Solo 2T", redSolo2T},
+    {"Red Solo Full", redSoloFull},
     {"Blue Left 3", blueLeft3},
     {"Blue Left 4", blueLeft4},
     {"Blue Left 5", blueLeft5},

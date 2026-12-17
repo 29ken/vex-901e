@@ -149,7 +149,7 @@ void redLeft3();
 void redLeft4();
 void redLeft5();
 void redSoloAwp();
-void redSolo2T();
+void redSoloFull();
 void redRight2();
 void skills();
 
