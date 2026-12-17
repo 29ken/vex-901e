@@ -31,7 +31,7 @@ void none() {}
 //   2. wall stack by the red goal       -> red goal
 //   3. wall stack by the black goal     -> black goal
 //   4. yellow Cup+Pin by the Midfield   -> red goal
-// Simulator, roller claw, 20 runs: all 4 on their goals, ends 13.65 to 13.7 s.
+// Simulator, 20 runs: all 4 on their goals, ends 10.6 to 10.7 s at 57 in/s (13.65 to 13.7 s at 45).
 // ============================================================================
 void redLeft4() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
@@ -44,12 +44,12 @@ void redLeft4() {
     grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
     turnToFace(RED_GOAL_LEFT);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    backAway(4, {{-46.5, -5.5}});  // reverse north-east, onto the line the next wall stack is run in on
+    backAway(6.5);                 // far enough off the goal to turn on the spot
     stopAndHold();
-    turnToAngle(forAlliance(330), 900);  // face down that line
+    turnToFace({-50.1, 3.8});      // north, at a point on the line the next wall stack is run in on
 
-    // 3. Wall stack by the black goal.
-    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
+    // 3. Wall stack by the black goal, run in through that point.
+    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL, {{-50.1, 3.8}});
     turnToFace(BLACK_GOAL_LEFT);
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
     backAway(8);  // 8 in back: a turn there clears the goal by 2.6 in and the wall by 1.9
@@ -105,73 +105,32 @@ void redLeft5() {
 }
 
 // ============================================================================
-// Red Solo AWP: the Autonomous Win Point at a Signature event. Yellow pieces
-// only, so nothing it places scores for blue.
-//   1. preload                          -> red goal
-//   2. wall stack by the red goal       -> red goal
-//   3. wall stack by the black goal     -> left black goal
-//   4. yellow Cup+Pin by the Midfield   -> bottom black goal
-// Steps 1 to 3 are Red Left 4's.
+// Red Solo AWP: the Autonomous Win Point at a Signature event with no help from
+// the partner. Both toggles and five yellow or red pieces, in the order team
+// 11111Y's robot scores them (their match video, 2026-12-08). Nothing it places
+// scores for blue.
+//   1. preload                               -> red goal
+//   2. wall stack by the red goal            -> red goal
+//   3. wall stack by the left black goal     -> left black goal
+//   4. yellow Cup+Pin by the Midfield        -> bottom black goal
+//   5. wall stack by the bottom black goal   -> bottom black goal
+//   and the bottom toggle, flipped between picking that last stack up and
+//   placing it (11111Y's robot places it first and flips the toggle last).
 //
-// What counts (game manual v2.2, <SC3> and <SC8>): a pin half counts when it
-// can be seen, which means not down inside a goal and not inside the gray half
-// of a cup. That works out to one half for every pin on a goal. A Signature
-// event asks for 7 halves, on 3 goals with 2 or more each:
+// What counts (game manual v2.2, <SC3> and <SC8>): one half for every pin on a
+// goal. A Signature event asks for 7 halves, on 3 goals with 2 or more each:
 //     red goal            2   preload, wall stack
 //     left black goal     2   the yellow pin it starts with, wall stack
-//     bottom black goal   2   the yellow pin it starts with, Cup+Pin
-//     bottom red goal     1   the PARTNER's preload
-// That is exactly 7, so the partner has to do its part:
-//   - flip the bottom toggle to our colour (yellow halves on the bottom goals
-//     count only then), and end off it;
-//   - put its preload on the bottom red goal;
-//   - end off the wall, and keep away from the bottom black goal.
-// If the partner only flips the toggle, this is 6 halves on 3 goals: the win
-// point at an ordinary event, not at a Signature event.
-// Simulator, roller claw, 20 runs: all 4 on their goals, ends 13.8 s.
+//     bottom black goal   3   the yellow pin it starts with, Cup+Pin, wall stack
+// The yellow halves on the bottom black goal count because this robot flips the
+// bottom toggle. The partner only has to end off the wall, and keep out of the
+// right half of the bottom quadrant from about 9 s on.
+//
+// Simulator, 20 runs: all 5 on their goals, ends 14.7 to 14.8 s of the 15. That
+// is at 57 in/s and 150 in/s^2, speeds read off 11111Y's video and not yet
+// measured on this robot (TOP_SPEED in auton.hpp, profile_max_accel in rw-config.cpp).
 // ============================================================================
 void redSoloAwp() {
-    startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
-
-    // 1. Preload: one bend off the wall and into the red goal from the north-west.
-    scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
-    backAway(4, {{-50.9, -9.1}});  // ends where the run-in to the wall stack starts
-
-    // 2. Wall stack by the red goal. The grab ends backed out along the wall, with room to turn.
-    grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    turnToFace(RED_GOAL_LEFT);
-    scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    backAway(4, {{-46.5, -5.5}});  // reverse north-east, onto the line the next wall stack is run in on
-    stopAndHold();
-    turnToAngle(forAlliance(330), 900);  // face down that line
-
-    // 3. Wall stack by the black goal.
-    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
-    turnToFace(BLACK_GOAL_LEFT);
-    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
-    backAway(8);  // 8 in back: a turn there clears the goal by 2.6 in and the wall by 1.9
-    stopAndHold();
-    turnToFace(YELLOW_BY_MIDFIELD);
-
-    // 4. Yellow Cup+Pin by the Midfield, picked up on the way south-east and
-    //    carried on to the bottom black goal. The piece stands at (-23.55, -23.55);
-    //    the simulator's robot runs about an inch to the right of where it thinks
-    //    it is by then, so it aims 1.6 in to the piece's left. Find the aim again on the field.
-    grabLoosePiece({-22.3, -22.4, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
-    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{2, -36}});  // through (2, -36): passes the red-and-blue Cup+Pin on the Midfield's bottom edge 3 in clear
-}
-
-// ============================================================================
-// Red Solo Full: DRAFT, too slow. 11111Y's order (video of 2026-12-08): both toggles and five pieces.
-//   1. preload -> red goal            2. wall stack by the red goal -> red goal
-//   3. wall stack by the black goal -> left black goal
-//   4. yellow Cup+Pin by the Midfield -> bottom black goal
-//   5. wall stack by the bottom black goal -> bottom black goal    6. bottom toggle
-// Counts 2 + 2 + 3 = 7 pin halves on 3 goals with no help from the partner.
-// Simulator, one run: all 5 on their goals, but the toggle flips at 19.8 s (18.3 s at
-// 60 in/s and 250 in/s^2). 11111Y's robot does it in about 14.75 s. Red only.
-// ============================================================================
-void redSoloFull() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
 
     // 1. Preload onto the red goal.
@@ -194,8 +153,9 @@ void redSoloFull() {
     stopAndHold();
     turnToFace(YELLOW_BY_MIDFIELD);
 
-    // 4. Yellow Cup+Pin by the Midfield, onto the bottom black goal from the west.
-    grabLoosePiece({-22.3, -22.4, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
+    // 4. Yellow Cup+Pin by the Midfield, picked up rolling, onto the bottom black goal from the west.
+    //    The piece stands at (-23.55, -23.55); aimed 0.7 in short of it, the simulator's robot meets it dead centre.
+    grabLoosePiece({-23.0, -23.1, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
     scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{-6, -44}, {10, -50.7}});
     backAway(4, {{9.1, -50.9}});   // ends where the run-in to the wall stack starts
 
@@ -278,7 +238,6 @@ const Auton autons[] = {
     {"Red Left 5", redLeft5},
     {"Red Right 2", redRight2},
     {"Red Solo AWP", redSoloAwp},
-    {"Red Solo Full", redSoloFull},
     {"Blue Left 3", blueLeft3},
     {"Blue Left 4", blueLeft4},
     {"Blue Left 5", blueLeft5},
