@@ -83,6 +83,7 @@ constexpr Pt BLACK_GOAL_BOTTOM{23.55, -47.09, "bottom black goal"};  // starts w
 // either side (3.16 in along the wall) and a goal 21.54 in in front of it.
 constexpr Pt STACK_BY_RED_GOAL{-68.63, -23.55, "wall stack by the alliance goal"};
 constexpr Pt STACK_BY_BLACK_GOAL{-68.63, 23.55, "wall stack by the left black goal"};
+constexpr Pt STACK_BY_BLACK_GOAL_BOTTOM{23.55, -68.63, "wall stack by the bottom black goal"};
 
 // Loose Cup+Pins: a cup with a pin standing in it, 10 in tall.
 constexpr Pt YELLOW_BY_MIDFIELD{-23.55, -23.55, "yellow Cup+Pin by the Midfield"};
@@ -93,6 +94,7 @@ constexpr Pt YELLOW_BY_CORNER{-47.09, -47.09, "yellow Cup+Pin by the corner"};
 // Where the robot's centre is with its back against a wall at a toggle.
 constexpr Pt START_LEFT_TOGGLE{-WALL + ROBOT_BACK, -6};        // on the left wall, facing 90
 constexpr Pt START_BOTTOM_TOGGLE{-6, -WALL + ROBOT_BACK};      // on the bottom wall, facing 0
+constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{6, -WALL + ROBOT_BACK};  // the other half of the bottom toggle (the partner starts on the left half)
 
 // ---- moves.cpp: the moves of Red Left 4, Red Left 5 and Solo AWP -----------------------
 // The fastest a path is driven, in/s. RW's path follower needs the drive's
@@ -109,6 +111,8 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
 // Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
+// Reverses through the points onto a second toggle and flips it.
+void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, std::vector<Waypoint> through = {});
 // Stops dead and holds still for a moment, before a turn in a tight spot.
 void stopAndHold();
 // Turns on the spot to face a goal or a piece: RW's turnToPoint.
@@ -145,6 +149,7 @@ void redLeft3();
 void redLeft4();
 void redLeft5();
 void redSoloAwp();
+void redSolo2T();
 void redRight2();
 void skills();
 

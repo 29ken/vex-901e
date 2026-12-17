@@ -162,6 +162,47 @@ void redSoloAwp() {
 }
 
 // ============================================================================
+// Red Solo 2T: flips BOTH of red's toggles itself. For a partner that cannot flip its own.
+//   1. preload                          -> red goal
+//   2. wall stack by the red goal       -> red goal
+//   3. yellow Cup+Pin by the Midfield, carried onto the bottom toggle, then -> bottom black goal
+//   4. wall stack by the bottom black goal -> bottom black goal
+// DRAFT, not reviewed by Ken and not practised. No blue version yet.
+// The partner has to be gone from its start spot on the bottom toggle by 8.5 s.
+// Simulator, roller claw, 20 runs: all 4 on their goals, second toggle at 9.6 s, ends 13.82 to 13.86 s.
+// Passes the red-and-blue Cup+Pin on the Midfield's bottom edge 2.85 in clear; the
+// frame is over the Midfield's corner for 0.8 s, 4.5 in at most.
+// ============================================================================
+void redSolo2T() {
+    startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
+
+    // 1. Preload: one bend off the wall and into the red goal from the north-west.
+    scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
+    backAway(4, {{-50.9, -9.1}});  // ends where the run-in to the wall stack starts
+
+    // 2. Wall stack by the red goal.
+    grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
+    turnToFace(RED_GOAL_LEFT);
+    scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
+    backAway(6);
+    stopAndHold();
+    turnToAngle(forAlliance(65), 900);
+
+    // 3. Yellow Cup+Pin by the Midfield, then a left-hand U south of the Midfield
+    //    to end north of the bottom toggle, facing north, and back onto it.
+    grabLoosePiece(YELLOW_BY_MIDFIELD, LIFT_NEUTRAL_GOAL, {{-46, -11}, {-36, -14}});
+    followPathThrough({{-17, -31}, {-7, -38}, {3, -39}, {6, -35}}, FORWARDS, STOP_AT_END);
+    backOntoToggleAndFlip(BOTTOM_TOGGLE_RIGHT_HALF, 0, {{6, -50}});
+    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{9, -55.8}});
+    backAway(4, {{9.1, -50.9}});  // ends where the run-in to the wall stack starts
+
+    // 4. Wall stack by the bottom black goal.
+    grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
+    turnToFace(BLACK_GOAL_BOTTOM);
+    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
+}
+
+// ============================================================================
 // Red Left 3, Red Right 2 and Skills: the older stop-turn-drive routes
 // (moves_simple.cpp). They were written for the piston claw and still use where
 // the overhead video showed these two pieces (within 3 in), not the field CAD.
@@ -229,6 +270,7 @@ const Auton autons[] = {
     {"Red Left 5", redLeft5},
     {"Red Right 2", redRight2},
     {"Red Solo AWP", redSoloAwp},
+    {"Red Solo 2T", redSolo2T},
     {"Blue Left 3", blueLeft3},
     {"Blue Left 4", blueLeft4},
     {"Blue Left 5", blueLeft5},
