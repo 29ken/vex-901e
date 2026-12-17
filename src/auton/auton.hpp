@@ -21,7 +21,7 @@
 //   Blue Left    blue's side is red's turned half a turn about the field's centre: (-x, -y).
 //   Blue Right   both.
 //
-// To try a route in the simulator: sh sim/run-sim.sh "Red Left 4" --start -62.61,-6,90
+// To try a route in the simulator: sh sim/run-sim.sh "Red Left 4" --start -62.61,-6.78,90
 // (README.md has the start for each auton).
 #pragma once
 
@@ -95,9 +95,21 @@ constexpr Pt YELLOW_BY_CORNER{-47.09, -47.09, "yellow Cup+Pin by the corner"};
 // The Cup+Pins on the Midfield's edges, at (-23.55, 0) and (0, -23.55), have
 // red and blue pins: on a goal the blue half scores for blue. No route takes them.
 
-// Where the robot's centre is with its back against a wall at a toggle.
-constexpr Pt START_LEFT_TOGGLE{-WALL + ROBOT_BACK, -6};        // on the left wall, facing 90
-constexpr Pt START_BOTTOM_TOGGLE{-6, -WALL + ROBOT_BACK};      // on the bottom wall, facing 0
+// The start: back against the wall at a toggle, on the half of the toggle toward
+// red's corner, with the drivetrain's outer side in line with the end of the
+// toggle's triangular bar. The bar reaches TOGGLE_BAR_END from the toggle's
+// middle (the middle of the wall), so the robot's centre is 6.78 in from it.
+// Why there (simulator and CAD, 2026-12-17): a line that is easy to see when
+// setting up; both halves of the flapper still land on the bar; the preload is
+// on its goal at 1.30 s, as early as any start that keeps the flapper on the bar.
+// A start further toward the corner swings the flapper's outer flap over the
+// toggle's mount (from 6.99 in), and lining the lift up with the bar's end
+// instead (9.87 in, 0.05 s quicker to the preload) leaves that whole half of the
+// flapper past the toggle.
+constexpr double TOGGLE_BAR_END = 12.92;  // official field CAD: the bar is 25.84 in long
+constexpr double START_ALONG_WALL = TOGGLE_BAR_END - ROBOT_HALF_WIDTH;  // 6.78
+constexpr Pt START_LEFT_TOGGLE{-WALL + ROBOT_BACK, -START_ALONG_WALL};    // on the left wall, facing 90
+constexpr Pt START_BOTTOM_TOGGLE{-START_ALONG_WALL, -WALL + ROBOT_BACK};  // on the bottom wall, facing 0
 constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{6, -WALL + ROBOT_BACK};  // the other half of the bottom toggle (the partner starts on the left half)
 
 // ---- moves.cpp: the moves of Red Left 4, Red Left 5 and Solo AWP -----------------------

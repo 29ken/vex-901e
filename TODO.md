@@ -317,8 +317,16 @@ Brain screen, middle button = Distance page.
 - [ ] **Wall stacks**: wall face to the centre of the stack (`STACK_FROM_WALL`,
       1.62 from the official field CAD) and the stack's centre to the centre
       of the goal in front of it (21.54 in the CAD).
-- [ ] **Start position**: back of the robot on the wall at the toggle. The
-      flapper must not touch the toggle at the start (<SG1>).
+- [ ] **Start position**: back of the robot on the wall at the toggle, on the
+      half toward red's corner, with the drivetrain's outer side in line with
+      the end of the toggle's triangular bar (robot centre 6.78 in from the
+      toggle's middle, `START_ALONG_WALL` in `src/auton/auton.hpp`). The
+      flapper must not touch the toggle at the start (<SG1>). Check at the
+      field: the robot's back sits flat on the wall there (nothing on the
+      robot catches the toggle's mount, which sticks 2.1 in out of the wall
+      just past the bar's end), and one flip from there still flips the
+      toggle. If you set up by a different mark, measure the robot centre's
+      distance from the toggle's middle and put it in `START_ALONG_WALL`.
 - [ ] Which way up are the cups? Game manual v2.2 has the wall stacks' cups
       gray half up and the loose Cup+Pins' cups clear half up; the scoring
       counts below assume that. Check on a set-up field.

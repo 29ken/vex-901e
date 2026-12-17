@@ -125,7 +125,7 @@ and field and writes an HTML replay to `sim/out/`:
 
 ```
 sh sim/run-sim.sh --list
-sh sim/run-sim.sh "Red Left 5" --start -62.61,-6,90 --frame 7.14,7.64,6.14 --goal-seat 3.0,3.2,6.0
+sh sim/run-sim.sh "Red Left 5" --start -62.61,-6.78,90 --frame 7.14,7.64,6.14 --goal-seat 3.0,3.2,6.0
 ```
 
 Always give `--start`, the auton's own starting position. Without it the
@@ -133,15 +133,15 @@ simulated walls are not where the code thinks they are.
 
 | Auton | `--start` |
 |---|---|
-| Red Left 3 / 4 / 5, Red Solo AWP, Skills (`--time 60`) | `-62.61,-6,90` |
-| Red Right 2 / 4 / 5, Red Right AWP | `-6,-62.61,0` |
-| Blue Left 3 / 4 / 5, Blue Solo AWP | `62.61,6,270` |
-| Blue Right 2 / 4 / 5, Blue Right AWP | `6,62.61,180` |
+| Red Left 3 / 4 / 5, Red Solo AWP, Skills (`--time 60`) | `-62.61,-6.78,90` |
+| Red Right 2 / 4 / 5, Red Right AWP | `-6.78,-62.61,0` |
+| Blue Left 3 / 4 / 5, Blue Solo AWP | `62.61,6.78,270` |
+| Blue Right 2 / 4 / 5, Blue Right AWP | `6.78,62.61,180` |
 
 The simulator's auton list holds 12, so it has the twelve roller-claw autons
 (Left and Right 4, 5 and Solo AWP, red and blue). For an older route (Left 3,
 Right 2, Skills) put `OLDER_ROUTES=1` in front:
-`OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6,90`.
+`OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6.78,90`.
 
 Other useful options: `--seed N` (a different random run), `--wall stick`
 (a wall that grips a corner instead of letting it slide), `--help`.

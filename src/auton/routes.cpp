@@ -346,13 +346,13 @@ void runAuton() {
 
 #ifdef RW_SIM_PROS
 // Simulator only. sh sim/run-sim.sh runs autons by name, e.g.
-//   sh sim/run-sim.sh "Red Left 4" --start -62.61,-6,90
+//   sh sim/run-sim.sh "Red Left 4" --start -62.61,-6.78,90
 // --start is where the simulated robot really is. Give the auton's own
 // setPose(), or the simulator treats the auton's coordinates as relative and
 // the walls won't be where it thinks. The replay is written to sim/out/.
 // RW's list holds 12, and there are 17 autons. It gets the twelve roller-claw
 // ones. To simulate an older route instead, set OLDER_ROUTES:
-//   OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6,90
+//   OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6.78,90
 void registerSimAutons() {
     bool wantOlder = std::getenv("OLDER_ROUTES") != nullptr;
     for (int i = 1; i < autonCount; i++) {  // leaves out "None" (index 0)
