@@ -54,6 +54,8 @@ constexpr double WALL_AIM_PAST = 1;               // aims this far past where th
 constexpr double WALL_SWING_RADIUS = 5;           // the swing's radius, at the robot's centre. TODO: practice
 constexpr double WALL_SWING_VOLTS = 8;
 constexpr double WALL_BACK_OUT_VOLTS = 12;
+constexpr double WALL_BACK_OUT_TO_TOGGLE_CUT_DEG = 10;  // a back-out that a toggle follows is cut off this far early and coasts the rest,
+                                                  // so it ends parallel to the wall and not still turning
 constexpr double WALL_SWING_CLOSE_ENOUGH_DEG = 3; // the swing is cut off this far before WALL_GRAB_DEG: the robot coasts the rest
 constexpr double WALL_PUSH = 1.5;                 // the swing ends about this far back from the stack; the push is at most twice this
 constexpr double WALL_PUSH_STOP_SHORT = 0;        // raise it if the robot bumps the wall (in the simulator it stops 0.3 in short by itself)
@@ -64,25 +66,27 @@ constexpr double STACK_FROM_WALL = 1.62;          // a wall stack's centre from 
 constexpr double BRACE_TIP_FROM_CENTRE_LINE = 5.77;  // a front brace's tip: the part of the frame that would touch the wall
 
 // ---- backOntoToggleAndFlip ----
-constexpr double TOGGLE_ARC_VOLTS = 8;           // the arc backwards that squares the robot to the wall
-constexpr double TOGGLE_ARC_STOP_EARLY_DEG = 28;   // the arc is cut off this far short of square: the robot rolls on that far
-constexpr double TOGGLE_BACK_OUT_CUT_DEG = 10;      // a wall stack's back-out toward a toggle is cut off this far early
+// The robot backs straight, then round one arc that ends square to the wall, then
+// straight onto it. In the simulator it reaches the wall about 5 degrees short of
+// square, still turning toward it, and the press flattens it within 0.2 s. All of
+// these were found in the simulator. TODO: practice
 constexpr double TOGGLE_STRAIGHT_VOLTS = 8;       // the straight reverse before the arc, if the arc needs one
-constexpr double TOGGLE_ROLLS_ON = 2.5;           // the robot rolls on about this far after that straight reverse
+constexpr double TOGGLE_ROLLS_ON = 2.5;           // the arc is started this far early: the robot rolls on straight while the arc gets going
+constexpr double TOGGLE_ARC_VOLTS = 8;            // the arc. Faster and it is still spinning when it reaches the wall
+constexpr double TOGGLE_ARC_STOP_EARLY_DEG = 28;  // the arc is cut off this far short of square: the robot turns on that far by itself
 constexpr double TOGGLE_ARC_ENDS_OUT = 1.0;       // the arc is planned to end this far out from the wall; the rest is straight back
 constexpr double TOGGLE_ARC_MIN_RADIUS = 3.5;     // no arc if it would have to be tighter than this...
 constexpr double TOGGLE_ARC_MAX_RADIUS = 40;      // ...or wider than this: straight back instead
-constexpr double TOGGLE_LINE_UP = 5;              // time allowed for the last straight reverse is worked out from this
 constexpr double TOGGLE_REVERSE_VOLTS = 9;        // the last straight reverse onto the wall
+constexpr int TOGGLE_REVERSE_MS = 750;            // time limit for it
 constexpr double TOGGLE_PRESS_VOLTS = 4;          // the press onto the wall, held through the flip
 constexpr int TOGGLE_PRESS_MS = 40;               // pressing before the flapper starts
-constexpr double LEAVE_WALL = 2.5;                 // leaveWall() drives this far out
 constexpr double TOGGLE_SQUARE_WITHIN_DEG = 4;    // the position reset only happens if the robot is this square to the wall
 
 // ---- followPathThrough ----
 constexpr double SLOW_ONLY_NEAR = 10;             // a slow point only limits the speed from this far before it (about a braking distance)
 
-// ---- curves that are cut off (wall stack back-out, toggle arc) ----
+// ---- curveUntilHeading (the wall stack's back-out, the arc onto a toggle) ----
 constexpr double CURVE_ASK_EXTRA_DEG = 40;        // RW's curveCircle() is asked for this much more than wanted, so it doesn't slow down first
 
 // ---- stopAndHold, turnToFace ----
@@ -390,19 +394,20 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
 //    whole gap. At the grab the centre is about 9.1 in from the wall: under 9.25.
 // So it reverses round the circle it swung in on (5 in radius, its centre 7.3 in
 // from the wall), tail first along the wall and away from the goal, from 22
-// degrees off square to WALL_BACK_OUT_DEG. On paper, to 100 degrees:
-//  - the robot's centre moves 6.8 in and ends 12.2 in from the wall, 8.5 in along
-//    it from the stack and 13.9 in from the goal's centre. A turn on the spot
-//    there clears the goal by 1.4 in and the wall by 2.9;
+// degrees off square to `backOutDeg`. On paper:
+//  - to BACK_OUT_TO_TURN (125 degrees): the robot's centre moves 9.0 in and ends
+//    11.4 in from the wall, 10.5 in along it from the stack and 15.8 in from the
+//    goal's centre, facing within about 13 degrees of the goal. A turn on the
+//    spot there clears the goal by 3.3 in and the wall by 2.1. (100 degrees is
+//    the least that leaves room to turn: 1.4 in from the goal, 2.9 from the wall.)
+//  - to BACK_OUT_ALONG_WALL (90 degrees): it ends 12.3 in from the wall, parallel
+//    to it, tail toward where it is going. backOntoToggleAndFlip() carries on from there.
 //  - on the way round, the tail's far corner passes the goal 1.8 in clear and
 //    the nose's far corner 1.3 in clear;
 //  - the brace nearest the wall sweeps through where the flanking cup stands and
 //    pushes it about 1.5 in along the wall.
-// In the simulator (18 wall stacks) it ends 12.1 to 12.5 in from the wall with
-// 1.0 to 1.6 in to turn, and nothing comes nearer the goal than 1.1 in from the
-// grab until the robot faces the goal. Stopping at 90 degrees leaves 0.8 in to
-// turn; going on to 105 gives 1.7 but takes 0.05 s longer. The route then turns
-// to face the goal (turnToFace), about 40 degrees, and scores.
+// In the simulator's 20 runs of Solo AWP (three wall stacks each) the frame comes
+// no nearer a goal than 0.67 in anywhere in the route.
 
 // How far ahead of the robot's centre the stack is when the robot, WALL_GRAB_DEG
 // off square, has the tip of a front brace just touching the wall: 7.72 in at
@@ -466,10 +471,13 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     liftTo(nextLift);  // rises while it backs out and turns
 
     // 4. Back out: RW's curveCircle() backwards, on round the circle it swung in on, until
-    //    the robot is WALL_BACK_OUT_DEG off square. It ends still rolling along the wall,
-    //    away from the goal, with room to turn (see "Backing out" above).
-    bool ontoToggleNext = backOutDeg <= BACK_OUT_ALONG_WALL;  // then it must end at that heading, not spin on past it
-    curveUntilHeading(facingWall - side * backOutDeg, side * WALL_SWING_RADIUS, WALL_BACK_OUT_VOLTS, ontoToggleNext ? TOGGLE_BACK_OUT_CUT_DEG : 0, ontoToggleNext ? 0 : CURVE_ASK_EXTRA_DEG);
+    //    the robot is `backOutDeg` off square (see "Backing out" above).
+    double backOutHeading = facingWall - side * backOutDeg;
+    if (backOutDeg > BACK_OUT_ALONG_WALL) {
+        curveUntilHeading(backOutHeading, side * WALL_SWING_RADIUS, WALL_BACK_OUT_VOLTS, 0, CURVE_ASK_EXTRA_DEG);  // at full power to the end: a turn or a drive comes next
+    } else {
+        curveUntilHeading(backOutHeading, side * WALL_SWING_RADIUS, WALL_BACK_OUT_VOLTS, WALL_BACK_OUT_TO_TOGGLE_CUT_DEG, 0);  // slowing into it: a toggle comes next
+    }
     logStep("wall stack");
     say("Grab %s: %s\n", stack.name, sensorSawIt ? "sensor saw it" : "no sensor reading");
 }
@@ -478,29 +486,24 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
 // A second toggle
 // ============================================================================
 
-// The robot comes tail first: a reverse path through `through` to a point
-// TOGGLE_LINE_UP in front of the toggle, then straight on backwards onto the
-// wall with no stop and no turn, and it flips. `robotCentreAtToggle` and
-// `heading` are as in startAtToggle(). With its back flat on the wall the robot
-// also knows its distance from that wall, so that coordinate is reset.
+// Backs onto a toggle from wherever the robot is, square to the wall, and flips
+// it. `robotCentreAtToggle` and `heading` are as in startAtToggle(). With its
+// back flat on the wall the robot also knows its distance from that wall, so
+// that coordinate is reset.
 // The next move has to drive forward off the wall: a toggle only counts once no
 // robot touches it, and for the Autonomous Win Point the robot must not end
 // touching the wall.
 void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading) {
     // Where the robot is, as seen from its place at the toggle:
-    //   toTheSide  how far it is to the right of the line it has to back down,
+    //   toTheSide    how far it is to the right of the line it has to back down,
     //   outFromWall  how far it still is from having its back on the wall,
-    //   toTurn  how far it still has to turn (+ : anticlockwise).
+    //   toTurn       how far it still has to turn (+ : anticlockwise).
+    Pt robot = robotOnRedSide();
     double h = heading * M_PI / 180;
-    auto measure = [&](double& toTheSide, double& outFromWall, double& toTurn) {
-        Pt robot = robotOnRedSide();
-        double dx = robot.x - robotCentreAtToggle.x, dy = robot.y - robotCentreAtToggle.y;
-        toTheSide = dx * std::cos(h) - dy * std::sin(h);
-        outFromWall = dx * std::sin(h) + dy * std::cos(h);
-        toTurn = std::remainder(forAlliance(getInertialHeading()) - heading, 360.0);
-    };
-    double toTheSide, outFromWall, toTurn;
-    measure(toTheSide, outFromWall, toTurn);
+    double dx = robot.x - robotCentreAtToggle.x, dy = robot.y - robotCentreAtToggle.y;
+    double toTheSide = dx * std::cos(h) - dy * std::sin(h);
+    double outFromWall = dx * std::sin(h) + dy * std::cos(h);
+    double toTurn = std::remainder(forAlliance(getInertialHeading()) - heading, 360.0);
 
     // One arc backwards ends square to the wall and in line with the toggle
     // (RW's curveCircle). If that arc would reach the wall too soon, the robot
@@ -521,8 +524,9 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading) {
     if (arcFits) curveUntilHeading(heading, radius, TOGGLE_ARC_VOLTS, TOGGLE_ARC_STOP_EARLY_DEG, CURVE_ASK_EXTRA_DEG);
     logStep("to the toggle");
 
+    // Straight back onto the wall: RW's moveToPoint(), backwards.
     Pt intoWall = forAlliance(stepFrom(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
-    moveToPoint(intoWall.x, intoWall.y, -1, timeLimitMs(TOGGLE_LINE_UP), true, TOGGLE_REVERSE_VOLTS);
+    moveToPoint(intoWall.x, intoWall.y, -1, TOGGLE_REVERSE_MS, true, TOGGLE_REVERSE_VOLTS);
     // The move can stop up to an inch short, so press the back onto the wall and
     // keep a light press on through the flip: the flapper has to reach the
     // toggle and its push must not walk the robot off the wall.
@@ -533,21 +537,13 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading) {
 
     // Back flat on the wall: the robot's centre is ROBOT_BACK from it. Set that coordinate, keep the other.
     if (degreesApart(getInertialHeading(), forAlliance(heading)) <= TOGGLE_SQUARE_WITHIN_DEG) {
-        Pt robot = robotOnRedSide();
+        robot = robotOnRedSide();
         bool onLeftOrRightWall = std::fabs(std::sin(heading * M_PI / 180)) > 0.7;
         Pt corrected = forAlliance(onLeftOrRightWall ? Pt{robotCentreAtToggle.x, robot.y} : Pt{robot.x, robotCentreAtToggle.y});
         say("Back on the wall: (%.2f, %.2f) -> (%.2f, %.2f)\n", x_pos, y_pos, corrected.x, corrected.y);
         setPose(corrected.x, corrected.y, getInertialHeading());
     }
     logStep("toggle");
-}
-
-// Drives forward off the wall after a toggle. A toggle only counts once no robot
-// touches it, and the Autonomous Win Point needs the robot off the wall at the end.
-void leaveWall() {
-    driveTo(LEAVE_WALL, 400, false);  // RW's driveTo, not settling at the end
-    stopChassis(pros::MotorBrake::hold);
-    logStep("off the wall");
 }
 
 }  // namespace auton

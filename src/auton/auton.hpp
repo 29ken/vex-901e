@@ -116,8 +116,6 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {})
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
 void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading);
-// Drives forward off the wall after a toggle.
-void leaveWall();
 // Stops dead and holds still for a moment, before a turn in a tight spot.
 void stopAndHold();
 // Turns on the spot to face a goal or a piece: RW's turnToPoint.
