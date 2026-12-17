@@ -345,16 +345,14 @@ to tune at practice is in one block at the top, with its unit.
 | `backOntoToggleAndFlip(robotCentreAtToggle, heading)` | A second toggle: backs straight, then round one arc that ends square to the wall, onto the wall, and flips. Sets the position from the wall. |
 | `scoreOnGoal(goal, liftHeight, through)` | Curves into a goal, lets go while pressing onto it, and sets the position from the goal. |
 | `backAway(inchesStraight, thenThrough)` | Backs straight off a goal, then a reverse path toward what comes next, lowering the lift once clear. |
-| `turnToFace(point)` | Turns on the spot to face a goal or piece (RW's `turnToPoint`). |
+| `turnToFace(point)` | Turns on the spot to face a goal or piece: RW's `turnToAngle`, cut off 4 degrees early (`TURN_STOP_EARLY_DEG`) instead of RW slowing down and settling. |
 | `stopAndHold()` | Stops dead and holds for a moment. |
 | `followPathThrough(points, backwards, stopAtEnd, topSpeed)` | One smooth curve through the points (RW's `followPath`). |
 | `onField(point or heading)` | A route's point or heading, where it is on the field for the start that's running (`blue`, `rightSide`). |
 | `robotOnRoute()`, `distanceTo`, `degreesApart`, `timeLimitMs`, `logStep` | Small helpers: the robot's position in route coordinates, geometry, a safety time limit, the step timer. |
 | `liftDegreesLeft`, `waitForLift`, `topSpeedSoLiftIsReady` | Time the drive so the lift is ready on arrival. |
-| `stepFrom`, `shortOf` | Internal. A point a distance along a heading; a point short of a target. |
-| `stackAheadAtGrab` | Internal to `grabWallStack`. |
-| `curveUntilHeading` | Internal. RW's `curveCircle`, cut off at a heading (the wall stack's swing and back-out, the arc onto a toggle). |
-| `setPositionFromGoal` | Internal to `scoreOnGoal`. |
+| `pointAhead`, `pointShortOf` | Internal. The point a distance ahead of another along a heading; the point a distance short of a target. |
+| `curveToHeading` | Internal. RW's `curveCircle`, cut off before a heading (the wall stack's swing and back-out, the arc onto a toggle). |
 
 **`moves_simple.cpp`: the older stop-turn-drive moves** of Red Left 3, Red Right 2
 and Skills. Written for the piston claw; not re-measured for the roller claw.

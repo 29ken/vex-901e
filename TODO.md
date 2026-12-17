@@ -460,7 +460,7 @@ Check the sentence in <SC3> on the live manual before a Signature event.
       the robot's centre when seated (`GOAL_FROM_CENTRE_WHEN_SEATED` in `src/auton/moves.cpp`, 6.0 is
       from the CAD). The terminal prints "Goal seat: ..." each time.
 - [ ] **Wall stacks** (roller claw): the swing is cut off 3 degrees before its
-      grab heading (`WALL_SWING_CLOSE_ENOUGH_DEG`) and coasts the rest, then it
+      grab heading (`WALL_SWING_STOP_EARLY_DEG`) and coasts the rest, then it
       pushes in for up to `WALL_PUSH_MS` (500). See the roller claw section at
       the top.
 - [ ] Toggle / ratchet code is written but has never run on the robot.

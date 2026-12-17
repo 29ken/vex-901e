@@ -57,6 +57,7 @@ struct Pt {
 constexpr double ROBOT_FRONT = 7.14;       // to the front of the frame. The claw's rollers reach 1.28 in further.
 constexpr double ROBOT_BACK = 7.64;        // to the back of the frame
 constexpr double ROBOT_HALF_WIDTH = 6.14;  // to either side
+constexpr double BRACE_TIP_FROM_CENTRE_LINE = 5.77;  // a front brace's tip, to the side: what would touch the wall at a wall stack
 // To the centre of the piece the claw is holding. Worked out from the claw's
 // model (the piece pulled through to rest behind the rollers), not measured.
 // If the real claw holds it pinched between the rollers it is about 7.3.
@@ -85,6 +86,7 @@ constexpr Pt BLACK_GOAL_BOTTOM{23.55, -47.09, "bottom black goal"};  // starts w
 
 // Cup+Pin stacks standing against a wall. Each has a bare cup touching it on
 // either side (3.16 in along the wall) and a goal 21.54 in in front of it.
+constexpr double STACK_FROM_WALL = 1.62;  // a stack's centre from the wall's face
 constexpr Pt STACK_BY_RED_GOAL{-68.63, -23.55, "wall stack by the alliance goal"};
 constexpr Pt STACK_BY_BLACK_GOAL{-68.63, 23.55, "wall stack by the left black goal"};
 constexpr Pt STACK_BY_BLACK_GOAL_BOTTOM{23.55, -68.63, "wall stack by the bottom black goal"};
