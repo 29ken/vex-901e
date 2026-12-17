@@ -105,60 +105,60 @@ void redLeft5() {
 }
 
 // ============================================================================
-// Red Solo AWP: the Autonomous Win Point with one robot.
-// Worlds-qualifying criteria: 7 visible pin halves, 3 goals with 2 or more each,
-// both toggles, neither robot touching the wall at the end. Each black goal
-// starts with a yellow pin on it.
-//   1. preload                              -> red goal
-//   2. Cup+Pin on the Midfield's left edge  -> left black goal
-//   3. yellow Cup+Pin by the Midfield       -> red goal
-//   4. Cup+Pin on the Midfield's bottom edge, carried while it backs onto the
-//      bottom toggle and flips it           -> bottom black goal
-//   5. wall stack by the bottom black goal  -> bottom black goal
-// The partner starts on the bottom wall too. This route assumes it sits on the
-// LEFT half of the bottom toggle and rolls forward off the wall during
-// autonomous; this robot backs onto the right half and passes 1.5 in from where
-// a partner that rolled 4 in forward would be.
-// Simulator, roller claw, 20 runs: all 5 on their goals, ends 14.4 to 14.5 s.
+// Red Solo AWP: the Autonomous Win Point at a Signature event. Yellow pieces
+// only, so nothing it places scores for blue.
+//   1. preload                          -> red goal
+//   2. wall stack by the red goal       -> red goal
+//   3. wall stack by the black goal     -> left black goal
+//   4. yellow Cup+Pin by the Midfield   -> bottom black goal
+// Steps 1 to 3 are Red Left 4's.
+//
+// What counts (game manual v2.2, <SC3> and <SC8>): a pin half counts when it
+// can be seen, which means not down inside a goal and not inside the gray half
+// of a cup. That works out to one half for every pin on a goal. A Signature
+// event asks for 7 halves, on 3 goals with 2 or more each:
+//     red goal            2   preload, wall stack
+//     left black goal     2   the yellow pin it starts with, wall stack
+//     bottom black goal   2   the yellow pin it starts with, Cup+Pin
+//     bottom red goal     1   the PARTNER's preload
+// That is exactly 7, so the partner has to do its part:
+//   - flip the bottom toggle to our colour (yellow halves on the bottom goals
+//     count only then), and end off it;
+//   - put its preload on the bottom red goal;
+//   - end off the wall, and keep away from the bottom black goal.
+// If the partner only flips the toggle, this is 6 halves on 3 goals: the win
+// point at an ordinary event, not at a Signature event.
+// Simulator, roller claw, 20 runs: all 4 on their goals, ends 13.8 s.
 // ============================================================================
 void redSoloAwp() {
-    // This route only fits in 15 s driven faster than the others. The drive's
-    // free speed is about 65 in/s, so these are within reach on paper, but
-    // nothing above 45 and 100 has been run on the robot. TODO: practice.
-    // runAuton() puts both back before the next run.
-    TOP_SPEED = 55;           // in/s (the other routes: 45)
-    profile_max_accel = 175;  // in/s^2, RW's speed-up and slow-down rate (the other routes: 100)
-
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
 
-    // 1. Preload onto the red goal.
+    // 1. Preload: one bend off the wall and into the red goal from the north-west.
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
-    backAway(4, {{-55, -10}});
+    backAway(4, {{-50.9, -9.1}});  // ends where the run-in to the wall stack starts
 
-    // 2. Cup+Pin on the Midfield's left edge, round a left-hand loop into the left black goal.
-    grabLoosePiece(MIDFIELD_LEFT_EDGE, LIFT_NEUTRAL_GOAL, {{-36, -6}});
-    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, {{-30.5, 9.5}, {-35.5, 14}});
-    followPathThrough({{-40, 14}}, BACKWARDS, STOP_AT_END);  // straight back off the goal
-    turnToAngle(forAlliance(168), 900);                      // face south
+    // 2. Wall stack by the red goal. The grab ends backed out along the wall, with room to turn.
+    grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
+    turnToFace(RED_GOAL_LEFT);
+    scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
+    backAway(4, {{-46.5, -5.5}});  // reverse north-east, onto the line the next wall stack is run in on
+    stopAndHold();
+    turnToAngle(forAlliance(330), 900);  // face down that line
 
-    // 3. Yellow Cup+Pin by the Midfield. It stands at (-23.55, -23.55); the robot
-    //    runs wide on the way, so it aims 1 in to the piece's left.
-    grabLoosePiece({-24.6, -23.8, "yellow Cup+Pin by the Midfield"}, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, {{-27, -10}});
-    scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE, {{-26, -33}, {-34, -31}});
-    backAway(5, {{-38, -33}, {-40, -36}});
+    // 3. Wall stack by the black goal.
+    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
+    turnToFace(BLACK_GOAL_LEFT);
+    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
+    backAway(8);  // 8 in back: a turn there clears the goal by 2.6 in and the wall by 1.9
+    stopAndHold();
+    turnToFace(YELLOW_BY_MIDFIELD);
 
-    // 4. Cup+Pin on the Midfield's bottom edge. It stands at (0, -23.55); the robot
-    //    comes at it on a left-hand bend and runs 2 in wide, so it aims 2 in to the
-    //    piece's left. This is the least forgiving grab: find the aim again on the field.
-    grabLoosePiece({-2.3, -22.3, "Cup+Pin on the Midfield's bottom edge"}, LIFT_NEUTRAL_GOAL, {{-22, -36}, {-11, -36.5}});
-    backOntoToggleAndFlip(BOTTOM_TOGGLE_RIGHT_HALF, 0, {{-5.5, -33}, {-1, -42}, {5.5, -50}});
-    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{9, -55.8}});
-    backAway(4, {{9.1, -50.9}});  // ends where the run-in to the wall stack starts
-
-    // 5. Wall stack by the bottom black goal.
-    grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
-    turnToFace(BLACK_GOAL_BOTTOM);
-    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
+    // 4. Yellow Cup+Pin by the Midfield, picked up on the way south-east and
+    //    carried on to the bottom black goal. The piece stands at (-23.55, -23.55);
+    //    the simulator's robot runs about an inch to the right of where it thinks
+    //    it is by then, so it aims 1.6 in to the piece's left. Find the aim again on the field.
+    grabLoosePiece({-22.3, -22.4, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
+    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{2, -36}});  // through (2, -36): passes the red-and-blue Cup+Pin on the Midfield's bottom edge 3 in clear
 }
 
 // ============================================================================
@@ -247,12 +247,7 @@ const int autonCount = sizeof(autons) / sizeof(autons[0]);
 int selectedAuton = 0;
 
 void runAuton() {
-    // The same for every run: red unless a blue auton says otherwise, and the
-    // usual drive limits (Solo AWP raises them for itself).
-    static const double usualTopSpeed = TOP_SPEED, usualAccel = profile_max_accel;
-    blue = false;
-    TOP_SPEED = usualTopSpeed;
-    profile_max_accel = usualAccel;
+    blue = false;  // red unless a blue auton says otherwise
 
     // Hold so the robot stops dead at the end of each move instead of rolling on.
     stopChassis(pros::MotorBrake::hold);

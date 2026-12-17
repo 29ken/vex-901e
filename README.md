@@ -327,7 +327,6 @@ to tune at practice is in one block at the top, with its unit.
 | `grabWallStack(stack, nextLift, through)` | Takes a stack off a wall: runs in at 60 degrees off square, swings to 22 degrees off square facing the stack, pushes straight in until the rollers have it, then backs out round the same circle, tail first along the wall, until it is just past parallel to the wall and has room to turn. |
 | `scoreOnGoal(goal, liftHeight, through)` | Curves into a goal, lets go while pressing onto it, and sets the position from the goal. |
 | `backAway(inchesStraight, thenThrough)` | Backs straight off a goal, then a reverse path toward what comes next, lowering the lift once clear. |
-| `backOntoToggleAndFlip(robotCentreAtToggle, heading, through)` | Reverses onto a second toggle, flips it, and sets the position from the wall. |
 | `turnToFace(point)` | Turns on the spot to face a goal or piece (RW's `turnToPoint`). |
 | `stopAndHold()` | Stops dead and holds for a moment. |
 | `followPathThrough(points, backwards, stopAtEnd, topSpeed)` | One smooth curve through the points (RW's `followPath`). |
@@ -372,7 +371,7 @@ except Skills.
 | Red Left 4 | Left wall toggle | Toggle; preload, a wall stack and a loose Cup+Pin on the red goal; a wall stack on the black goal. Curved moves. Ends 13.65 to 13.7 s in the simulator. |
 | Red Left 5 | Left wall toggle | Toggle; preload, wall stack and corner Cup+Pin on the red goal; Midfield Cup+Pin and wall stack on the black goal. Ends 14.7 to 14.75 s in the simulator: 0.25 s to spare. |
 | Red Right 2 | Bottom wall toggle | Toggle; preload and the corner Cup+Pin on the red goal. |
-| Red Solo AWP | Left wall toggle | Both toggles and three goals for the Autonomous Win Point alone. Needs faster drive limits nobody has confirmed on the robot (set at the top of the route). Ends 14.4 to 14.5 s in the simulator. |
+| Red Solo AWP | Left wall toggle | Toggle; Red Left 4's first three deliveries (preload and a wall stack on the red goal, a wall stack on the left black goal), then the yellow Cup+Pin by the Midfield carried across to the bottom black goal. Yellow pieces only: nothing it places scores for blue. It is the Signature-event win point (7 pin halves on 3 goals) only if the partner flips the bottom toggle and puts its preload on the bottom red goal. Ends 13.8 s in the simulator. |
 | Skills | Left wall toggle | Red Left 3, then the bottom toggle. Only the start is planned. |
 | Cal: feedforward, Cal: drive log, Test: turn, Test: drive | Anywhere | Practice runs (above). |
 

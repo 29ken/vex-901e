@@ -13,11 +13,6 @@ namespace auton {
 // A "fraction" is a fraction of TOP_SPEED.
 // ============================================================================
 
-// The fastest a path is driven. RW's path follower needs the drive's
-// feedforward measured on the real robot ("Cal: feedforward") before this means
-// anything. Solo AWP raises it for its own run (routes.cpp).
-double TOP_SPEED = 45;
-
 // ---- grabLoosePiece: picking up a loose Cup+Pin without stopping ----
 // The rollers meet the piece 2.6 in before it is at the claw point and have to
 // pull it in faster than the robot arrives: their rims run at about 40 in/s with
@@ -54,7 +49,6 @@ constexpr double WALL_LINE_UP_BACK = 10;          // lines up on the run-in line
 constexpr double WALL_LINE_UP_SKIP_WITHIN = 4;    // already this close to the line-up point: leaves it out of the path
 constexpr double WALL_LINE_UP_FRACTION = 0.6;     // speed past the line-up point
 constexpr double WALL_SWING_START_FRACTION = 0.25;  // speed arriving where the swing starts
-constexpr double WALL_RUN_IN_TOP_SPEED = 45;      // the run-in's top speed (not raised with TOP_SPEED)
 constexpr double WALL_AIM_PAST = 1;               // aims this far past where the swing starts: the path follower stops about 1 in early
 constexpr double WALL_SWING_RADIUS = 5;           // the swing's radius, at the robot's centre. TODO: practice
 constexpr double WALL_SWING_VOLTS = 8;
@@ -69,14 +63,6 @@ constexpr double WALL_BACK_OUT_DEG = 100;         // backs out round the swing's
 // Fixed by the field and the robot's CAD:
 constexpr double STACK_FROM_WALL = 1.62;          // a wall stack's centre from the wall's face
 constexpr double BRACE_TIP_FROM_CENTRE_LINE = 5.77;  // a front brace's tip: the part of the frame that would touch the wall
-
-// ---- backOntoToggleAndFlip ----
-constexpr double TOGGLE_LINE_UP = 7;              // the reverse path ends this far in front of the toggle...
-constexpr double TOGGLE_LINE_UP_FRACTION = 0.45;  // ...at this fraction
-constexpr double TOGGLE_REVERSE_VOLTS = 9;        // the last straight reverse onto the wall
-constexpr double TOGGLE_PRESS_VOLTS = 4;          // the press onto the wall, held through the flip
-constexpr int TOGGLE_PRESS_MS = 40;               // pressing before the flapper starts
-constexpr double TOGGLE_SQUARE_WITHIN_DEG = 4;    // the position reset only happens if the robot is this square to the wall
 
 // ---- stopAndHold ----
 constexpr int HOLD_STILL_MS = 100;
@@ -400,7 +386,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through) {
     say("Wall stack: %.2f in from the line-up point (%.2f, %.2f)%s\n", fromLineUp, lineUp.x, lineUp.y, alreadyLinedUp ? "" : ", going through it");
     if (!alreadyLinedUp) through.push_back({lineUp.x, lineUp.y, WALL_LINE_UP_FRACTION});
     through.push_back({pastSwingStart.x, pastSwingStart.y, WALL_SWING_START_FRACTION});
-    followPathThrough(through, FORWARDS, STOP_AT_END, WALL_RUN_IN_TOP_SPEED);
+    followPathThrough(through, FORWARDS, STOP_AT_END);
     logStep("to the wall stack");
 
     // 2. Swing to face the stack, cut off just before the heading: the robot coasts the rest.
@@ -434,45 +420,6 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through) {
     curveCircle(forAlliance(backOutHeading), side * WALL_SWING_RADIUS, 900 /* ms at most */, KEEP_ROLLING, WALL_SWING_VOLTS);
     logStep("wall stack");
     say("Grab %s: %s\n", stack.name, sensorSawIt ? "sensor saw it" : "no sensor reading");
-}
-
-// ============================================================================
-// A second toggle
-// ============================================================================
-
-// The robot comes tail first: a reverse path through `through` to a point
-// TOGGLE_LINE_UP in front of the toggle, then straight on backwards onto the
-// wall with no stop and no turn, and it flips. `robotCentreAtToggle` and
-// `heading` are as in startAtToggle(). With its back flat on the wall the robot
-// also knows its distance from that wall, so that coordinate is reset.
-// The next move has to drive forward off the wall: a toggle only counts once no
-// robot touches it, and for the Autonomous Win Point the robot must not end
-// touching the wall.
-void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, std::vector<Waypoint> through) {
-    Pt lineUp = stepFrom(robotCentreAtToggle, heading, TOGGLE_LINE_UP);
-    through.push_back({lineUp.x, lineUp.y, TOGGLE_LINE_UP_FRACTION});
-    followPathThrough(through, BACKWARDS, KEEP_ROLLING);
-    logStep("to the toggle");
-
-    Pt intoWall = forAlliance(stepFrom(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
-    moveToPoint(intoWall.x, intoWall.y, -1, timeLimitMs(TOGGLE_LINE_UP), true, TOGGLE_REVERSE_VOLTS);
-    // The move can stop up to an inch short, so press the back onto the wall and
-    // keep a light press on through the flip: the flapper has to reach the
-    // toggle and its push must not walk the robot off the wall.
-    driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
-    pros::delay(TOGGLE_PRESS_MS);
-    flipToggle();
-    driveChassis(0, 0);
-
-    // Back flat on the wall: the robot's centre is ROBOT_BACK from it. Set that coordinate, keep the other.
-    if (degreesApart(getInertialHeading(), forAlliance(heading)) <= TOGGLE_SQUARE_WITHIN_DEG) {
-        Pt robot = robotOnRedSide();
-        bool onLeftOrRightWall = std::fabs(std::sin(heading * M_PI / 180)) > 0.7;
-        Pt corrected = forAlliance(onLeftOrRightWall ? Pt{robotCentreAtToggle.x, robot.y} : Pt{robot.x, robotCentreAtToggle.y});
-        say("Back on the wall: (%.2f, %.2f) -> (%.2f, %.2f)\n", x_pos, y_pos, corrected.x, corrected.y);
-        setPose(corrected.x, corrected.y, getInertialHeading());
-    }
-    logStep("toggle");
 }
 
 }  // namespace auton

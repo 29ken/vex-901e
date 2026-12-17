@@ -72,14 +72,14 @@ claw.
       while a program is running.
 - [ ] Not written yet (tell Claude if you want it before practice):
       - a brain-screen page that lists what is plugged into each port.
-- [ ] **Rules to confirm in the current game manual** (Claude's copy is
-      version 1.1 and marked obsolete):
+- [ ] **Rules to confirm in the current game manual** (v2.2 at
+      manuals.vex.com/v5; these two were last read in v1.1):
       - May a drive team member hold the loader up while the robot takes a
         piece? Match loading is designed around that.
       - The custom plastic limit. The CAD has 13 custom polycarbonate pieces;
         the old rule allows 12.
-      - The Autonomous Win Point conditions, including "neither robot
-        contacting the field perimeter" at the end.
+      The scoring and win-point rules were re-read in v2.2 on 2026-12-17: see
+      "What the pieces are worth" below.
 - [ ] **Fusion**: the front sleds are cut back flush with the drive channel and
       the official loader is placed in front of the robot ("Loader check").
       Neither edit is saved: save the document or undo them.
@@ -171,8 +171,7 @@ How the pieces fit together (and where the robot's weight comes in):
 - **The limits** (top speed, acceleration, cornering): how hard the routes may
   push. They come from the drive log: the real top speed, how fast the robot
   really speeds up, and whether the wheels slip. A heavier robot gets lower
-  limits. Most autons use 45 in/s and 100 in/s^2; the solo AWP needs 55 and
-  175, which no run on the robot has confirmed yet.
+  limits. Every auton uses 45 in/s and 100 in/s^2.
 - **The PIDs** (Turn PID, Move PID): corrections for what is left over. They
   make moves land where they should; they do not make the robot faster. Tune by hand
   (P, then D, then I).
@@ -257,11 +256,12 @@ Brain screen, middle button = Distance page.
       of the goal in front of it (21.54 in the CAD).
 - [ ] **Start position**: back of the robot on the wall at the toggle. The
       flapper must not touch the toggle at the start (<SG1>).
-- [ ] Which way up are the cups in the wall stacks and loose Cup+Pins (gray
-      half up or clear half up)? The scoring count assumes gray up.
+- [ ] Which way up are the cups? Game manual v2.2 has the wall stacks' cups
+      gray half up and the loose Cup+Pins' cups clear half up; the scoring
+      counts below assume that. Check on a set-up field.
 - [ ] How long does a real toggle flip take (run an auton's start and time it)?
       Paste into `FLIP_MS` in `src/sub/toggle.cpp` (600 is a guess; the
-      simulator uses it). The solo AWP route needs this.
+      simulator uses it).
 
 ## 6. Run the autons, slowest and simplest first
 
@@ -284,8 +284,9 @@ terminal (it prints each step's time and what the claw sensor saw).
       - Tight when it turns after backing out from a wall stack: `WALL_BACK_OUT_DEG`.
 - [ ] **Red Left 5** (5 pieces, sim: ends 14.7 to 14.75 s, so 0.25 s to
       spare). Same tuning as Red Left 4.
-- [ ] **Red Solo AWP** (sim: ends 14.4 to 14.5 s): last, after Red Left 5 works
-      and the drive log has confirmed the faster limits. See "Solo AWP" below.
+- [ ] **Red Solo AWP** (sim: ends 13.8 s): Red Left 4's first three
+      deliveries, then one more leg. Run it once Red Left 4 works. See "Solo
+      AWP" below.
 - [ ] Blue versions: the same routes turned 180 degrees. Check one.
 
 ## 7. Bring back
@@ -306,39 +307,59 @@ terminal (it prints each step's time and what the claw sensor saw).
 | Red/Blue Left 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 14.7 to 14.75 s (roller claw; 20 of 20 runs) |
 | Red/Blue Right 2 | bottom toggle, preload, corner Cup+Pin → bottom red goal | 2 placed, ends 8.4 s |
 | Skills | Red Left 3, then the bottom toggle | 16.7 s of 60; the rest isn't planned |
-| Red/Blue Solo AWP | preload, Midfield Cup+Pin → red goal; Midfield-edge Cup+Pin → left black goal; bottom-edge Cup+Pin carried into the bottom toggle (back-in), then → bottom black goal; wall stack → bottom black goal | 5 placed, ends 14.4 to 14.5 s at 55 in/s and 175 in/s² (roller claw; 20 of 20 runs) |
+| Red/Blue Solo AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin → bottom black goal | 4 placed, ends 13.8 s (roller claw; 20 of 20 runs) |
 | `Cal: feedforward`, `Cal: drive log` | set-up runs, not match autons | |
 
-"Placed" is pieces, not points: a Scored Pin is a visible pin half. Each black
-goal starts with a yellow pin; yellow halves count only when that quadrant's
-toggle is ours.
+### What the pieces are worth (game manual v2.2, read 2026-12-17)
+
+A pin half counts when it can be seen: not down inside a goal, and not inside
+the gray half of a cup (<SC3>). So a goal shows one half for every pin on it.
+A red half is ours anywhere. A yellow half is ours only where that quadrant's
+toggle is red. A blue half scores for blue, whoever put it there. Each black
+goal starts with a yellow pin on it.
+
+The win point (<SC8>): 6 halves and 2 goals with 2 or more at an ordinary
+event; 7 halves and 3 goals with 2 or more at an event that qualifies for
+Worlds (Signature events, region championships). Neither robot may end
+touching the wall, and a toggle a robot is touching doesn't count.
+
+| Auton on its own | Halves for us | Goals with 2+ | Win point |
+|---|---|---|---|
+| Left 4 | 5 | 2 | no |
+| Left 5 | 6 | 2 | ordinary events (partner only has to leave the wall) |
+| Solo AWP, partner does nothing | 4 | 2 | no |
+| Solo AWP, partner flips the bottom toggle | 6 | 3 | ordinary events |
+| Solo AWP, partner flips the bottom toggle and puts its preload on the bottom red goal | 7 | 3 | Signature events |
+
+The Cup+Pins on the Midfield's edges have red and blue pins. On a goal the
+blue half shows through the cup's clear half and scores 5 for blue, so no
+route takes them. The Solo AWP route before 2026-12-17 took two of them: it
+came to 5 halves on 2 goals (no win point) and gave blue 10 points.
+
+The older manual (v2.0) did not say a half inside a goal is hidden; v2.2 does.
+Check the sentence in <SC3> on the live manual before a Signature event.
 
 ## Not done yet
 
-- [ ] **Solo AWP** (Worlds-qualifying: 7 halves, 3 goals with 2+, neither robot
-      on the wall). Ends 14.4 to 14.5 s in the simulator, 20 of 20 runs.
-      - **Partner**: it must start on the LEFT half of the bottom toggle and
-        roll forward off the wall during autonomous (a partner that never
-        moves loses the win point). This robot backs onto the right half and
-        passes 1.5 in from where the partner would be after rolling 4 in.
-      - **Drive limits**: the route sets `TOP_SPEED = 55` and
-        `profile_max_accel = 175` at its top (`redSoloAwp`). At 52 in/s and 150 in/s^2 it ends at 15.1 s; at 45 and
-        100, over 16 s. If the drive log shows the robot can't hold them,
-        lower them and expect the route to run long.
-      - **Hairpin pickup** (the bottom-edge Cup+Pin, picked up heading north
-        before reversing into the toggle): the least forgiving grab. Re-find
-        its aim point on the field.
-      - **Option to try: drive straight at that piece**, stop, turn on the
-        spot to face north, then reverse into the toggle. In the simulator it
-        takes the same time and the pickup is far more forgiving, but the
-        robot stopped 2.6 in short of the wall, so the flip did not count.
-        Test on the robot whether pressing back until the wheels stall puts
-        it on the wall every time; if so, tell Claude to switch to it.
-      - **Back-in at the bottom toggle**: the robot should end pressed square
-        on the wall and hold a light press through the flip ("Back on the
-        wall" in the terminal).
-      - **If the partner can flip the bottom toggle itself**, tell Claude:
-        this robot can then skip it, which is the biggest single saving left.
+- [ ] **Solo AWP** (ends 13.8 s in the simulator, 20 of 20 runs, at the
+      usual 45 in/s).
+      - **Partner**: it has to flip the bottom toggle to our colour, put its
+        preload on the bottom red goal, and end off the wall and off the
+        toggle. With only the toggle it is 6 halves: the ordinary win point.
+        It must keep away from the bottom black goal: this robot arrives
+        there from the north-west at about 13 s.
+      - **No spare**: 7 halves is exactly what a Signature event asks for. A
+        fifth yellow piece does not fit in 15 s (tried at 55 in/s: the fourth
+        lands at 12.75 s and a wall stack takes 3 s).
+      - **The last leg is 100 in with no position fix.** In the simulator the
+        robot reaches the bottom black goal believing it is about 2 in
+        further on than it is, starts letting go 1.3 to 2.4 in early, and the
+        press onto the goal carries the piece in. On the field, watch whether
+        the piece lands; if it drops short, tell Claude.
+      - **The Midfield pickup's aim** is 1.6 in to the piece's left, tuned in
+        the simulator. Find it again on the field.
+      - **Preload**: either way up counts. Yellow half up is worth 10, red
+        half up 5.
 - [x] **Red Left 5 under 15 s** in the simulator (ends 14.7 to 14.75 s). The
       margin is 0.25 s and depends on the real lift, claw and toggle times.
 - [ ] **Goal-seat reset** (new, never run on the robot): every score presses
@@ -360,9 +381,13 @@ toggle is ours.
 
 ## Known limits
 
-- **The solo AWP has no slack.** Five deliveries and two toggles fill the 15 s:
-  it fits only at drive limits the robot has not shown yet, and with guessed
-  times for the toggle flip (0.6 s), the claw (0.15 s) and the lift.
+- **The yellow Cup+Pin by the Midfield stands on the Midfield's corner.**
+  Picking it up puts the robot's nose up to 4.7 in inside the Midfield for
+  under a second (Left 4, Left 5 and Solo AWP). That is allowed, but <SG8>
+  gives no protection there if an opponent is doing the same.
+- **The solo AWP depends on the partner.** This robot's four pieces come to 6
+  halves; the seventh is the partner's preload, and two of this robot's six
+  only count if the partner has flipped the bottom toggle.
 - **A goal's base reaches 3.22 in from its centre on the diagonals**, 2.81 to
   its flats. The wall-stack numbers for the 4, 5 and Solo AWP routes are
   worked out with 3.22; the older routes' moves use 2.81.
