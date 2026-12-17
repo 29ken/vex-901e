@@ -43,16 +43,18 @@ constexpr double LIFT_DOWN_AFTER_BACKING = 2;  // the open claw is clear of the 
 // The robot runs in at an angle, swings to face the stack, and pushes straight in.
 constexpr double WALL_RUN_IN_DEG = 60;            // the run-in's angle off square to the wall
 constexpr double WALL_GRAB_DEG = 22;              // the robot's angle off square when it has the stack (17 to 27 works on paper)
-constexpr double WALL_AIM_TOWARD_ROBOT_SIDE = 1.2;  // aims this far along the wall from the stack's centre, toward the side the robot
-                                                  // comes from: in the simulator the swing ends that far wide. Change it if the
-                                                  // stack ends off-centre the same way every time. TODO: practice
 constexpr double WALL_LINE_UP_BACK = 10;          // lines up on the run-in line this far before the swing starts
 constexpr double WALL_LINE_UP_SKIP_WITHIN = 4;    // already this close to the line-up point: leaves it out of the path
 constexpr double WALL_LINE_UP_FRACTION = 0.6;     // speed past the line-up point
 constexpr double WALL_SWING_START_FRACTION = 0.25;  // speed arriving where the swing starts
-constexpr double WALL_AIM_PAST = 1;               // aims this far past where the swing starts: the path follower stops about 1 in early
+// A robot that curves in to the run-in without stopping (Solo AWP) doesn't end on it. In the simulator:
+constexpr double WALL_CURVING_IN_STOPS_SHORT = 1;   // the path follower stops this far before the path's end, so the path runs that far on
+constexpr double WALL_CURVING_IN_ENDS_WIDE = 1.2;   // and the swing ends this far along the wall, toward where the robot came from. Change it
+                                                    // if that route's stacks end off-centre the same way every time. TODO: practice
+constexpr double WALL_LINED_UP_WITHIN_DEG = 10;     // stopped and facing within this of the run-in's heading counts as lined up: neither correction
 constexpr double WALL_SWING_RADIUS = 5;           // the swing's radius, at the robot's centre. TODO: practice
 constexpr double WALL_SWING_VOLTS = 8;
+constexpr int WALL_SQUARE_UP_MS = 300;            // lined up only: time limit for the turn on the spot that squares up to WALL_GRAB_DEG after the swing
 constexpr double WALL_BACK_OUT_VOLTS = 12;
 constexpr double WALL_BACK_OUT_TO_TOGGLE_CUT_DEG = 10;  // a back-out that a toggle follows is cut off this far early and coasts the rest,
                                                   // so it ends parallel to the wall and not still turning
@@ -375,9 +377,17 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
 //  3. It pushes straight in, gently, until the stack is in the rollers' grip
 //     (stackAheadAtGrab()). They pull it out of the row.
 //  4. It backs out on round the same circle until it has room to turn (below).
-// It's a squeeze. In the simulator the tail passes the goal 0.6 to 1.7 in clear
-// on the way in, and the brace nearest the wall ends 0.3 in into where the
-// flanking cup stands (it nudges it).
+// Two ways to arrive (the function tells which by how the robot is facing):
+//  - Lined up (Left 4, Left 5): the route stops the robot at the line-up point,
+//    WALL_LINE_UP_BACK before the swing, facing down the run-in. It drives the
+//    run-in straight, swings, and squares up to the grab heading with a short
+//    turn on the spot. In the simulator the tail passes the goal 1.3 to 1.7 in
+//    clear and the stack ends within 0.6 in of the claw's centre line.
+//  - Curving in (Solo AWP, which has no time to stop): the robot bends onto the
+//    run-in from wherever it was. Faster, but the tail passes the goal as little
+//    as 0.3 in clear, and it needs the two WALL_CURVING_IN corrections above.
+// Either way the brace nearest the wall ends 0.3 in into where the flanking cup
+// stands (it nudges it).
 // More square takes room from the goal (0.15 in a degree); under 17 degrees the
 // rollers would reach the wall before the brace, and past 27 the brace reaches
 // the wall before the rollers reach the stack.
@@ -430,29 +440,33 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     double runInHeading = facingWall - side * WALL_RUN_IN_DEG;
     double grabHeading = facingWall - side * WALL_GRAB_DEG;
     double towardWall = side * 90;  // added to the robot's heading: the direction of its wall side
+    // Stopped and facing down the run-in, the robot drives it straight and ends on it. Curving in, it needs the two corrections.
+    bool linedUp = through.empty() && degreesApart(getInertialHeading(), forAlliance(runInHeading)) <= WALL_LINED_UP_WITHIN_DEG;
 
     // The points, worked back from the stack.
-    Pt aim = stepFrom(stack, facingWall + side * 90, WALL_AIM_TOWARD_ROBOT_SIDE);
+    Pt aim = linedUp ? stack : stepFrom(stack, facingWall + side * 90, WALL_CURVING_IN_ENDS_WIDE);
     Pt swingEnd = stepFrom(aim, grabHeading, -(stackAheadAtGrab() + WALL_PUSH));
     Pt swingCentre = stepFrom(swingEnd, grabHeading + towardWall, WALL_SWING_RADIUS);
     Pt swingStart = stepFrom(swingCentre, runInHeading + towardWall, -WALL_SWING_RADIUS);
     Pt lineUp = stepFrom(swingStart, runInHeading, -WALL_LINE_UP_BACK);
-    Pt pastSwingStart = stepFrom(swingStart, runInHeading, WALL_AIM_PAST);
+    Pt runInEnd = linedUp ? swingStart : stepFrom(swingStart, runInHeading, WALL_CURVING_IN_STOPS_SHORT);
 
     liftTo(LIFT_GRAB);
     clawGrab();  // rollers pulling in from here on: the stack only has to meet them
 
     // 1. Run in: through the line-up point and down the run-in line to where the swing starts.
     double fromLineUp = distanceTo(forAlliance(lineUp));
-    bool alreadyLinedUp = fromLineUp <= WALL_LINE_UP_SKIP_WITHIN;
-    say("Wall stack: %.2f in from the line-up point (%.2f, %.2f)%s\n", fromLineUp, lineUp.x, lineUp.y, alreadyLinedUp ? "" : ", going through it");
+    bool alreadyLinedUp = fromLineUp <= WALL_LINE_UP_SKIP_WITHIN;  // at the line-up point already
+    say("Wall stack: %.2f in from the line-up point (%.2f, %.2f)%s\n", fromLineUp, lineUp.x, lineUp.y, linedUp ? ", lined up" : alreadyLinedUp ? ", curving in" : ", curving in through it");
     if (!alreadyLinedUp) through.push_back({lineUp.x, lineUp.y, WALL_LINE_UP_FRACTION});
-    through.push_back({pastSwingStart.x, pastSwingStart.y, WALL_SWING_START_FRACTION});
+    through.push_back({runInEnd.x, runInEnd.y, WALL_SWING_START_FRACTION});
     followPathThrough(through, FORWARDS, STOP_AT_END);
     logStep("to the wall stack");
 
-    // 2. Swing to face the stack, cut off just before the heading: the robot coasts the rest.
+    // 2. Swing to face the stack, cut off just before the heading: the robot coasts the rest,
+    //    and a few degrees more. Lined up, there is time to turn those back.
     curveUntilHeading(grabHeading, side * WALL_SWING_RADIUS, WALL_SWING_VOLTS, WALL_SWING_CLOSE_ENOUGH_DEG, 0);
+    if (linedUp) turnToAngle(forAlliance(grabHeading), WALL_SQUARE_UP_MS);
     driveChassis(0, 0);
     logStep("swung to face it");
 

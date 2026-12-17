@@ -79,8 +79,13 @@ matters. Each is a number in the code; measure it and change it.
       robot 22 degrees off square with that brace's tip on the wall and the
       stack between the rollers. Do the rollers take it? What happens to the
       cup beside it (the brace ends 0.3 in into where it stands)?
-      - Stack off-centre the same way every run: `WALL_AIM_TOWARD_ROBOT_SIDE`
-        (1.2, tuned to the simulator).
+      - Left 4 and Left 5 stop at the line-up point and turn to face down the
+        run-in first, so they drive it straight. Stack off-centre the same way
+        every run there: move that route's line-up point, or the angle it
+        turns to (210 or 330), in `routes.cpp`.
+      - Solo AWP has no time to stop and curves in. Stack off-centre the same
+        way every run there: `WALL_CURVING_IN_ENDS_WIDE` (1.2, tuned to the
+        simulator).
       - Stops short of the stack, or presses on the wall and slides: `WALL_PUSH_STOP_SHORT`.
 - [ ] **Backing out from a wall stack.** The robot can't turn on the spot
       between the wall and the goal: the gap is 19.94 in and the robot sweeps
@@ -315,24 +320,30 @@ terminal (it prints each step's time and what the claw sensor saw).
       12.4 s). Straight moves with turns: the easiest check that calibration is
       good. Does the claw land on the goal (`CLAW_REACH`, 6.25)? Does the piece drop
       and the robot clear the goal backing off (`BACK_OFF`)?
-- [ ] **Red Left 4** (4 pieces, sim: ends 10.8 to 10.9 s). Curved, with two wall
-      stacks. First with `TOP_SPEED` lowered from 57 to about 25 in
+- [ ] **Red Left 4** (4 pieces, sim: ends 12.35 s). Straight legs with stops,
+      and two wall stacks: it has time to spare and spends it on accuracy.
+      Its weak spot is the second wall stack, 46 in from the last goal the
+      robot sat on: each degree the robot is placed off at the start moves it
+      0.8 in there (in the simulator 1 degree still scores all 4 and passes
+      the black goal 0.2 in clear; 2 degrees touches that goal). Place it
+      square. First with `TOP_SPEED` lowered from 57 to about 25 in
       `src/auton/auton.hpp`. Then raise it in steps until grabs stop landing every
       time, and back off one step.
       - Loose piece missed the same way every run: move that grab's aim point
         in `routes.cpp` (the comment beside it says where the piece really stands).
       - Scattered: that path is too fast; lower the speed number on its points.
-      - Wall stack off-centre the same way every run: `WALL_AIM_TOWARD_ROBOT_SIDE`.
+      - Wall stack off-centre the same way every run: the line-up point before
+        it in `routes.cpp`, or the angle the robot turns to there (210 or 330).
       - The swing ends too near or too far from the stack: `WALL_SWING_RADIUS`.
       - Tight when it turns after backing out from a wall stack: `BACK_OUT_TO_TURN`.
-- [ ] **Red Left 5** (5 pieces, sim: ends 12.4 to 12.45 s). Same tuning as
-      Red Left 4. After the corner Cup+Pin it backs only 7 in off the red
+- [ ] **Red Left 5** (5 pieces, sim: ends 14.0 s). Same tuning as
+      Red Left 4. Both its wall stacks come straight after a goal, so a robot
+      placed 2 degrees off at the start still scores all 5 in the simulator.
+      After the corner Cup+Pin it backs only 8 in off the red
       goal, turns sharply and drives straight at the Midfield Cup+Pin, so it
       stays out of the bottom quadrant, where the partner works: the frame
-      goes at most 5.9 in over the line before the pickup and 7.7 in in the
+      goes at most 5.8 in over the line before the pickup and 7.6 in in the
       turn after it (the older loop went 30.5 in over). Watch at the field:
-      - the turn off the red goal: `backAway(7)` stops about 8 in back in the
-        simulator. At exactly 7 the turn has about 0.5 in to spare;
       - the stop after the pickup, from about 40 in/s with a piece in the claw.
 - [ ] **Red Solo AWP** (5 pieces and both toggles, sim: ends 14.7 to 14.8 s).
       Red Left 4's first three deliveries, then the bottom black goal and the
@@ -353,8 +364,8 @@ terminal (it prints each step's time and what the claw sensor saw).
 | Auton | Pieces placed | Sim result |
 |---|---|---|
 | Red/Blue Left 3 | preload, corner Cup+Pin → red goal; Midfield Cup+Pin → black goal | 3 placed, ends 12.4 s |
-| Red/Blue Left 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 10.8 to 10.9 s (20 of 20 runs, red and blue) |
-| Red/Blue Left 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 12.4 to 12.45 s (20 of 20 runs, red and blue) |
+| Red/Blue Left 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 12.35 s (20 of 20 runs, red and blue) |
+| Red/Blue Left 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 14.0 s (20 of 20 runs, red and blue) |
 | Red/Blue Right 2 | bottom toggle, preload, corner Cup+Pin → bottom red goal | 2 placed, ends 8.4 s |
 | Skills | Red Left 3, then the bottom toggle | 16.7 s of 60; the rest isn't planned |
 | Red/Blue Solo AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin, bottom wall stack → bottom black goal; bottom toggle | 5 placed and both toggles, ends 14.7 to 14.8 s (20 of 20 runs, red and blue) |
@@ -408,8 +419,13 @@ Check the sentence in <SC3> on the live manual before a Signature event.
         if the partner has already flipped the bottom toggle?
       - **Preload**: either way up counts. Yellow half up is worth 10, red
         half up 5.
-- [x] **Red Left 5 under 15 s** in the simulator (ends 12.4 to 12.45 s at
-      57 in/s; 14.7 to 14.75 s at 45 in/s by the older route).
+- [x] **Red Left 5 under 15 s** in the simulator (ends 14.0 s at 57 in/s,
+      stopping to line up before each wall stack; 15.2 s at 45 in/s and
+      100 in/s^2, so it needs most of the assumed drive pace).
+- [x] **Left 4 and Left 5 clear of the goals** (2026-12-17): the frame passed
+      the red goal's base 0.3 in clear at 2.4 s and brushed a goal once in
+      each route. Now no pass is closer than 0.8 in (Left 4) or 0.95 in
+      (Left 5), measured to the corners of the goal's base, in 20 runs each.
 - [x] **Red Left 5 out of the partner's quadrant** (2026-12-17): see section 6.
 - [ ] **Goal-seat reset** (new, never run on the robot): every score presses
       lightly onto the goal while the claw opens, then sets the robot's
