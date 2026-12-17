@@ -49,6 +49,10 @@ matters. Each is a number in the code; measure it and change it.
       fouls with the lift up. The lift should hold its height during a flip
       (its own two motors hold it; the ratchet motor only spins the flaps
       that way), but that has never been run.
+      With the simulator's wall set to grip instead of slide, the robot ends
+      the flip 0.5 to 1.2 in to the left of its spot (6 runs, all 5 pieces
+      still scored). If the real robot does the same, move the spot:
+      `BOTTOM_TOGGLE_RIGHT_HALF` in `src/auton/auton.hpp`.
 - [ ] **The simulator's walls and brakes** are simple models. The backing onto
       the toggle, the wall-stack pushes and every stop depend on them.
 
