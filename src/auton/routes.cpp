@@ -93,13 +93,12 @@ void redLeft5() {
     //    wall (the robot is 12.3 in wide and the lane 19.9), then left to the piece.
     grabLoosePiece(YELLOW_BY_CORNER, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-58.5, -26}});
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-42, -48}, {-36, -41}, {-37, -35}});
-    // The Midfield Cup+Pin stands at (-23.55, -23.55), right on the line between our
-    // quadrant and the bottom one, where the partner works. So no loop round through
-    // the bottom quadrant: back off only as far as it takes to turn, turn sharply, and
-    // go straight at the piece. In the simulator the frame goes at most 5.6 in over
-    // that line before the pickup, and 7.7 in while it turns after it (the old loop: 31 in).
-    // It aims 0.9 in to the piece's left, our side: in the simulator the piece meets
-    // the rollers 0.4 to 0.6 in right of centre. Find the aim again on the field.
+    // The Midfield Cup+Pin stands at (-23.55, -23.55), on the line between our quadrant
+    // and the bottom one, where the partner works. So: back off only as far as it takes
+    // to turn, turn sharply, and go straight at the piece. In the simulator the frame
+    // goes at most 5.9 in over that line before the pickup and 7.7 in while it turns
+    // after it (reversing round through the bottom quadrant took it 30.5 in over).
+    // It aims 0.9 in to the piece's left, our side. Find the aim again on the field.
     Pt midfieldAim{-24.0, -22.8, "yellow Cup+Pin by the Midfield"};
     backAway(7);               // straight back off the goal. It stops about 8 in back, 13.9 in from the goal's centre: a turn on the spot needs 12.5
     stopAndHold();
@@ -166,12 +165,12 @@ void redSoloAwp() {
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL, {{-50.1, 3.8}});
     turnToFace(BLACK_GOAL_LEFT);
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
-    backAway(8);
+    backAway(8);  // 8 in back: a turn there clears the goal by 2.6 in and the wall by 1.9
     stopAndHold();
     turnToFace(YELLOW_BY_MIDFIELD);
 
     // 4. Yellow Cup+Pin by the Midfield, picked up rolling, onto the bottom black goal from the west.
-    //    The piece stands at (-23.55, -23.55); aimed 0.7 in short of it, the simulator's robot meets it dead centre.
+    //    The piece stands at (-23.55, -23.55); aimed 0.7 in north-east of it, the simulator's robot meets it dead centre.
     grabLoosePiece({-23.0, -23.1, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
     scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{-6, -44}, {10, -50.7}});
     backAway(4, {{9.1, -50.9}});   // ends where the run-in to the wall stack starts
