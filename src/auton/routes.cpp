@@ -31,7 +31,7 @@ void none() {}
 //   2. wall stack by the red goal       -> red goal
 //   3. wall stack by the black goal     -> black goal
 //   4. yellow Cup+Pin by the Midfield   -> red goal
-// Simulator, 20 runs: all 4 on their goals, ends 10.6 to 10.7 s at 57 in/s (13.65 to 13.7 s at 45).
+// Simulator, 20 runs: all 4 on their goals, ends 10.8 to 10.9 s at 57 in/s (13.65 to 13.7 s at 45).
 // ============================================================================
 void redLeft4() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
@@ -62,6 +62,7 @@ void redLeft4() {
     //    it thinks it is, so it aims 1 in to the piece's left. Find the aim again on the field.
     grabLoosePiece({-22.8, -22.9, "yellow Cup+Pin by the Midfield"}, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + 2 * LIFT_PER_PIECE, {{-25.5, -33.5}, {-31.8, -37.2}, {-37.8, -34.8}});
+    backAway(2);  // the open claw clear of the piece it left
 }
 
 // ============================================================================

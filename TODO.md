@@ -11,8 +11,46 @@ runs to be off, and tune from there.
 
 Red Left 4, Red Left 5 and Red Solo AWP were re-done for the roller claw from
 the CAD ("V4 Roller Claw (draft from photos)") and the official field CAD. The
-other routes and everything below this section still describe the old clamping
-claw.
+other routes (Left 3, Right 2, Skills) are still the old clamping claw's: in the
+roller-claw simulator they only score the preload.
+
+### What the routes assume (none of it measured on our robot yet)
+
+Solo AWP ends 14.7 to 14.8 s of the 15 in the simulator, so every one of these
+matters. Each is a number in the code; measure it and change it.
+
+- [ ] **Drive pace: 57 in/s top speed, 150 in/s^2.** Read off 11111Y's match
+      video (their robot cruises at about 55 to 60 in/s), on Ken's word that
+      ours can match it or come close. `TOP_SPEED` in `src/auton/auton.hpp`,
+      `profile_max_accel` in `src/rw-config.cpp`. The simulator's drive is not
+      fitted to our robot: that needs `Cal: feedforward` and `Cal: drive log`
+      (section 2). The drive's free speed is 64.9 in/s.
+- [ ] **A toggle flip: 0.5 s** (`FLIP_MS` in `src/sub/toggle.cpp`). Worked
+      out, not timed: the 200 rpm ratchet motor turns the flaps at a third of
+      its speed, half a turn of the flaps is one flip, so 0.45 s, plus
+      starting up.
+- [ ] **Letting go of a piece: 0.15 s** (`CLAW_LET_GO_MS`). 11111Y's robot
+      sits on a goal for 0.15 to 0.2 s.
+- [ ] **Pulling a wall stack in: 0.10 s after the push** (`CLAW_PULL_IN_MS`).
+      With the push the robot is at the wall about 0.3 s; 11111Y's is still
+      there for 0.2 to 0.33 s.
+- [ ] **Picking a loose piece up at 45 in/s** (`GRAB_SPEED` in
+      `src/auton/moves.cpp`). 11111Y's robot takes one at about 55. Our
+      rollers' rims move at about 40 in/s with no load, so this is not known
+      to work. At 30 in/s Solo AWP ends about 0.1 s later.
+- [ ] **Lift speed: 1100 degrees a second** (`LIFT_SPEED_DPS`), a rough figure.
+- [ ] **The second toggle** (Solo AWP): the robot backs onto the bottom wall
+      with the last wall stack in the claw and the lift at the third-piece
+      height, and flips with its centre 6 in right of the field's centre line.
+      In the simulator it reaches the wall about 5 degrees off square and the
+      press flattens it within 0.2 s, while the flaps are already turning.
+      Not known: whether the flaps reach the toggle from there, whether they
+      flip it while the robot is still squaring up, and whether anything
+      fouls with the lift up. The lift should hold its height during a flip
+      (its own two motors hold it; the ratchet motor only spins the flaps
+      that way), but that has never been run.
+- [ ] **The simulator's walls and brakes** are simple models. The backing onto
+      the toggle, the wall-stack pushes and every stop depend on them.
 
 - [ ] **The claw's code is still the old piston's.** `src/sub/claw.cpp` has to
       drive the roller motor before any of this runs on the robot: tell Claude
@@ -27,8 +65,8 @@ claw.
       and measure.
 - [ ] **How far off centre the rollers still take a piece.** The routes assume
       a sure catch within 1.2 in either side and likely to 2.0.
-- [ ] **How fast it can drive through a loose piece** (`GRAB_SPEED`, 18 in/s) and
-      how long the rollers need to pull a wall stack in (`CLAW_PULL_IN_MS`).
+- [ ] **How fast it can drive through a loose piece** (`GRAB_SPEED`, 45 in/s) and
+      how long the rollers need to pull a wall stack in (`CLAW_PULL_IN_MS`, 100).
 - [ ] **Wall stacks.** The robot can't square up to the wall any more: the
       wheels stick out 1.28 in past the frame, and the cups either side of the
       stack are in the way of the frame. It runs in at 60 degrees off square,
@@ -44,17 +82,17 @@ claw.
       between the wall and the goal: the gap is 19.94 in and the robot sweeps
       18.50 in (front corners 9.25 in from the turning centre), 1.44 in to
       spare in all. So it reverses round the circle it swung in on, tail first
-      along the wall, until it is 100 degrees off square (`WALL_BACK_OUT_DEG`):
-      6.8 in of travel, ending about 12.2 in from the wall and 8.5 in along it
-      from the stack, where a turn clears the goal by 1.4 in and the wall by
-      2.9 on paper (1.0 to 1.6 and 2.8 to 3.2 in the simulator). On the way
-      round the nose's far corner passes the goal about 1.3 in clear (1.1 in
-      the simulator). Watch the first runs from above.
-      - Touches the goal as it turns: raise `WALL_BACK_OUT_DEG` (105 gives 1.7 in).
+      along the wall, until it is 125 degrees off square (`BACK_OUT_TO_TURN`
+      in `src/auton/auton.hpp`): 9.0 in of travel, ending about 11.4 in from
+      the wall and 10.5 in along it from the stack, nearly facing the goal,
+      where a turn clears the goal by 3.3 in and the wall by 2.1 on paper.
+      100 degrees is the least that leaves room to turn. Watch the first runs
+      from above.
+      - Touches the wall as it turns: lower `BACK_OUT_TO_TURN` toward 100.
       - The brace nearest the wall pushes the cup beside the stack about 1.5 in
         along the wall on the way out. Does the cup get in the way?
-      - The tightest part is the way in: the tail passes the goal 0.6 to 1.7 in
-        clear in the simulator.
+      - The tightest part is the way in: in the simulator the frame passes the
+        goal 0.2 in clear at the least in Left 4 and Left 5, 0.7 in Solo AWP.
 - [ ] **Does the claw open wide with the lift down?** In the CAD the lowest
       wheels would touch the front braces.
 
@@ -171,7 +209,8 @@ How the pieces fit together (and where the robot's weight comes in):
 - **The limits** (top speed, acceleration, cornering): how hard the routes may
   push. They come from the drive log: the real top speed, how fast the robot
   really speeds up, and whether the wheels slip. A heavier robot gets lower
-  limits. Every auton uses 45 in/s and 100 in/s^2.
+  limits. Every auton uses 57 in/s and 150 in/s^2, taken from 11111Y's video
+  until our own drive log says what this robot can do.
 - **The PIDs** (Turn PID, Move PID): corrections for what is left over. They
   make moves land where they should; they do not make the robot faster. Tune by hand
   (P, then D, then I).
@@ -260,8 +299,8 @@ Brain screen, middle button = Distance page.
       gray half up and the loose Cup+Pins' cups clear half up; the scoring
       counts below assume that. Check on a set-up field.
 - [ ] How long does a real toggle flip take (run an auton's start and time it)?
-      Paste into `FLIP_MS` in `src/sub/toggle.cpp` (600 is a guess; the
-      simulator uses it).
+      Paste into `FLIP_MS` in `src/sub/toggle.cpp` (500, worked out from the
+      motor's speed; the simulator uses it).
 
 ## 6. Run the autons, slowest and simplest first
 
@@ -272,21 +311,21 @@ terminal (it prints each step's time and what the claw sensor saw).
       12.4 s). Straight moves with turns: the easiest check that calibration is
       good. Does the claw land on the goal (`CLAW_REACH`, 6.25)? Does the piece drop
       and the robot clear the goal backing off (`BACK_OFF`)?
-- [ ] **Red Left 4** (4 pieces, sim: ends 13.65 to 13.7 s). Curved, with two wall
-      stacks. First with `TOP_SPEED` lowered from 45 to about 25 in
-      `src/auton/moves.cpp`. Then raise it in steps until grabs stop landing every
+- [ ] **Red Left 4** (4 pieces, sim: ends 10.8 to 10.9 s). Curved, with two wall
+      stacks. First with `TOP_SPEED` lowered from 57 to about 25 in
+      `src/auton/auton.hpp`. Then raise it in steps until grabs stop landing every
       time, and back off one step.
       - Loose piece missed the same way every run: move that grab's aim point
         in `routes.cpp` (the comment beside it says where the piece really stands).
       - Scattered: that path is too fast; lower the speed number on its points.
       - Wall stack off-centre the same way every run: `WALL_AIM_TOWARD_ROBOT_SIDE`.
       - The swing ends too near or too far from the stack: `WALL_SWING_RADIUS`.
-      - Tight when it turns after backing out from a wall stack: `WALL_BACK_OUT_DEG`.
+      - Tight when it turns after backing out from a wall stack: `BACK_OUT_TO_TURN`.
 - [ ] **Red Left 5** (5 pieces, sim: ends 14.7 to 14.75 s, so 0.25 s to
       spare). Same tuning as Red Left 4.
-- [ ] **Red Solo AWP** (sim: ends 13.8 s): Red Left 4's first three
-      deliveries, then one more leg. Run it once Red Left 4 works. See "Solo
-      AWP" below.
+- [ ] **Red Solo AWP** (5 pieces and both toggles, sim: ends 14.7 to 14.8 s).
+      Red Left 4's first three deliveries, then the bottom black goal and the
+      bottom toggle. Run it once Red Left 4 works. See "Solo AWP" below.
 - [ ] Blue versions: the same routes turned 180 degrees. Check one.
 
 ## 7. Bring back
@@ -303,11 +342,11 @@ terminal (it prints each step's time and what the claw sensor saw).
 | Auton | Pieces placed | Sim result |
 |---|---|---|
 | Red/Blue Left 3 | preload, corner Cup+Pin → red goal; Midfield Cup+Pin → black goal | 3 placed, ends 12.4 s |
-| Red/Blue Left 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 13.65 to 13.7 s (roller claw; 20 of 20 runs) |
+| Red/Blue Left 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 10.8 to 10.9 s (20 of 20 runs, red and blue) |
 | Red/Blue Left 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 14.7 to 14.75 s (roller claw; 20 of 20 runs) |
 | Red/Blue Right 2 | bottom toggle, preload, corner Cup+Pin → bottom red goal | 2 placed, ends 8.4 s |
 | Skills | Red Left 3, then the bottom toggle | 16.7 s of 60; the rest isn't planned |
-| Red/Blue Solo AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin → bottom black goal | 4 placed, ends 13.8 s (roller claw; 20 of 20 runs) |
+| Red/Blue Solo AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin, bottom wall stack → bottom black goal; bottom toggle | 5 placed and both toggles, ends 14.7 to 14.8 s (20 of 20 runs, red and blue) |
 | `Cal: feedforward`, `Cal: drive log` | set-up runs, not match autons | |
 
 ### What the pieces are worth (game manual v2.2, read 2026-12-17)
@@ -327,9 +366,12 @@ touching the wall, and a toggle a robot is touching doesn't count.
 |---|---|---|---|
 | Left 4 | 5 | 2 | no |
 | Left 5 | 6 | 2 | ordinary events (partner only has to leave the wall) |
-| Solo AWP, partner does nothing | 4 | 2 | no |
-| Solo AWP, partner flips the bottom toggle | 6 | 3 | ordinary events |
-| Solo AWP, partner flips the bottom toggle and puts its preload on the bottom red goal | 7 | 3 | Signature events |
+| Solo AWP, partner only stays off the wall | 7 | 3 | Signature events |
+
+Solo AWP's 7: red goal 2 (preload, wall stack), left black goal 2 (its
+starting pin, wall stack), bottom black goal 3 (its starting pin, Cup+Pin,
+wall stack). It flips both toggles itself. 11111Y's robot was given the win
+point for the same pieces in the same order (their match of 2026-12-08).
 
 The Cup+Pins on the Midfield's edges have red and blue pins. On a goal the
 blue half shows through the cup's clear half and scores 5 for blue, so no
@@ -341,23 +383,18 @@ Check the sentence in <SC3> on the live manual before a Signature event.
 
 ## Not done yet
 
-- [ ] **Solo AWP** (ends 13.8 s in the simulator, 20 of 20 runs, at the
-      usual 45 in/s).
-      - **Partner**: it has to flip the bottom toggle to our colour, put its
-        preload on the bottom red goal, and end off the wall and off the
-        toggle. With only the toggle it is 6 halves: the ordinary win point.
-        It must keep away from the bottom black goal: this robot arrives
-        there from the north-west at about 13 s.
-      - **No spare**: 7 halves is exactly what a Signature event asks for. A
-        fifth yellow piece does not fit in 15 s (tried at 55 in/s: the fourth
-        lands at 12.75 s and a wall stack takes 3 s).
-      - **The last leg is 100 in with no position fix.** In the simulator the
-        robot reaches the bottom black goal believing it is about 2 in
-        further on than it is, starts letting go 1.3 to 2.4 in early, and the
-        press onto the goal carries the piece in. On the field, watch whether
-        the piece lands; if it drops short, tell Claude.
-      - **The Midfield pickup's aim** is 1.6 in to the piece's left, tuned in
-        the simulator. Find it again on the field.
+- [ ] **Solo AWP** (ends 14.7 to 14.8 s in the simulator, 20 of 20 runs on red
+      and on blue, at 57 in/s). See "What the routes assume" at the top.
+      - **Order**: 11111Y's, piece for piece. One difference: their robot
+        places the last wall stack and then backs onto the toggle; ours backs
+        onto the toggle with the stack in the claw and places it afterwards,
+        so it ends on the goal side and off the wall.
+      - **No time to spare**: 0.2 to 0.3 s. It ends backed 2 in off the last
+        piece with the claw open.
+      - **Partner**: has to end off the wall, and keep out of the right half
+        of the bottom quadrant (bottom black goal, its wall stack, the right
+        half of the bottom toggle) from about 9 s on. Ask Ken: what happens
+        if the partner has already flipped the bottom toggle?
       - **Preload**: either way up counts. Yellow half up is worth 10, red
         half up 5.
 - [x] **Red Left 5 under 15 s** in the simulator (ends 14.7 to 14.75 s). The
@@ -385,9 +422,9 @@ Check the sentence in <SC3> on the live manual before a Signature event.
   Picking it up puts the robot's nose up to 4.7 in inside the Midfield for
   under a second (Left 4, Left 5 and Solo AWP). That is allowed, but <SG8>
   gives no protection there if an opponent is doing the same.
-- **The solo AWP depends on the partner.** This robot's four pieces come to 6
-  halves; the seventh is the partner's preload, and two of this robot's six
-  only count if the partner has flipped the bottom toggle.
+- **The solo AWP has no spare piece and 0.2 to 0.3 s of spare time** in the
+  simulator, at speeds this robot has not been shown to reach. One missed
+  piece, or a toggle that doesn't flip, and it is not the win point.
 - **A goal's base reaches 3.22 in from its centre on the diagonals**, 2.81 to
   its flats. The wall-stack numbers for the 4, 5 and Solo AWP routes are
   worked out with 3.22; the older routes' moves use 2.81.
