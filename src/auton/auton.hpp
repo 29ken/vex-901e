@@ -99,7 +99,7 @@ constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{6, -WALL + ROBOT_BACK};  // the other half
 // ---- moves.cpp: the moves of Red Left 4, Red Left 5 and Solo AWP -----------------------
 // The fastest a path is driven, in/s. RW's path follower needs the drive's
 // feedforward measured on the real robot ("Cal: feedforward") before this means anything.
-constexpr double TOP_SPEED = 45;
+constexpr double TOP_SPEED = 57;
 
 // Sets where the robot is, grips the preload, flips the toggle and starts the lift up to `firstLift`.
 void startAtToggle(Pt robotCentre, double heading, double firstLift);
@@ -113,6 +113,8 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {})
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
 // Reverses through the points onto a second toggle and flips it.
 void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, std::vector<Waypoint> through = {});
+// Drives forward off the wall after a toggle.
+void leaveWall();
 // Stops dead and holds still for a moment, before a turn in a tight spot.
 void stopAndHold();
 // Turns on the spot to face a goal or a piece: RW's turnToPoint.

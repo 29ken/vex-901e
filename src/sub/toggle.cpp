@@ -47,7 +47,7 @@ constexpr double FLAP_SPACING = 180;        // degrees between rest angles
 constexpr double FLAP_PARK_TOLERANCE = 15;  // degrees: starting within this of a rest angle counts as parked
 constexpr double FLAP_STOP_EARLY = 8;       // degrees: cuts the power this far before the rest angle; the flaps coast the rest
 constexpr int FLIP_TIMEOUT_MS = 2000;       // gives up: jammed, or the motor's encoder isn't counting
-constexpr int FLIP_MS = 600;                // a flip in the simulator, and with no encoder. TODO: time a real flip
+constexpr int FLIP_MS = 500;                // a flip in the simulator, and with no encoder. TODO: time a real flip
 void flipToggle() {
 #ifdef RW_SIM_PROS
     pros::delay(FLIP_MS);  // the simulator has no flaps

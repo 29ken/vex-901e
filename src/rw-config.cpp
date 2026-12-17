@@ -164,7 +164,7 @@ double drive_kV = 0;
 double drive_kA = 0;
 double drive_motor_rpm = 600;          // the 11W motors' blue cartridge. Not 450: wheel_distance_in already has the 36:48
 double profile_max_speed = 0;          // Top speed (in/s, 0 = 80% of the drive's top speed)
-double profile_max_accel = 100;        // Speed up / slow down rate (in/s^2): lower if the wheels slip
+double profile_max_accel = 150;        // Speed up / slow down rate (in/s^2): lower if the wheels slip
 double profile_turn_speed = 360;       // turnProfiled top speed (degrees/s)
 double profile_turn_accel = 1200;      // turnProfiled acceleration (degrees/s^2)
 double path_lookahead = 12;            // Pure pursuit lookahead (inches): bigger = smoother, smaller = tighter

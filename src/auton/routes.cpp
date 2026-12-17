@@ -174,38 +174,40 @@ void redSoloAwp() {
 void redSoloFull() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
 
-    // 1. Preload.
+    // 1. Preload onto the red goal.
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
     backAway(4, {{-50.9, -9.1}});
 
-    // 2. Wall stack by the red goal.
+    // 2. Wall stack by the red goal, onto the red goal.
     grabWallStack(STACK_BY_RED_GOAL, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
     turnToFace(RED_GOAL_LEFT);
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIECE);
-    backAway(4, {{-46.5, -5.5}});
-    stopAndHold();
-    turnToAngle(forAlliance(330), 900);
+    backAway(4, {{-57.5, -13}});
 
-    // 3. Wall stack by the black goal.
-    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
+    // 3. Yellow Cup+Pin by the corner, carried north past the red goal's east side
+    //    onto the left black goal.
+    grabLoosePiece(YELLOW_BY_CORNER, LIFT_NEUTRAL_GOAL, {{-58.5, -26}});
+    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, {{-40, -48}, {-35, -39}, {-35.5, -22}, {-42, -6}, {-50.9, 6.5, 0.6}});
+    backAway(8.5);               // straight back onto the wall stack's run-in line...
+    stopAndHold();
+    turnToFace({-82.6, 60.1});   // ...and round to face along it (a point far down that line)
+
+    // 4. Wall stack by the left black goal, onto the left black goal.
+    grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
     turnToFace(BLACK_GOAL_LEFT);
-    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
+    scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
     backAway(8);
     stopAndHold();
     turnToFace(YELLOW_BY_MIDFIELD);
 
-    // 4. Yellow Cup+Pin by the Midfield, taken on the way across.
+    // 5. Yellow Cup+Pin by the Midfield, onto the bottom black goal from the west.
     grabLoosePiece({-22.3, -22.4, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
-    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{2, -38}, {9, -54}});
-    backAway(4, {{9.1, -50.9}});
+    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{-6, -44}, {10, -50.7}});
 
-    // 5. Wall stack by the bottom black goal.
-    grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
-    turnToFace(BLACK_GOAL_BOTTOM);
-    scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
-
-    // 6. The bottom toggle.
-    backOntoToggleAndFlip(BOTTOM_TOGGLE_RIGHT_HALF, 0, {{8, -57}});
+    // 6. The bottom toggle, then off the wall.
+    backAway(5.5);
+    backOntoToggleAndFlip(BOTTOM_TOGGLE_RIGHT_HALF, 0);
+    leaveWall();
 }
 
 // ============================================================================

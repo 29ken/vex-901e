@@ -17,14 +17,14 @@ namespace auton {
 // The rollers meet the piece 2.6 in before it is at the claw point and have to
 // pull it in faster than the robot arrives: their rims run at about 40 in/s with
 // no load (200 rpm, 24:12 sprockets, 2 in wheels). TODO: practice
-constexpr double GRAB_SPEED = 18;          // the robot's speed through the piece
-constexpr double GRAB_SLOW_BEFORE = 5.5;   // already down to GRAB_SPEED this far before the piece is at the claw point
+constexpr double GRAB_SPEED = 30;          // the robot's speed through the piece
+constexpr double GRAB_SLOW_BEFORE = 6.5;   // already down to GRAB_SPEED this far before the piece is at the claw point
 constexpr double GRAB_ROLL_PAST = 1.0;     // keeps rolling this far past where the piece stood
 constexpr double GRAB_LIFT_EARLY = 0.75;   // the lift may start up once the piece is within this of the claw point
 
 // ---- scoreOnGoal ----
 constexpr double SCORE_SLOW_FROM = 8;         // slows down this far before the claw is over the goal...
-constexpr double SCORE_SLOW_FRACTION = 0.45;  // ...to this fraction
+constexpr double SCORE_SLOW_FRACTION = 0.7;   // ...to this fraction
 constexpr double SCORE_AIM_PAST = 0.5;        // aims this far past the goal: RW's path follower stops up to 1 in short
 constexpr double SCORE_PRESS_VOLTS = 3;       // a light press onto the goal while the claw lets go
 // With the robot pressed onto a goal, the goal's centre is this far ahead of the
@@ -35,8 +35,8 @@ constexpr double GOAL_FROM_CENTRE_WHEN_SEATED = 6.0;
 constexpr double SEATED_ONLY_WITHIN = 3.0;    // no position reset if RW thinks the claw is further than this from the goal
 
 // ---- backAway ----
+constexpr double BACK_AWAY_SPEED = 30;         // these are short: any faster and the robot runs past the end
 constexpr double LIFT_DOWN_AFTER_BACKING = 2;  // the open claw is clear of the piece it left this far back. TODO: practice
-constexpr double BACK_AWAY_END_FRACTION = 0.3; // slow at the end: the next drive goes forwards
 
 // ---- grabWallStack ----
 // The robot runs in at an angle, swings to face the stack, and pushes straight in.
@@ -52,6 +52,8 @@ constexpr double WALL_SWING_START_FRACTION = 0.25;  // speed arriving where the 
 constexpr double WALL_AIM_PAST = 1;               // aims this far past where the swing starts: the path follower stops about 1 in early
 constexpr double WALL_SWING_RADIUS = 5;           // the swing's radius, at the robot's centre. TODO: practice
 constexpr double WALL_SWING_VOLTS = 8;
+constexpr double WALL_BACK_OUT_VOLTS = 12;
+constexpr double WALL_BACK_OUT_ASK_EXTRA_DEG = 40;  // the back-out is asked for this much more than WALL_BACK_OUT_DEG and cut off there
 constexpr int WALL_SWING_MS = 700;                // time limit for the swing
 constexpr double WALL_SWING_CLOSE_ENOUGH_DEG = 3; // the swing is cut off this far before WALL_GRAB_DEG: the robot coasts the rest
 constexpr double WALL_PUSH = 1.5;                 // the swing ends about this far back from the stack; the push is at most twice this
@@ -65,15 +67,23 @@ constexpr double STACK_FROM_WALL = 1.62;          // a wall stack's centre from 
 constexpr double BRACE_TIP_FROM_CENTRE_LINE = 5.77;  // a front brace's tip: the part of the frame that would touch the wall
 
 // ---- backOntoToggleAndFlip ----
-constexpr double TOGGLE_LINE_UP = 7;              // the reverse path ends this far in front of the toggle...
-constexpr double TOGGLE_LINE_UP_FRACTION = 0.45;  // ...at this fraction
+constexpr double TOGGLE_ARC_VOLTS = 10;           // the arc backwards that squares the robot to the wall
+constexpr double TOGGLE_ARC_STOP_EARLY_DEG = 9;    // the arc is asked to end this far short of square: the robot rolls on that far
+constexpr double TOGGLE_ARC_MIN_RADIUS = 6;       // no arc if it would have to be tighter than this...
+constexpr double TOGGLE_ARC_MAX_RADIUS = 40;      // ...or wider than this: straight back instead
+constexpr double TOGGLE_LINE_UP = 5;              // time allowed for the last straight reverse is worked out from this
 constexpr double TOGGLE_REVERSE_VOLTS = 9;        // the last straight reverse onto the wall
 constexpr double TOGGLE_PRESS_VOLTS = 4;          // the press onto the wall, held through the flip
 constexpr int TOGGLE_PRESS_MS = 40;               // pressing before the flapper starts
+constexpr double LEAVE_WALL = 2.5;                 // leaveWall() drives this far out
 constexpr double TOGGLE_SQUARE_WITHIN_DEG = 4;    // the position reset only happens if the robot is this square to the wall
 
-// ---- stopAndHold ----
+// ---- followPathThrough ----
+constexpr double SLOW_ONLY_NEAR = 10;             // a slow point only limits the speed from this far before it (about a braking distance)
+
+// ---- stopAndHold, turnToFace ----
 constexpr int HOLD_STILL_MS = 100;
+constexpr double TURN_CLOSE_ENOUGH_DEG = 4;       // a turn is cut off this far before its heading
 
 // ============================================================================
 // Small helpers
@@ -124,10 +134,19 @@ void waitForLift(double target, double closeEnough, int timeoutMs) {
     }
 }
 
-// RW's turnToPoint() for a point a route gives: turns on the spot to face it.
+// Turns on the spot to face a point a route gives: RW's turnToAngle(), cut off
+// TURN_CLOSE_ENOUGH_DEG early. Left to finish, RW holds the robot within a degree
+// for a moment before it returns, about 0.3 s; the drive that follows steers anyway.
+static double turnToHeading = 0;
+static void turnOnTheSpot() { turnToAngle(turnToHeading, 900); }
 void turnToFace(Pt redPoint) {
     Pt p = forAlliance(redPoint);
-    turnToPoint(p.x, p.y, 1, 900);
+    turnToHeading = std::atan2(p.x - x_pos, p.y - y_pos) * 180 / M_PI;
+    double toTurn = degreesApart(getInertialHeading(), turnToHeading);
+    runAsync(turnOnTheSpot);
+    waitUntilTurned(toTurn - TURN_CLOSE_ENOUGH_DEG);  // RW's wait: returns when it has turned this far, or the turn ends
+    cancelMotion();
+    logStep("turned");
 }
 
 // Every RW move starts by letting the motors coast, so a robot that is still
@@ -146,8 +165,18 @@ void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool
     onField.emplace_back(x_pos, y_pos, 1.0);  // starts where the robot is
     for (const Waypoint& point : points) {
         Pt p = forAlliance({point.x, point.y});
-        bool onTopOfTheLast = std::hypot(p.x - onField.back().x, p.y - onField.back().y) < 0.75;
-        if (!onTopOfTheLast) onField.emplace_back(p.x, p.y, point.speed);
+        Waypoint last = onField.back();
+        double fromLast = std::hypot(p.x - last.x, p.y - last.y);
+        if (fromLast < 0.75) continue;  // on top of the last point
+        // RW blends a slower point's speed limit back along the whole stretch from the
+        // point before it, so a slow point 50 in away slows the robot all the way there.
+        // This extra point keeps the stretch at full speed until SLOW_ONLY_NEAR before
+        // it. RW's speed plan still brakes in time (profile_max_accel).
+        if (point.speed < last.speed && fromLast > 1.5 * SLOW_ONLY_NEAR) {
+            double f = 1 - SLOW_ONLY_NEAR / fromLast;
+            onField.emplace_back(last.x + (p.x - last.x) * f, last.y + (p.y - last.y) * f, last.speed);
+        }
+        onField.emplace_back(p.x, p.y, point.speed);
     }
     if (onField.size() < 2) return;
     Path path = pathFromPoints(onField);
@@ -289,13 +318,11 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
     Pt clawClear = forAlliance(stepFrom({x_pos, y_pos}, heading, -std::min(LIFT_DOWN_AFTER_BACKING, inchesStraight)));
     Pt straightEnd = forAlliance(stepFrom({x_pos, y_pos}, heading, -inchesStraight));  // followPathThrough() takes red's side
 
-    followPathThrough({{clawClear.x, clawClear.y}}, BACKWARDS, KEEP_ROLLING);
+    followPathThrough({{clawClear.x, clawClear.y}}, BACKWARDS, KEEP_ROLLING, BACK_AWAY_SPEED);
     liftTo(LIFT_GRAB);
-    followPathThrough({{straightEnd.x, straightEnd.y, thenThrough.empty() ? BACK_AWAY_END_FRACTION : 1.0}}, BACKWARDS, KEEP_ROLLING);
-    if (!thenThrough.empty()) {
-        thenThrough.back().speed = std::min(thenThrough.back().speed, BACK_AWAY_END_FRACTION);
-        followPathThrough(thenThrough, BACKWARDS, KEEP_ROLLING);
-    }
+    // It brakes to a stop at the end: what comes next is a turn or a drive forwards.
+    followPathThrough({{straightEnd.x, straightEnd.y}}, BACKWARDS, thenThrough.empty() ? STOP_AT_END : KEEP_ROLLING, BACK_AWAY_SPEED);
+    if (!thenThrough.empty()) followPathThrough(thenThrough, BACKWARDS, STOP_AT_END, BACK_AWAY_SPEED);
     logStep("back away");
 }
 
@@ -361,8 +388,8 @@ static double stackAheadAtGrab() {
 
 // RW's curveCircle() for the swing. It is run with RW's runAsync() so it can be
 // cut off just before the heading: left to settle by itself it takes 0.2 s longer.
-static double swingToHeading = 0, swingRadius = 0;
-static void swingOntoStack() { curveCircle(swingToHeading, swingRadius, WALL_SWING_MS, true, WALL_SWING_VOLTS); }
+static double swingToHeading = 0, swingRadius = 0, swingVolts = 0;
+static void swingOntoStack() { curveCircle(swingToHeading, swingRadius, WALL_SWING_MS, true, swingVolts); }
 
 // The robot comes at the stack from the side the last `through` point is on (or
 // the robot itself, with none).
@@ -400,6 +427,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through) {
     // 2. Swing to face the stack, cut off just before the heading: the robot coasts the rest.
     swingToHeading = forAlliance(grabHeading);
     swingRadius = side * WALL_SWING_RADIUS;
+    swingVolts = WALL_SWING_VOLTS;
     double toTurn = degreesApart(getInertialHeading(), swingToHeading);
     runAsync(swingOntoStack);
     waitUntilTurned(toTurn - WALL_SWING_CLOSE_ENOUGH_DEG);  // RW's wait: returns when it has turned this far, or the swing ends
@@ -424,8 +452,14 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through) {
     // 4. Back out: RW's curveCircle() backwards, on round the circle it swung in on, until
     //    the robot is WALL_BACK_OUT_DEG off square. It ends still rolling along the wall,
     //    away from the goal, with room to turn (see "Backing out" above).
-    double backOutHeading = facingWall - side * WALL_BACK_OUT_DEG;
-    curveCircle(forAlliance(backOutHeading), side * WALL_SWING_RADIUS, 900 /* ms at most */, KEEP_ROLLING, WALL_SWING_VOLTS);
+    //    curveCircle() slows down as it nears its heading, so it is asked for
+    //    WALL_BACK_OUT_ASK_EXTRA_DEG more and cut off at WALL_BACK_OUT_DEG, where it brakes.
+    swingToHeading = forAlliance(facingWall - side * (WALL_BACK_OUT_DEG + WALL_BACK_OUT_ASK_EXTRA_DEG));
+    swingVolts = WALL_BACK_OUT_VOLTS;
+    toTurn = degreesApart(getInertialHeading(), forAlliance(facingWall - side * WALL_BACK_OUT_DEG));
+    runAsync(swingOntoStack);
+    waitUntilTurned(toTurn);
+    cancelMotion();
     logStep("wall stack");
     say("Grab %s: %s\n", stack.name, sensorSawIt ? "sensor saw it" : "no sensor reading");
 }
@@ -443,9 +477,20 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through) {
 // robot touches it, and for the Autonomous Win Point the robot must not end
 // touching the wall.
 void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, std::vector<Waypoint> through) {
-    Pt lineUp = stepFrom(robotCentreAtToggle, heading, TOGGLE_LINE_UP);
-    through.push_back({lineUp.x, lineUp.y, TOGGLE_LINE_UP_FRACTION});
-    followPathThrough(through, BACKWARDS, KEEP_ROLLING);
+    if (!through.empty()) followPathThrough(through, BACKWARDS, KEEP_ROLLING);
+
+    // One arc backwards that ends square to the wall and in line with the toggle:
+    // RW's curveCircle(). Its radius comes from how far to the side of that line the
+    // robot is now and how far it still has to turn.
+    Pt robot = robotOnRedSide();
+    double h = heading * M_PI / 180;
+    double toTurn = std::remainder(forAlliance(getInertialHeading()) - heading, 360.0);  // + : anticlockwise still to go
+    double toTheSide = (robot.x - robotCentreAtToggle.x) * std::cos(h) - (robot.y - robotCentreAtToggle.y) * std::sin(h);
+    double radius = toTheSide / (1 - std::cos(toTurn * M_PI / 180) + 1e-9);  // + : the circle's centre is on the robot's right
+    bool arcFits = radius * toTurn > 0 && std::fabs(radius) >= TOGGLE_ARC_MIN_RADIUS && std::fabs(radius) <= TOGGLE_ARC_MAX_RADIUS;
+    say("Toggle: %.1f in to the side, %.1f deg to turn, arc radius %.1f%s\n", toTheSide, toTurn, radius, arcFits ? "" : " (no arc)");
+    double stopEarly = toTurn > 0 ? TOGGLE_ARC_STOP_EARLY_DEG : -TOGGLE_ARC_STOP_EARLY_DEG;  // it rolls on about this far
+    if (arcFits) curveCircle(forAlliance(heading + stopEarly), radius, 1200, KEEP_ROLLING, TOGGLE_ARC_VOLTS);
     logStep("to the toggle");
 
     Pt intoWall = forAlliance(stepFrom(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
@@ -467,6 +512,14 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, std::vector<W
         setPose(corrected.x, corrected.y, getInertialHeading());
     }
     logStep("toggle");
+}
+
+// Drives forward off the wall after a toggle. A toggle only counts once no robot
+// touches it, and the Autonomous Win Point needs the robot off the wall at the end.
+void leaveWall() {
+    driveTo(LEAVE_WALL, 400, false);  // RW's driveTo, not settling at the end
+    stopChassis(pros::MotorBrake::hold);
+    logStep("off the wall");
 }
 
 }  // namespace auton
