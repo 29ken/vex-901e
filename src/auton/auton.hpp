@@ -105,14 +105,17 @@ constexpr double TOP_SPEED = 57;
 void startAtToggle(Pt robotCentre, double heading, double firstLift);
 // Picks up a loose Cup+Pin without stopping, then starts the lift up to `nextLift`.
 void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {});
-// Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out to where the robot can turn.
-void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {});
+// Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out
+// round a tight circle, tail first along the wall, until it is `backOutDeg` off square to the wall.
+constexpr double BACK_OUT_TO_TURN = 125;     // room to turn on the spot there, and it is nearly facing the goal already
+constexpr double BACK_OUT_ALONG_WALL = 90;   // parallel to the wall: for backing on along it onto a toggle
+void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}, double backOutDeg = BACK_OUT_TO_TURN);
 // Curves into a goal, stops with the claw over it and lets go.
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
 // Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
-// Reverses through the points onto a second toggle and flips it.
-void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, std::vector<Waypoint> through = {});
+// Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
+void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading);
 // Drives forward off the wall after a toggle.
 void leaveWall();
 // Stops dead and holds still for a moment, before a turn in a tight spot.
