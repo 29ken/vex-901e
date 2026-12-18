@@ -16,10 +16,11 @@ between the simulator and the robot is still to do.
 
 ### Blocks every auton on the robot
 
-- [ ] **The ratchet claw has never run on the robot** (`src/sub/claw.cpp`:
-      its own motor on port 15, + pulls a piece in and grips, - opens; no
-      sensor). Every number in `include/claw.hpp` is a guess. Do "Ratchet
-      claw, first run" in section 1 before any auton.
+- [x] **The ratchet claw on the robot** (`src/sub/claw.cpp`: its own motor
+      on port 15, + pulls a piece in and grips, - opens; no sensor). The
+      collaborator ran it with this code and it worked (Ken, 2026-12-19).
+      Not yet known: how it does inside an auton (`CLAW_PULL_IN_MS`,
+      `CLAW_LET_GO_MS` under "What the routes assume").
 - [ ] **Calibration has never been run** (section 2). Until `Cal: drive log`
       comes back, the simulator's drive isn't our robot's.
 
@@ -144,7 +145,7 @@ matters. Each is a number in the code; measure it and change it.
       the toggle, the wall-stack pushes and every stop depend on them.
 
 - [ ] **The claw's code drives the roller motor now** (`src/sub/claw.cpp`,
-      port 15, a 5.5W) but has only been tried briefly on the robot: see
+      port 15, a 5.5W) and it worked on the robot (Ken, 2026-12-19): see
       "Ratchet claw, first run" below. The routes call `clawGrab()` for
       "rollers pulling in / holding" and `clawRelease()` for "let go". The
       claw has no distance sensor: a wall stack counts as taken when the
@@ -235,8 +236,9 @@ matters. Each is a number in the code; measure it and change it.
       R1/R2 lift (the toggle's ratchet motor helps on the way up), Down arrow lift to 0, L1 held claw intake, L1 click claw
       open, L2 (held) spins the flaps. The brain screen
       shows "TEST" while it is on. **Set it back to 0 afterwards.**
-- [ ] **Ratchet claw, first run** (never run on the robot; every number in
-      `include/claw.hpp` is a guess):
+- [x] **Ratchet claw, first run**: the collaborator ran it with this code
+      and it worked (Ken, 2026-12-19), with the numbers in `include/claw.hpp`
+      as they are. If it needs retuning later:
       - Hold L1: the ratchet should spin clockwise (intake). Click L1: the
         claw should open. If they are swapped, make `CLAW_MOTOR` negative.
       - Intake onto a piece: the terminal prints `Claw: gripped`, the motor

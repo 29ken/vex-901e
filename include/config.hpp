@@ -2,8 +2,8 @@
 #include <cstdint>
 
 // Our ports and settings. The drive, IMU and distance sensors, and RW's own
-// tuning, are in src/rw-config.cpp. Negative port = motor is reversed. Port 15
-// is the radio.
+// tuning, are in src/rw-config.cpp. Negative port = motor is reversed. The
+// radio goes on a port nothing here uses (3, 4, 5 or 16); port 15 is the claw.
 
 // Caps every motor for testing, in millivolts (3000 = 3 V of 12). The brain
 // screen shows "TEST" while it is on. 0 = no cap: set it to 0 before a match.
