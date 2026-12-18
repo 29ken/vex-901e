@@ -7,6 +7,76 @@ number replaces. Re-upload after each block of pasted numbers.
 Everything below was only ever run in the simulator. Expect the first real
 runs to be off, and tune from there.
 
+## What's missing for auton (checked 2026-12-18)
+
+The routes are done in the simulator: in 720 runs (the 12 roller-claw
+autons, 20 each on 3 versions of the field) every grab came within 1.33 in
+of its piece and every goal sat in the claw's opening at let-go. Everything
+between the simulator and the robot is still to do.
+
+### Blocks every auton on the robot
+
+- [ ] **The claw code still drives the old piston** (`src/sub/claw.cpp`).
+      Nothing can be picked up or let go on the robot until it drives the
+      rollers. Tell Claude: the roller motor's port, which way it spins to
+      pull a piece in, and whether the claw still has its distance sensor
+      (autograb and the MCL's front sensor use it). Also under "What the
+      routes assume" below.
+- [ ] **Calibration has never been run** (section 2). Until `Cal: drive log`
+      comes back, the simulator's drive isn't our robot's.
+
+### For Ken to decide
+
+- [ ] **Solo AWP when the partner has already flipped the bottom toggle.** The
+      code flips a set number of times (`TOGGLE_FLIPS_RED`, `TOGGLE_FLIPS_BLUE`)
+      without looking at the toggle, so it may turn a red one back. What
+      should it do? (Also under "Solo AWP" in "Not done yet".)
+- [ ] **The older routes** (Red/Blue Left 3, Red/Blue Right 2, Skills) are
+      still on the robot's picker but were written for the old clamping claw
+      (`moves_simple.cpp`). Re-do them for the rollers, or take them off the
+      picker so nobody picks one at a match? Skills is planned for 16.7 s of
+      its 60.
+- [ ] **Two rules** to re-check in the current manual: holding the loader up,
+      and the custom plastic limit (section 0).
+
+### Not known yet, and the simulator can't tell
+
+- [ ] **Catch width.** The routes assume a sure catch within 1.2 in of the
+      claw's centre and likely to 2.0. In the simulator a grab is 0.74 in off
+      on average and 1.33 at worst, past the sure 1.2. Measure how far off
+      centre the rollers still take a piece.
+- [ ] **The simulator has no pieces or rollers:** a grab counts when the robot
+      gets close enough. Only the robot can show whether the rollers take a
+      loose piece at 45 in/s, and a wall stack at 22 degrees off square.
+- [ ] **The goal press.** In the simulator each goal-seat reset moves the
+      position about 3.6 in, mostly from the wheels spinning while it presses.
+      Watch the "Goal seat: ..." lines on the robot.
+- [ ] **The walls are clear plastic where the sensors aim.** In the official
+      field CAD the clear panel runs 2.0 to 9.4 in up, and our sensors are
+      4.2 to 9.0 in up. The simulator's sensor is one thin beam; the real one
+      sees a cone. The 6, 12, 24, 36 in check in section 4 answers this.
+- [ ] **No other robots in the simulator.** The MCL can't tell a robot in a
+      beam from a wall. If it happens, the `MCL: ... moved` jump lines in
+      section 4 show it.
+
+### Worth adding (not in the code yet)
+
+- [ ] **Know whether a grab worked.** After a miss the route carries on and
+      prints "Scored on" anyway. The claw sensor or the roller motor's current
+      could say a piece is in. First: log it (no route change). Later: skip
+      the goal trip when the claw is empty.
+- [ ] **End the wall-stack push on a sensor** instead of position alone (see
+      "Known limits").
+- [ ] **MCL map fixes** (official field CAD): add the 16 bare cups beside the
+      wall stacks and the 4 bare-cup stacks, move the loose Cup+Pins to where
+      the CAD has them (the map has them 1.3 to 2.5 in off), and make the
+      centre goal 3.23 in instead of 4.4. They made no measurable difference
+      in the simulator, so these come after the rest.
+- [ ] **The rest of Skills** (planned for 16.7 s of 60) and the brain-screen
+      port page (section 0).
+- [ ] **Tracking wheels** (hardware, Ken's call): without them the robot can't
+      see itself slide sideways in fast bends (see "Known limits").
+
 ## Roller claw: do these first (added 2026-12-17)
 
 Red Left 4, Red Left 5 and Red Solo AWP were re-done for the roller claw from
@@ -287,8 +357,8 @@ Brain screen, middle button = Distance page.
       only), while the robot drives and eases x and y toward what
       they say, a fraction of an inch at a time. It measures from the walls
       only; goals, loaders, wall stacks, loose Cup+Pins and toggles are in the
-      way (a piece until it is taken). The goal seat, wall contact and
-      back-on-the-wall resets still set the position outright.
+      way (a piece until it is taken). The start, the goal seat and
+      back-on-the-wall still set the position outright.
       - Every auton ends with one line on the terminal:
         `MCL: N readings used, moved the position +x in in x and +y in in y`.
         Save it from a few runs. A handful of readings means the sensors are
