@@ -9,25 +9,21 @@
 // screen shows "TEST" while it is on. 0 = no cap: set it to 0 before a match.
 inline constexpr int TEST_VOLTAGE_MV = 0;
 
-// Claw piston (3-wire port letter) and the autograb distance sensor under it.
-inline constexpr char CLAW_PORT = 'H';
-inline constexpr std::int8_t AUTOGRAB_SENSOR = 3;
-// Autograb closes the claw once something is closer than this (mm).
-inline constexpr int AUTOGRAB_MM = 51;
-// In driver control autograb is always on. After B lets go, it waits until the
-// sensor has seen nothing closer than AUTOGRAB_CLEAR_MM for AUTOGRAB_REARM_MS
-// (the piece is out of the claw), so it doesn't grab the same piece again.
-inline constexpr int AUTOGRAB_CLEAR_MM = 90;
-inline constexpr int AUTOGRAB_REARM_MS = 250;
-
 // Cascade lift. If the two sides fight each other, flip the sign on one.
 inline constexpr std::int8_t LIFT_LEFT  = 9;
 inline constexpr std::int8_t LIFT_RIGHT = -1;
 
-// Ratchet motor (drives the toggle flapper, and the winch one way: see
-// toggle.hpp). 0 = not plugged in yet.
-// Positive power on the ratchet motor must be the way its pawls catch; if a
-// flip moves the lift instead of the flapper, make RATCHET_MOTOR negative.
+// The ratchet claw's motor (claw.hpp): clockwise (+) is the intake,
+// counter-clockwise opens the claw. If they are swapped on the robot, make
+// CLAW_MOTOR negative.
+inline constexpr std::int8_t CLAW_MOTOR = 15;
+// Its cartridge: 100 red, 200 green (or a 5.5W motor), 600 blue. TODO: check
+inline constexpr int CLAW_MOTOR_RPM = 200;
+
+// The toggle's ratchet motor, a 5.5W (drives the toggle flapper, and the winch
+// one way: see toggle.hpp).
+// Positive power on it must be the way its pawls catch; if a flip moves the
+// lift instead of the flapper, make RATCHET_MOTOR negative.
 inline constexpr std::int8_t RATCHET_MOTOR = 10;
 // The ratchet motor's cartridge: 100 red, 200 green (or a 5.5W motor), 600
 // blue. Its encoder is how the code knows where the flapper is, and the wrong
@@ -35,7 +31,7 @@ inline constexpr std::int8_t RATCHET_MOTOR = 10;
 inline constexpr int RATCHET_MOTOR_RPM = 200;
 
 // Lift heights the autons use, in winch degrees above the bottom. To find one:
-// raise the lift with L1 until it lines up, then read "Lift" on the brain
+// raise the lift with R1 until it lines up, then read "Lift" on the brain
 // screen. TODO: every one of these is a placeholder until practice.
 inline constexpr double LIFT_GRAB = 0;             // picking up from the floor or a wall stack
 inline constexpr double LIFT_CARRY = 120;          // holding something while driving

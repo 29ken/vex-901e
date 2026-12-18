@@ -141,11 +141,12 @@ matters. Each is a number in the code; measure it and change it.
 - [ ] **The simulator's walls and brakes** are simple models. The backing onto
       the toggle, the wall-stack pushes and every stop depend on them.
 
-- [ ] **The claw's code is still the old piston's.** `src/sub/claw.cpp` has to
-      drive the roller motor before any of this runs on the robot: tell Claude
-      the motor's port, which way pulls in, and whether the claw still has its
-      distance sensor. The routes call `clawGrab()` for "rollers pulling in /
-      holding" and `clawRelease()` for "let go".
+- [ ] **The claw's code drives the roller motor now** (`src/sub/claw.cpp`,
+      port 15, a 5.5W) but has only been tried briefly on the robot: see
+      "Ratchet claw, first run" below. The routes call `clawGrab()` for
+      "rollers pulling in / holding" and `clawRelease()` for "let go". The
+      claw has no distance sensor: a wall stack counts as taken when the
+      motor's current says it gripped.
 - [ ] **Where a held piece sits** ahead of the robot's centre (`CLAW_REACH` in
       `auton.hpp`, 6.25). Worked out from the wheels (roller axes at 7.42,
       piece pulled through to rest behind them), not measured. If the piece
@@ -198,7 +199,7 @@ matters. Each is a number in the code; measure it and change it.
 - [ ] **SD card**: a microSD card formatted FAT32 (16 or 32 GB cards come that
       way), in the brain before it is switched on. Every auton run then saves
       itself to `run_NNN.csv` on the card: where the robot thought it was 20
-      times a second, the lift, the claw, the four distance sensors, and every
+      times a second, the lift, the claw, the distance sensors, and every
       line the terminal would have shown. Nothing to turn on. Without a card
       the robot drives the same and saves nothing. Don't pull the card out
       while a program is running.
@@ -219,9 +220,9 @@ matters. Each is a number in the code; measure it and change it.
 ## 1. Ports and a first check (15 min)
 
 - [x] Plug everything in and fill in the port numbers:
-      - `src/rw-config.cpp`: drive motors, IMU (14), the four
+      - `src/rw-config.cpp`: drive motors, IMU (14), the three
         distance sensors.
-      - `include/config.hpp`: lift motors, `CLAW_PORT`, `AUTOGRAB_SENSOR`.
+      - `include/config.hpp`: lift motors, `CLAW_MOTOR` (the ratchet claw, port 15), `RATCHET_MOTOR` (the toggle, port 10).
         The lift's height comes from its motors' encoders (no lift sensor), so
         start the program with the lift down.
       - `include/config.hpp`: `RATCHET_MOTOR` and the ratchet motor's
@@ -229,9 +230,21 @@ matters. Each is a number in the code; measure it and change it.
         if that changes, change the gearset in `src/sub/lift.cpp`.
 - [ ] **First motor test at low power:** `TEST_VOLTAGE_MV` in
       `include/config.hpp` caps every motor (3000 = 3 V of 12). Sticks drive,
-      R1/R2 lift (the ratchet motor helps on the way up), Down arrow lift to 0,
-      L1 claw, L2 (held) spins the flaps. The brain screen
+      R1/R2 lift (the toggle's ratchet motor helps on the way up), Down arrow lift to 0, L1 held claw intake, L1 click claw
+      open, L2 (held) spins the flaps. The brain screen
       shows "TEST" while it is on. **Set it back to 0 afterwards.**
+- [ ] **Ratchet claw, first run** (never run on the robot; every number in
+      `include/claw.hpp` is a guess):
+      - Hold L1: the ratchet should spin clockwise (intake). Click L1: the
+        claw should open. If they are swapped, make `CLAW_MOTOR` negative.
+      - Intake onto a piece: the terminal prints `Claw: gripped`, the motor
+        drops to a light grip and the lift comes up a little. If it never
+        grips, lower `CLAW_SPIKE_MA` (900, a guess for a 5.5W motor); if it "grips" on nothing, raise it. If
+        the piece slips, raise `CLAW_GRIP_POWER`; change how far the lift
+        comes up with `CLAW_GRIP_LIFT`.
+      - Open: it should stop pushing within a moment of reaching its stop. If
+        the claw sags shut, raise `CLAW_OPEN_HOLD_POWER`; if the motor gets
+        hot sitting open, lower it.
 - [ ] **Ratchet check, robot off:** raise the lift by hand: the toggle flapper
       should stay still (pawls clicking). Lower it by hand: the flapper should
       turn. If it is the other way round, the pawls are on backwards for the
@@ -325,8 +338,7 @@ How the pieces fit together (and where the robot's weight comes in):
       and `liftHome()` (the Down arrow). Watch one auton lift move
       with a piece: if it overshoots or bounces, lower it toward 0.5.
 - [ ] **Claw**: how long it takes to close on a Cup+Pin and to open
-      (`CLAW_PULL_IN_MS`, `CLAW_LET_GO_MS` in `auton.hpp`, 100 and 150), and the
-      distance at which the sensor sees a piece (`AUTOGRAB_MM` in `config.hpp`).
+      (`CLAW_PULL_IN_MS`, `CLAW_LET_GO_MS` in `auton.hpp`, 100 and 150).
 - [ ] **Claw on a cup**: close the claw on a cup by hand. A cup is about 2.3 in
       across at jaw height, an inch narrower than a pin's collar, and the CAD
       only shows the jaws open.
@@ -353,8 +365,7 @@ Brain screen, middle button = Distance page.
       is off, the sensor offsets in `rw-config.cpp` are wrong.
 - [ ] **When the sensors are used**: all through every auton, by our own MCL
       (`include/mcl.hpp`, never run on the robot). It reads the right, back
-      and left sensors, and the claw's sensor as the front one (claw open
-      only), while the robot drives and eases x and y toward what
+      and left sensors while the robot drives and eases x and y toward what
       they say, a fraction of an inch at a time. It measures from the walls
       only; goals, loaders, wall stacks, loose Cup+Pins and toggles are in the
       way (a piece until it is taken). The start, the goal seat and
