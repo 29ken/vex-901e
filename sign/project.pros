@@ -1,0 +1,33 @@
+{
+    "py/object": "pros.conductor.project.Project",
+    "py/state": {
+        "project_name": "901E Sign",
+        "target": "v5",
+        "templates": {
+            "kernel": {
+                "location": "/Users/tylerearly/Library/Application Support/PROS/templates/kernel@4.2.2",
+                "metadata": {
+                    "cold_addr": "58720256",
+                    "cold_output": "bin/cold.package.bin",
+                    "hot_addr": "125829120",
+                    "hot_output": "bin/hot.package.bin",
+                    "origin": "pros-mainline",
+                    "output": "bin/monolith.bin"
+                },
+                "name": "kernel",
+                "py/object": "pros.conductor.templates.local_template.LocalTemplate",
+                "supported_kernels": null,
+                "system_files": [],
+                "target": "v5",
+                "user_files": [],
+                "version": "4.2.2"
+            }
+        },
+        "upload_options": {
+            "slot": 2,
+            "icon": "planet",
+            "description": "Team sign animation"
+        },
+        "use_early_access": false
+    }
+}

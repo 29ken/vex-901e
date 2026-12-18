@@ -28,6 +28,8 @@ void clawRelease();
 void clawRest();
 // True from clawGrab() until clawRelease().
 bool clawClosed();
+// True while the intake has gripped something (the motor's current said so).
+bool clawHasPiece();
 
 // For autons grabbing on the move: closes the claw once the robot's centre
 // (RW's odometry) is within radius_in of (x, y) in field coordinates.

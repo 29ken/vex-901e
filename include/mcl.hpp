@@ -4,12 +4,12 @@
 // Our own MCL (Monte Carlo localisation): while an auton drives, it keeps the
 // robot's X and Y right from the distance sensors. The heading is the IMU's.
 //
-// It knows the whole field, not just the walls:
-//  - The four walls and the nine round goals are landmarks: a beam that lands
-//    on one tells the robot how far away it is.
-//  - Loaders, wall stacks, loose Cup+Pins and (for the back sensor) the toggles
-//    are in the way: a beam that would cross one is ignored, until the robot
-//    has taken that piece (mclTaken()).
+// It measures from the walls only, but knows what else is on the field:
+//  - The four walls are the landmarks: a beam that lands near square on one
+//    tells the robot how far away that wall is.
+//  - Goals, loaders, wall stacks, loose Cup+Pins and (for the back sensor) the
+//    toggles are in the way: a beam that would cross one is ignored, until the
+//    robot has taken that piece (mclTaken()).
 //  - Anything else in a beam (another robot) gives a reading that fits nothing,
 //    and a reading that fits nothing changes nothing.
 //

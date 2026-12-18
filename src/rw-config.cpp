@@ -42,7 +42,7 @@ pros::Distance back_sensor(20);
 double distance_between_wheels = 9.96;
 
 // motor to wheel gear ratio * wheel diameter (in inches) * pi
-double wheel_distance_in = (36.0 / 48.0) * 2.75 * M_PI;
+double wheel_distance_in = 2.067 * M_PI;
 
 // PID Constants for movement
 // distance_* : Linear PID for straight driving
@@ -118,7 +118,7 @@ double chase_power = 2;
 
 // Multiplies the IMU heading. Many V5 IMUs read a little off over full turns (e.g. 357 for 360).
 // Find yours with measureImuScale(), 1.0 = no correction
-double imu_scale = 1.0;
+double imu_scale = 1.0005;
 
 // End a motion early once the robot has been stuck (not moving or turning) for this long, in msec.
 // Saves time if the robot gets caught on something. 0 = off.
@@ -157,7 +157,7 @@ double drive_kV = 0;
 double drive_kA = 0;
 double drive_motor_rpm = 600;          // the 11W motors' blue cartridge. Not 450: wheel_distance_in already has the 36:48
 double profile_max_speed = 0;          // Top speed (in/s, 0 = 80% of the drive's top speed)
-double profile_max_accel = 100;        // Speed up / slow down rate (in/s^2): lower if the wheels slip
+double profile_max_accel = 150;        // Speed up / slow down rate (in/s^2): lower if the wheels slip
 double profile_turn_speed = 360;       // turnProfiled top speed (degrees/s)
 double profile_turn_accel = 1200;      // turnProfiled acceleration (degrees/s^2)
 double path_lookahead = 12;            // Pure pursuit lookahead (inches): bigger = smoother, smaller = tighter

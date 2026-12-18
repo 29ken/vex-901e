@@ -134,6 +134,7 @@ void clawRest() {
 }
 
 bool clawClosed() { return closed; }
+bool clawHasPiece() { return mode == Mode::Gripping; }
 
 void autograbArm(bool on) {
     nearRadius = 0;

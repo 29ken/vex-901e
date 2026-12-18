@@ -7,7 +7,7 @@
 
 enum TuneKind { TUNE_NONE, TUNE_CAL_DIST, TUNE_CAL_TURN };
 
-inline constexpr float CAL_INCHES = 48;  // two field tiles
+inline constexpr float CAL_INCHES = 24;  // one field tile
 
 struct CalResult {
     bool done = false;
