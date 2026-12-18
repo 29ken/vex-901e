@@ -7,7 +7,7 @@ number replaces. Re-upload after each block of pasted numbers.
 Everything below was only ever run in the simulator. Expect the first real
 runs to be off, and tune from there.
 
-## What's missing for auton (checked 2026-12-18)
+## What's missing for auton (checked 2026-12-18, claw lines 2026-12-19)
 
 The routes are done in the simulator: in 720 runs (the 12 roller-claw
 autons, 20 each on 3 versions of the field) every grab came within 1.33 in
@@ -16,12 +16,10 @@ between the simulator and the robot is still to do.
 
 ### Blocks every auton on the robot
 
-- [ ] **The claw code still drives the old piston** (`src/sub/claw.cpp`).
-      Nothing can be picked up or let go on the robot until it drives the
-      rollers. Tell Claude: the roller motor's port, which way it spins to
-      pull a piece in, and whether the claw still has its distance sensor
-      (autograb and the MCL's front sensor use it). Also under "What the
-      routes assume" below.
+- [ ] **The ratchet claw has never run on the robot** (`src/sub/claw.cpp`:
+      its own motor on port 15, + pulls a piece in and grips, - opens; no
+      sensor). Every number in `include/claw.hpp` is a guess. Do "Ratchet
+      claw, first run" in section 1 before any auton.
 - [ ] **Calibration has never been run** (section 2). Until `Cal: drive log`
       comes back, the simulator's drive isn't our robot's.
 
@@ -35,7 +33,9 @@ between the simulator and the robot is still to do.
       still on the robot's picker but were written for the old clamping claw
       (`moves_simple.cpp`). Re-do them for the rollers, or take them off the
       picker so nobody picks one at a match? Skills is planned for 16.7 s of
-      its 60.
+      its 60. Their grab (`simpleGrab`) still waits 80 ms for the claw
+      sensor, which is gone: the ratchet claw commit took that wait out, but
+      the merge into `main` lost it (the old moves had moved file by then).
 - [ ] **Two rules** to re-check in the current manual: holding the loader up,
       and the custom plastic limit (section 0).
 
@@ -46,8 +46,10 @@ between the simulator and the robot is still to do.
       on average and 1.33 at worst, past the sure 1.2. Measure how far off
       centre the rollers still take a piece.
 - [ ] **The simulator has no pieces or rollers:** a grab counts when the robot
-      gets close enough. Only the robot can show whether the rollers take a
-      loose piece at 45 in/s, and a wall stack at 22 degrees off square.
+      gets close enough. Its claw motor's current never jumps either, so the
+      claw never "grips" there (every wall stack says "no grip felt"). Only
+      the robot can show whether the claw takes a loose piece at 45 in/s, and
+      a wall stack at 22 degrees off square.
 - [ ] **The goal press.** In the simulator each goal-seat reset moves the
       position about 3.6 in, mostly from the wheels spinning while it presses.
       Watch the "Goal seat: ..." lines on the robot.
@@ -61,12 +63,12 @@ between the simulator and the robot is still to do.
 
 ### Worth adding (not in the code yet)
 
-- [ ] **Know whether a grab worked.** After a miss the route carries on and
-      prints "Scored on" anyway. The claw sensor or the roller motor's current
-      could say a piece is in. First: log it (no route change). Later: skip
-      the goal trip when the claw is empty.
-- [ ] **End the wall-stack push on a sensor** instead of position alone (see
-      "Known limits").
+- [ ] **Know whether a grab worked.** The claw motor's current says when it
+      has gripped (`clawHasPiece()`). Wall stacks print "gripped" or "no grip
+      felt"; loose pieces don't check. Either way the route carries on and
+      prints "Scored on". Later: skip the goal trip when the claw is empty.
+- [ ] **End the wall-stack push when the claw grips** (the motor's current)
+      instead of by position alone (see "Known limits").
 - [ ] **MCL map fixes** (official field CAD): add the 16 bare cups beside the
       wall stacks and the 4 bare-cup stacks, move the loose Cup+Pins to where
       the CAD has them (the map has them 1.3 to 2.5 in off), and make the
