@@ -55,16 +55,18 @@ constexpr double MAX_STEP_IN = 0.3;           // and never more than this
 constexpr double LOST_IN = 2, RELOCATE_MAX_IN = 6;
 constexpr int RELOCATE_AFTER = 3;
 
-// Everything on the field, in field coordinates (both alliances' sides), as
-// circles. Goals 2.81 (the centre one 4.4, a guess), wall stacks and loose
-// Cup+Pins 1.58, loaders about 3.2.
+// Everything on the field that can be in a beam's way, in field coordinates
+// (both alliances' sides), as circles. Goals 2.81 (the centre one 4.4, a guess),
+// wall stacks and loose Cup+Pins 1.58, loaders about 3.2. Only the walls are
+// measured from: at the sensors' height a goal isn't that circle (official field
+// CAD: the alliance goals are 3.25 in tall, under every sensor).
 struct Thing {
     double x, y, r;
-    bool goal = false;  // round and fixed: good enough to measure from
+    bool goal = false;  // a goal: never taken, so mclTaken() leaves it
     bool gone = false;  // taken by the robot
 };
 Thing things[] = {
-    {0, 0, 4.4},  // the centre goal: its size is a guess, so it is only ever "in the way"
+    {0, 0, 4.4, true},  // the centre goal (its size is a guess)
     {-47.09, -23.55, 2.81, true}, {-47.09, 23.55, 2.81, true}, {47.09, -23.55, 2.81, true}, {47.09, 23.55, 2.81, true},
     {-23.55, -47.09, 2.81, true}, {-23.55, 47.09, 2.81, true}, {23.55, -47.09, 2.81, true}, {23.55, 47.09, 2.81, true},
     {-68.7, -23.6, 1.58}, {-68.7, 23.6, 1.58}, {68.7, -23.6, 1.58}, {68.7, 23.6, 1.58},
@@ -103,31 +105,18 @@ double wallDistance(double sx, double sy, double bx, double by, bool& xWall) {
     return xWall ? tx : ty;
 }
 
-// How far along a beam a round thing's near side is, or -1 if the beam misses it.
-double circleDistance(const Thing& t, double sx, double sy, double bx, double by) {
-    double fx = sx - t.x, fy = sy - t.y;
-    double b = fx * bx + fy * by;
-    double inside = b * b - (fx * fx + fy * fy - t.r * t.r);
-    if (inside < 0) return -1;
-    double d = -b - std::sqrt(inside);
-    return d > 0 ? d : -1;
-}
-
-// One reading that can be used: where its sensor is from the robot's centre and
-// which way its beam points (field directions), and what it could have landed on.
+// One reading that can be used: where its sensor is from the robot's centre,
+// which way its beam points (field directions), and the wall it lands on.
 struct Beam {
     double ox, oy, bx, by;
     double reading;
-    bool wall = false;            // a wall, near enough square
-    const Thing* goal = nullptr;  // a goal, square on
-    bool tellsX = false, tellsY = false;
-    bool xWall = false;           // the wall is one that gives x (the left or right one)
-    double toWall = 0;            // how far away the wall should be
+    bool xWall = false;  // the wall is one that gives x (the left or right one)
+    double toWall = 0;   // how far away the wall should be
 };
 
 // Looks along one sensor's beam from where the robot thinks it was when the
-// reading was taken. False if the reading can't be used: something that could
-// have been in the way, or nothing reliable to land on.
+// reading was taken. False if the reading can't be used: the beam isn't near
+// square to a wall, or something could be in its way before the wall.
 bool plan(const DistanceSensor& m, double x, double y, double heading, double reading, Beam& b) {
     double h = heading * M_PI / 180, a = (heading + m.facing) * M_PI / 180;
     b = {m.x * std::cos(h) + m.y * std::sin(h), -m.x * std::sin(h) + m.y * std::cos(h), std::sin(a), std::cos(a),
@@ -137,55 +126,33 @@ bool plan(const DistanceSensor& m, double x, double y, double heading, double re
     double& toWall = b.toWall;
     toWall = wallDistance(sx, sy, b.bx, b.by, xWall);
     double offSquare = std::acos(std::fmin(1.0, std::fabs(xWall ? b.bx : b.by))) * 180 / M_PI;
-    b.wall = offSquare <= MAX_OFF_SQUARE_DEG;
+    if (offSquare > MAX_OFF_SQUARE_DEG) return false;
     // The back sensor is 8.95 in up and the toggles 10.7 in: from further
     // out than BACK_TOGGLE_RANGE_IN its beam catches a toggle, if it lands on one.
     if (m.facing == 180 && toWall > BACK_TOGGLE_RANGE_IN) {
         double alongWall = xWall ? sy + b.by * toWall : sx + b.bx * toWall;
-        if (std::fabs(alongWall) < TOGGLE_HALF_IN + toWall * CONE_TAN) b.wall = false;
+        if (std::fabs(alongWall) < TOGGLE_HALF_IN + toWall * CONE_TAN) return false;
     }
-    double nearest = 1e9;
     for (const Thing& t : things) {
         if (t.gone) continue;
         double dx = t.x - sx, dy = t.y - sy;
         double along = dx * b.bx + dy * b.by;
         if (along <= 0 || along - t.r > toWall) continue;  // behind the sensor, or past the wall
         double across = std::fabs(dx * b.by - dy * b.bx);
-        if (t.goal && across < t.r - EDGE_IN) {
-            if (along < nearest) {
-                nearest = along;
-                b.goal = &t;
-            }
-        } else if (across <= t.r + along * CONE_TAN + EDGE_IN) {
-            return false;  // a piece or loader in the beam, or a goal the beam only clips
-        }
+        if (across <= t.r + along * CONE_TAN + EDGE_IN) return false;  // a goal, piece or loader in the beam
     }
-    if (!b.wall && !b.goal) return false;
-    // A wall tells the robot its place along one axis; a goal, along the beam.
-    b.tellsX = (b.wall && xWall) || (b.goal && std::fabs(b.bx) > 0.5);
-    b.tellsY = (b.wall && !xWall) || (b.goal && std::fabs(b.by) > 0.5);
     return true;
 }
 
-// Makes each guess count for more the better it explains the reading. A sensor
-// mounted above a goal may see over it to the wall, so either is accepted.
+// Makes each guess count for more the better it explains the reading.
 // shiftX, shiftY: how far the robot has moved since the reading was taken.
 void weigh(const Beam& b, double shiftX, double shiftY) {
     double noise = NOISE_IN + NOISE_PER_IN * b.reading;
-    auto fit = [&](double expected) {
-        double off = (b.reading - expected) / noise;
-        return std::exp(-0.5 * off * off);
-    };
     for (Particle& p : cloud) {
         double sx = p.x - shiftX + b.ox, sy = p.y - shiftY + b.oy;
-        double best = 0;
         bool xWall;
-        if (b.wall) best = fit(wallDistance(sx, sy, b.bx, b.by, xWall));
-        if (b.goal) {
-            double d = circleDistance(*b.goal, sx, sy, b.bx, b.by);
-            if (d > 0) best = std::fmax(best, fit(d));
-        }
-        p.weight *= MISFIT + best;
+        double off = (b.reading - wallDistance(sx, sy, b.bx, b.by, xWall)) / noise;
+        p.weight *= MISFIT + std::exp(-0.5 * off * off);
     }
 }
 
@@ -270,31 +237,30 @@ void step() {
         const Pose& then = history[LAG_TICKS];
         Beam b;
         if (!plan(m, then.x, then.y, then.heading, reading, b)) continue;
-        if (b.wall) {
-            // How far out the position looks along that wall's axis.
-            double off = (b.toWall - reading) * (b.xWall ? b.bx : b.by);
-            if (std::fabs(off) > LOST_IN && std::fabs(off) < RELOCATE_MAX_IN) {
-                double place = (b.xWall ? then.x : then.y) + off;
-                bool same = std::fabs(off - sensor.off) < 1 || std::fabs(place - sensor.place) < 1;
-                sensor.count = same ? sensor.count + 1 : 1;
-                sensor.off = off;
-                sensor.place = place;
-                if (sensor.count >= RELOCATE_AFTER) {
-                    say("MCL: %s sensor, %d readings running: %c moved %+.1f in\n", m.name, sensor.count,
-                        b.xWall ? 'x' : 'y', off);
-                    movePosition(b.xWall, off);
-                    for (Particle& p : cloud) (b.xWall ? p.x : p.y) += off;
-                    sensor.count = 0;
-                    relocations++;
-                    continue;
-                }
-            } else {
+        // How far out the position looks along that wall's axis.
+        double off = (b.toWall - reading) * (b.xWall ? b.bx : b.by);
+        if (std::fabs(off) > LOST_IN && std::fabs(off) < RELOCATE_MAX_IN) {
+            double place = (b.xWall ? then.x : then.y) + off;
+            bool same = std::fabs(off - sensor.off) < 1 || std::fabs(place - sensor.place) < 1;
+            sensor.count = same ? sensor.count + 1 : 1;
+            sensor.off = off;
+            sensor.place = place;
+            if (sensor.count >= RELOCATE_AFTER) {
+                say("MCL: %s sensor, %d readings running: %c moved %+.1f in\n", m.name, sensor.count,
+                    b.xWall ? 'x' : 'y', off);
+                movePosition(b.xWall, off);
+                for (Particle& p : cloud) (b.xWall ? p.x : p.y) += off;
                 sensor.count = 0;
+                relocations++;
+                continue;
             }
+        } else {
+            sensor.count = 0;
         }
         weigh(b, x_pos - then.x, y_pos - then.y);
-        tellsX |= b.tellsX;
-        tellsY |= b.tellsY;
+        // A wall tells the robot its place along one axis: x for the left and right walls.
+        if (b.xWall) tellsX = true;
+        else tellsY = true;
         readingsUsed++;
     }
     if (tellsX || tellsY) resample();

@@ -285,9 +285,9 @@ Brain screen, middle button = Distance page.
       (`include/mcl.hpp`, never run on the robot). It reads the right, back
       and left sensors, and the claw's sensor as the front one (claw open
       only), while the robot drives and eases x and y toward what
-      they say, a fraction of an inch at a time. It knows the walls and goals
-      (to measure from) and the loaders, wall stacks, loose Cup+Pins and
-      toggles (in the way until taken). The goal seat, wall contact and
+      they say, a fraction of an inch at a time. It measures from the walls
+      only; goals, loaders, wall stacks, loose Cup+Pins and toggles are in the
+      way (a piece until it is taken). The goal seat, wall contact and
       back-on-the-wall resets still set the position outright.
       - Every auton ends with one line on the terminal:
         `MCL: N readings used, moved the position +x in in x and +y in in y`.
