@@ -22,7 +22,7 @@ static Page page = Page::Main;
 // Left/right set the tape distance.
 static int tapeInches = 24;
 static constexpr std::size_t AVERAGE_OVER = 40;  // readings, one per 50 ms loop = 2 s
-static constexpr const char* SCALE_NAMES[DISTANCE_SENSORS] = {"SCALE_RIGHT", "SCALE_BACK", "SCALE_LEFT", "SCALE_FRONT"};
+static constexpr const char* SCALE_NAMES[DISTANCE_SENSORS] = {"SCALE_RIGHT", "SCALE_BACK", "SCALE_LEFT"};
 static std::deque<double> recent[DISTANCE_SENSORS];  // raw readings, inches
 static double printedScale[DISTANCE_SENSORS] = {};
 

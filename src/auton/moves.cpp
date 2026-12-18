@@ -308,19 +308,19 @@ void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through) {
     through.push_back({slowBy.x, slowBy.y, GRAB_SPEED / TOP_SPEED});
     through.push_back({rollTo.x, rollTo.y, GRAB_SPEED / TOP_SPEED});
 
-    // The lift starts up as soon as the claw's sensor sees the piece, or the robot is close enough that it must be in.
+    // The lift starts up as soon as the robot is close enough that the piece must be in.
     Pt pieceOnField = onField(piece);
     autograbArmNear(pieceOnField.x, pieceOnField.y, CLAW_REACH + GRAB_LIFT_EARLY, nextLift);
     // The lift has to be down before the claw gets there.
     followPathThrough(through, FORWARDS, KEEP_ROLLING, topSpeedSoLiftIsReady(through, LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB));
 
-    char how = autograbHow();  // 's' the sensor saw it, 'o' by the robot's position, 0 neither
+    char how = autograbHow();  // 'o' by the robot's position, 0 not at all
     double when = how ? autograbWhenMs() / 1000.0 : pros::millis() / 1000.0;
     autograbArm(false);
     mclTaken(pieceOnField.x, pieceOnField.y);  // tells the distance sensors' map the piece is gone
     liftTo(nextLift);  // rises on the way to the goal
     logStep("took it rolling");
-    say("Grab %s: %s at %.2f s\n", piece.name, how == 's' ? "sensor saw it" : how == 'o' ? "in by position" : "no trigger before the end of the path", when);
+    say("Grab %s: %s at %.2f s\n", piece.name, how == 'o' ? "in by position" : "no trigger before the end of the path", when);
 }
 
 // ============================================================================
@@ -468,14 +468,13 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     double push = std::clamp(distanceTo(onField(aim)) - stackAhead - WALL_PUSH_STOP_SHORT, 0.0, 2 * WALL_PUSH);
     driveTo(push, WALL_PUSH_MS, true, WALL_PUSH_VOLTS);
     driveChassis(0, 0);
-    // The rollers pull the stack out of the row. The claw's sensor says when it's
-    // really there (the simulator's can't see pieces).
-    autograbArm(true);
-    autograbWait(CLAW_PULL_IN_MS);
-    bool sensorSawIt = autograbHow() == 's';
+    // The rollers pull the stack out of the row. The claw motor's current says
+    // when it has really gripped it (the simulator's never does).
+    pros::delay(CLAW_PULL_IN_MS);
+    bool gripped = clawHasPiece();
     logStep("pushed onto the stack");
-    // Only if the sensor saw it: a stack left at the wall still blocks the distance sensors.
-    if (sensorSawIt) mclTaken(onField(stack).x, onField(stack).y);
+    // Only if it gripped: a stack left at the wall still blocks the distance sensors.
+    if (gripped) mclTaken(onField(stack).x, onField(stack).y);
     liftTo(nextLift);  // rises while it backs out and turns
 
     // 4. Back out, round the circle it swung in on, to `backOutDeg` off square.
@@ -486,7 +485,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
         curveToHeading(backOutHeading, side * WALL_SWING_RADIUS, WALL_BACK_OUT_VOLTS, WALL_BACK_OUT_STOP_EARLY_DEG, 0);  // slowing into it: a toggle comes next
     }
     logStep("wall stack");
-    say("Grab %s: %s\n", stack.name, sensorSawIt ? "sensor saw it" : "no sensor reading");
+    say("Grab %s: %s\n", stack.name, gripped ? "gripped" : "no grip felt");
 }
 
 // ============================================================================

@@ -3,103 +3,138 @@
 #include "config.hpp"
 #include "drivetrain.hpp"
 #include "lift.hpp"
+#include "runlog.hpp"
 #include <atomic>
 #include <cmath>
 #include <cstdint>
-#include <mutex>
 
-static pros::adi::DigitalOut piston(CLAW_PORT, false);  // false = open
-static pros::Distance sensor(AUTOGRAB_SENSOR);
+static pros::Motor motor(CLAW_MOTOR,
+                         CLAW_MOTOR_RPM == 100   ? pros::MotorGearset::red
+                         : CLAW_MOTOR_RPM == 600 ? pros::MotorGearset::blue
+                                                 : pros::MotorGearset::green,
+                         pros::MotorUnits::degrees);
 
-// The driver loop, autons and the autograb task all move the claw.
-static pros::Mutex mutex;
-static bool closed = false;
+// What the claw is doing. The driver loop and the autons ask; the task below does it.
+enum class Mode { Rest, Intake, Gripping, Opening, OpenHold };
+static std::atomic<Mode> mode{Mode::Rest};
+static std::atomic<std::uint32_t> modeSince{0};
+static std::atomic<bool> closed{false};
+
+// autograbArmNear(): off while nearRadius is 0.
 static std::atomic<bool> armed{false};
-static std::atomic<bool> autoArm{false};  // autograbAuto()
-// The odometry trigger of autograbArmNear(): off while nearRadius is 0.
 static std::atomic<double> nearX{0}, nearY{0}, nearRadius{0};
 static std::atomic<double> liftAfter{-1};
 static std::atomic<char> how{0};
 static std::atomic<std::uint32_t> whenMs{0};
 static const int CLAW_SHUT_MS = 120;
 
-static void setClaw(bool close) {
-    std::lock_guard<pros::Mutex> hold(mutex);
-    closed = close;
-    piston.set_value(close);
+static void setMode(Mode m) {
+    mode = m;
+    modeSince = pros::millis();
+}
+
+// Intake: the motor's current has jumped, so it is squeezing something. Not
+// counted just after it starts, when the current jumps too.
+static bool currentSpike() {
+    if (pros::millis() - modeSince < static_cast<std::uint32_t>(CLAW_SPIKE_IGNORE_MS)) return false;
+    std::int32_t ma = motor.get_current_draw();
+    return ma != PROS_ERR && ma > CLAW_SPIKE_MA;
+}
+
+// Opening: the motor has really stopped turning, for CLAW_STOPPED_MS in a row.
+// A jump in current alone doesn't count, so a stiff spot on the way doesn't
+// stop it short.
+static bool stoppedTurning() {
+    static std::uint32_t stillSince = 0;  // 0 = turning
+    std::uint32_t now = pros::millis();
+    double rpm = motor.get_actual_velocity();
+    bool still = std::isfinite(rpm) && std::fabs(rpm) < CLAW_STOPPED_RPM &&
+                 now - modeSince >= static_cast<std::uint32_t>(CLAW_SPIKE_IGNORE_MS);
+    if (!still) {
+        stillSince = 0;
+        return false;
+    }
+    if (!stillSince) stillSince = now;
+    return now - stillSince >= static_cast<std::uint32_t>(CLAW_STOPPED_MS);
 }
 
 static void loop() {
-    std::uint32_t clearSince = 0;
-    bool clear = false;
     while (true) {
-        // Driver control: once the claw is open and empty, autograb arms itself.
-        if (autoArm && !armed && !clawClosed()) {
-            std::uint32_t now = pros::millis();
-            // An unplugged sensor reads PROS_ERR (huge): it arms, and never grabs.
-            if (sensor.get() <= AUTOGRAB_CLEAR_MM) {
-                clear = false;
-            } else if (!clear) {
-                clear = true;
-                clearSince = now;
-            } else if (now - clearSince >= static_cast<std::uint32_t>(AUTOGRAB_REARM_MS)) {
-                autograbArm(true);
+        // An auton's grab on the move: close when the robot gets to the piece.
+        double r = nearRadius;
+        if (armed && r > 0 && std::hypot(nearX - x_pos, nearY - y_pos) <= r) {
+            clawGrab();
+            how = 'o';
+            whenMs = pros::millis();
+            nearRadius = 0;
+            armed = false;
+            double up = liftAfter;
+            liftAfter = -1;
+            if (up >= 0) {
+                pros::delay(CLAW_SHUT_MS);  // let it grip before lifting
+                liftTo(up);
             }
-        } else {
-            clear = false;
         }
-        if (armed) {
-            std::int32_t mm = sensor.get();  // PROS_ERR (huge) when unplugged, so it never grabs
-            bool seen = mm > 0 && mm < AUTOGRAB_MM;
-            double r = nearRadius;
-            bool there = r > 0 && std::hypot(nearX - x_pos, nearY - y_pos) <= r;
-            if (seen || there) {
-                setClaw(true);
-                how = seen ? 's' : 'o';
-                whenMs = pros::millis();
-                nearRadius = 0;
-                armed = false;
-                double up = liftAfter;
-                liftAfter = -1;
-                if (up >= 0) {
-                    pros::delay(CLAW_SHUT_MS);  // let it grip before lifting
-                    liftTo(up);
+
+        int power = 0;
+        switch (mode.load()) {
+            case Mode::Rest:
+                break;
+            case Mode::Intake:
+                power = 127;
+                if (currentSpike()) {
+                    setMode(Mode::Gripping);
+                    say("Claw: gripped\n");
+                    // Driver control only: an auton sets the lift itself right after a grab.
+                    double at = liftPosition();
+                    if (!pros::competition::is_autonomous() && std::isfinite(at)) liftTo(at + CLAW_GRIP_LIFT);
                 }
-            }
+                break;
+            case Mode::Gripping:
+                power = CLAW_GRIP_POWER;
+                break;
+            case Mode::Opening:
+                power = -127;
+                if (stoppedTurning() || pros::millis() - modeSince > static_cast<std::uint32_t>(CLAW_OPEN_TIMEOUT_MS)) {
+                    setMode(Mode::OpenHold);
+                }
+                break;
+            case Mode::OpenHold:
+                power = -CLAW_OPEN_HOLD_POWER;
+                break;
         }
+        motor.move(power);
         pros::delay(10);
     }
 }
 
 void initClaw() {
-    setClaw(false);
+    motor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
     pros::Task task(loop, "Claw");
 }
 
-void clawGrab() { setClaw(true); }
-// Disarms too: the piece just let go of is still in front of the sensor.
-void clawRelease() {
-    armed = false;
-    setClaw(false);
+void clawGrab() {
+    closed = true;
+    Mode m = mode;
+    if (m != Mode::Intake && m != Mode::Gripping) setMode(Mode::Intake);
 }
 
-void clawToggle() {
-    if (clawClosed()) {
-        clawRelease();
-    } else {
-        clawGrab();
+void clawRelease() {
+    armed = false;
+    closed = false;
+    Mode m = mode;
+    if (m != Mode::Opening && m != Mode::OpenHold) setMode(Mode::Opening);
+}
+
+void clawRest() {
+    if (mode == Mode::Intake) {
+        closed = false;
+        setMode(Mode::Rest);
     }
 }
 
-bool clawClosed() {
-    std::lock_guard<pros::Mutex> hold(mutex);
-    return closed;
-}
-
-void autograbAuto(bool on) {
-    autoArm = on;
-    if (!on) armed = false;
-}
+bool clawClosed() { return closed; }
+bool clawHasPiece() { return mode == Mode::Gripping; }
 
 void autograbArm(bool on) {
     nearRadius = 0;
@@ -126,5 +161,5 @@ bool autograbWait(int timeout_ms) {
         pros::delay(10);
     }
     armed = false;
-    return clawClosed();
+    return how != 0;
 }
