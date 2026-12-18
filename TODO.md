@@ -73,7 +73,7 @@ matters. Each is a number in the code; measure it and change it.
 
 - [ ] **The claw's code drives the roller motor now** (`src/sub/claw.cpp`,
       port 15, a 5.5W) but has only been tried briefly on the robot: see
-      "Ratchet claw, first run" above. The routes call `clawGrab()` for
+      "Ratchet claw, first run" below. The routes call `clawGrab()` for
       "rollers pulling in / holding" and `clawRelease()` for "let go". The
       claw has no distance sensor: a wall stack counts as taken when the
       motor's current says it gripped.
