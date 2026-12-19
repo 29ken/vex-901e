@@ -30,7 +30,8 @@ void mclEnable(bool on);
 // A piece the robot has taken (field coordinates): no longer in the way of a beam.
 void mclTaken(double x, double y);
 
-// The distance sensors it reads: right, back, left. There is none on the front.
+// The distance sensors it reads: right, back, left. Not the front one: the
+// claw's rollers, the pieces and the goals are in front of it.
 struct DistanceSensor {
     const char* name;
     pros::Distance* sensor;

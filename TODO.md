@@ -56,7 +56,7 @@ between the simulator and the robot is still to do.
       Watch the "Goal seat: ..." lines on the robot.
 - [ ] **The walls are clear plastic where the sensors aim.** In the official
       field CAD the clear panel runs 2.0 to 9.4 in up, and our sensors are
-      4.2 to 9.0 in up. The simulator's sensor is one thin beam; the real one
+      4.2 to 8.0 in up. The simulator's sensor is one thin beam; the real one
       sees a cone. The 6, 12, 24, 36 in check in section 4 answers this.
 - [ ] **No other robots in the simulator.** The MCL can't tell a robot in a
       beam from a wall. If it happens, the `MCL: ... moved` jump lines in
@@ -367,6 +367,18 @@ Brain screen, middle button = Distance page.
       (the terminal prints the line ready to paste).
 - [ ] Offsets: put the robot at a known spot and check the page's x/y. If it
       is off, the sensor offsets in `rw-config.cpp` are wrong.
+- [ ] **Where the sensors really are** (the offsets are the V4 CAD's,
+      2026-12-19). Stand behind the robot, looking toward the claw:
+      - The back sensor should be 2.5 in left of the middle. The team's numbers
+        of 2026-12-10 said right. If it is on the right, take the minus off
+        `back_sensor_offsetX` in `src/rw-config.cpp`.
+      - Cover the right-hand side sensor: "right" on the Distance page should
+        drop. If "left" drops, swap ports 2 and 8 in `src/rw-config.cpp`.
+      - The toggle-defense frame, folded in: in the CAD one of its braces is
+        4.4 in behind the back sensor, across its beam. If "back" stays near 4
+        in wherever the robot is, the sensor or the brace has to move.
+      - The front sensor: put its port in `front_sensor(21)`. The CAD doesn't
+        say which port it is on.
 - [ ] **When the sensors are used**: all through every auton, by our own MCL
       (`include/mcl.hpp`, never run on the robot). It reads the right, back
       and left sensors while the robot drives and eases x and y toward what
