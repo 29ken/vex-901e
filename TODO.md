@@ -5,20 +5,6 @@ simulator, so expect the first real runs to be off, and tune from there. Work
 down sections 0 to 7 in order. When a step gives you a number, put it in the
 named setting and upload again.
 
-## For Ken to decide
-
-- [ ] **Solo AWP when the partner has already flipped the bottom toggle.** The
-      code always flips it once and can't see its colour, so it may turn ours
-      back. What should it do?
-- [ ] **The older routes** (Left 3, Right 2, Skills) are still on the picker but
-      were written for the old clamping claw. Re-do them for the rollers, or
-      take them off? Don't pick one at a match until then.
-- [ ] **Two rules to check in the current manual** (last read in v1.1):
-      - May a drive team member hold the loader up while the robot takes a piece?
-      - The custom plastic limit (it was 12 pieces). The V4 CAD shows 7
-        polycarbonate pieces, plus 6 toggle flaps cut from VEX's large flaps. Do
-        the cut flaps count?
-
 ## 0. Bring
 
 - [ ] This Mac, a tape measure, and masking tape to mark where the robot stops.
@@ -108,8 +94,8 @@ picker.
 - [ ] **A wall stack by hand:** robot 22 degrees off square, the tip of the
       brace nearest the wall touching it, the stack between the rollers. Do the
       rollers take it? Does the cup beside it get in the way?
-- [ ] **Match loading** (if the rule allows it): with the loader held up, drive
-      in and take a piece.
+- [ ] **Match loading:** with a drive team member holding the loader up, drive in
+      and take a piece.
 
 If the claw needs retuning (`include/claw.hpp`): never grips, lower
 `CLAW_SPIKE_MA`; grips on nothing, raise it; a piece slips, raise
@@ -179,9 +165,10 @@ runs are the first test of every grab.
 - [ ] **Red Solo AWP**, once Left 4 works. It ends at 14.7 s of the 15, so it
       needs the full speed. Watch the second toggle: do the flaps reach it, and
       does anything catch with the lift up? If the robot ends up to one side,
-      move `BOTTOM_TOGGLE_RIGHT_HALF` in `src/auton/auton.hpp`. The partner has to
-      end off the wall and stay out of the right half of the bottom quadrant from
-      about 9 s.
+      move `BOTTOM_TOGGLE_RIGHT_HALF` in `src/auton/auton.hpp`. Tell the partner
+      before the match: don't flip the bottom toggle (the code always flips it
+      and can't see its colour), end off the wall, and stay out of the right half
+      of the bottom quadrant from about 9 s.
 - [ ] **One Right and one Blue auton.** They are the Red Left routes mirrored and
       turned, so if only the Right one misses, look at the left turns.
 
@@ -219,8 +206,9 @@ at the top of `src/auton/moves.cpp`.
       feels the piece, and skip the goal when the claw is empty. First see
       whether `Claw: gripped` can be trusted on the robot.
 - [ ] **The rest of Skills:** only the first 16 s of 60 are planned.
-- [ ] **If the older routes stay:** `simpleGrab()` still waits 80 ms for a claw
-      sensor that is gone.
+- [ ] **The older routes** (Left 3, Right 2, Skills) stay on the picker for now,
+      but were written for the old clamping claw: don't pick one at a match. Their
+      `simpleGrab()` still waits 80 ms for a claw sensor that is gone.
 - [ ] **Distance sensor map:** add the bare cups and move the loose Cup+Pins to
       the field CAD's positions. No difference in the simulator.
 - [ ] **A brain-screen page** that lists what is plugged into each port.

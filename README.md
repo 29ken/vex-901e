@@ -428,6 +428,9 @@ Signature event.
 
 - **Solo AWP has no spare piece** and 0.2 to 0.3 s of spare time. One missed
   piece, or a toggle that doesn't flip, and it is not the win point.
+- **Solo AWP assumes the partner hasn't flipped the bottom toggle.** It always
+  flips it and can't see its colour, so a toggle that is already ours may be
+  turned back.
 - **Nothing feels the wall or the stack in a wall-stack grab.** It is by position
   alone, too far off square for the distance sensors to help, with 0.2 to 1.5 in
   of room. A missed one costs the rest of the route.
