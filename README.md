@@ -155,10 +155,10 @@ Other useful options: `--seed N` (a different random run), `--wall stick`
 | Lift, claw, ratchet motor ports; lift heights; driving feel; the test voltage cap (`TEST_VOLTAGE_MV`, **set to 0 before a match**) | `include/config.hpp` |
 | Lift tuning (gain, slowest speed, bottom limit) | `include/lift.hpp` |
 | How far a toggle flip turns the flaps | `flipToggle()` in `src/sub/toggle.cpp` |
-| Distance sensor scales (`SCALE_RIGHT` / `BACK` / `LEFT` / `FRONT`) | `include/mcl.hpp` |
+| Distance sensor scales (`SCALE_RIGHT` / `SCALE_BACK` / `SCALE_LEFT`) | `include/mcl.hpp` |
 | MCL tuning | top of `src/sub/mcl.cpp` |
 | Robot size, field positions | `src/auton/auton.hpp` |
-| Auton speeds, distances and waits | "NUMBERS TO TUNE AT PRACTICE" at the top of `src/auton/moves.cpp` |
+| Auton speeds, distances and waits | the block at the top of `src/auton/moves.cpp` |
 | The points a route drives through | `src/auton/routes.cpp` |
 
 ## Every file and function
@@ -252,8 +252,7 @@ See [How the robot knows where it is](#how-the-robot-knows-where-it-is).
 | `uniform()`, `gaussian(sigma)` | Internal. Random numbers. |
 | `spreadAround(x, y)` | Internal. Places all 150 guesses around a position. |
 | `wallDistance(...)` | Internal. How far along a sensor's beam the first wall is. |
-| `circleDistance(...)` | Internal. How far along a beam a goal is, or -1 if the beam misses it. |
-| `plan(...)` | Internal. Decides whether one reading can be used: is the beam near square to a wall or square on a goal, and is anything in the way. |
+| `plan(...)` | Internal. Decides whether one reading can be used: is the beam near square to a wall, and is anything in the way. |
 | `weigh(...)` | Internal. Makes each guess count for more the better it explains the reading. |
 | `resample()` | Internal. Replaces unlikely guesses with copies of likely ones. |
 | `movePosition(xAxis, by)` | Internal. Moves the robot's x or y. |
@@ -403,6 +402,43 @@ ones (20 of 20 runs each, red and blue).
 | Skills | Left wall toggle | Red Left 3, then the bottom toggle. Only the start is planned. |
 | Cal: feedforward, Cal: drive log, Test: turn, Test: drive | Anywhere | Practice runs (above). |
 
+### What the pieces are worth (game manual v2.2, read 2026-12-17)
+
+A pin half counts when it can be seen: not down inside a goal, and not inside
+the gray half of a cup (<SC3>). So a goal shows one half for every pin on it.
+A red half is ours anywhere. A yellow half is ours only where that quadrant's
+toggle is red. A blue half scores for blue, whoever put it there, so no route
+takes the red-and-blue Cup+Pins on the Midfield's edges. Each black goal starts
+with a yellow pin on it.
+
+The win point (<SC8>): 6 halves and 2 goals with 2 or more at an ordinary
+event; 7 halves and 3 goals with 2 or more at an event that qualifies for
+Worlds (Signature events, region championships). Neither robot may end
+touching the wall, and a toggle a robot is touching doesn't count. Manual v2.0
+did not say that a half inside a goal is hidden, so read <SC3> again before a
+Signature event.
+
+| Auton on its own | Halves for us | Goals with 2+ | Win point |
+|---|---|---|---|
+| Left 4 | 5 | 2 | no |
+| Left 5 | 6 | 2 | ordinary events (partner only has to leave the wall) |
+| Solo AWP, partner only stays off the wall | 7 | 3 | Signature events |
+
+### Known limits of the routes
+
+- **Solo AWP has no spare piece** and 0.2 to 0.3 s of spare time. One missed
+  piece, or a toggle that doesn't flip, and it is not the win point.
+- **Nothing feels the wall or the stack in a wall-stack grab.** It is by position
+  alone, too far off square for the distance sensors to help, with 0.2 to 1.5 in
+  of room. A missed one costs the rest of the route.
+- **The claw's opening has 0.19 in to spare each side of a goal.**
+- **The yellow Cup+Pin by the Midfield stands on the Midfield's corner**, so the
+  robot's nose is up to 4.7 in inside it for under a second. That is allowed, but
+  <SG8> gives no protection there if an opponent is doing the same.
+- **No tracking wheels:** the robot can't see itself slide sideways in a fast
+  bend. That is only put right on a goal, on a wall, or by the distance sensors.
+- **RW's curve follower is new** and, by RW's own notes, not tried on many robots.
+
 ## How the robot knows where it is
 
 1. **Odometry (RW).** The drive motors' encoders and the IMU track x, y and
@@ -419,11 +455,11 @@ odometry. Each new sensor reading makes the guesses that explain it count for
 more, and the robot's position is eased toward their average by at most 0.3 in
 per step, so a move in progress never sees a jump.
 
-- It measures from the four **walls** (only when the beam is within 12 degrees
-  of square to one) and the eight outer **goals**.
-- **Loaders, wall stacks, loose Cup+Pins, the centre goal and the toggles** are
-  in the way: a beam that would cross one is ignored until the robot has taken
-  that piece.
+- It measures from the four **walls** only, and only when the beam is within 12
+  degrees of square to one.
+- **Goals, loaders, wall stacks, loose Cup+Pins and the toggles** are in the
+  way: a beam that would cross one is ignored (a piece only until the robot has
+  taken it).
 - A reading that fits nothing (another robot in the beam) changes nothing.
 - If a wall reading says the position is 2 to 6 in out three readings in a
   row (wheels spinning against a wall), the position is moved in one go.
