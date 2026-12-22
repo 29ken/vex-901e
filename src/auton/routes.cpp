@@ -36,7 +36,7 @@ void none() {}
 //   2. wall stack by the red goal       -> red goal
 //   3. wall stack by the black goal     -> black goal
 //   4. yellow Cup+Pin by the Midfield   -> red goal
-// 3D simulator (2026-12-22), 6 runs: all 4 on their goals in all 6, at 57 in/s.
+// 3D simulator (2026-12-22), 24 runs: all 4 on their goals in 20, 90 of the 96 pins, done at 11.9 s on average (57 in/s).
 // It has time to spare, so it spends some on accuracy: before each wall stack it
 // stops and turns to face down the run-in, and every leg is a straight line.
 // The frame passes no goal closer than 0.8 in.
@@ -87,7 +87,7 @@ void redLeft4() {
 //   3. yellow Cup+Pin by the corner     -> red goal
 //   4. yellow Cup+Pin by the Midfield   -> black goal
 //   5. wall stack by the black goal     -> black goal
-// 3D simulator (2026-12-22), 24 runs: all 5 on their goals in 19 or 20, 106 of the 120 pins; the fifth is let go
+// 3D simulator (2026-12-22), 24 runs: all 5 on their goals in 20, 109 of the 120 pins; the fifth is let go
 // at 14.3 to 14.6 s and the route ends by 14.9 s, at 57 in/s. That leaves no time to spare: Red Left 4 is the
 // safe one. What goes wrong in the other runs: the reverse off the red goal pivots (an aligner caught on the
 // goal's base), or the second piece comes down 0.6 in or more off the preload pin and falls.

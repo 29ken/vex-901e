@@ -41,6 +41,8 @@ constexpr double SEAT_GOOD_TO_IN = 1.0;               // how far out the positio
 
 constexpr double BACK_AWAY_SPEED = 30;         // straight reverse off the goal, in/s; any faster and it runs past the end
 constexpr double BACK_AWAY_PATH_SPEED = 42;    // reverse path after the straight, in/s
+constexpr double BACK_AWAY_PIVOTED_DEG = 6;    // a straight reverse off a goal that turned the robot more than this had a side held
+constexpr double BACK_AWAY_PIVOTED_MORE_IN = 4; // ...and reverses this much further. TODO: practice
 constexpr double LIFT_DOWN_AFTER_BACKING = 2;  // backing away, the lift comes down once the claw is this far back, in. TODO: practice
 
 constexpr double WALL_GRAB_DEG = 28;                // the straight run at the stack, off square to the wall (3D sim's bench: 0 to 28 take it; 20 passes the goal 1.5 in too close; 32 placed 24 pins in 6 runs where 28 placed 28)
@@ -474,6 +476,16 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
     followPathThrough({{clawClear.x, clawClear.y}}, BACKWARDS, KEEP_ROLLING, BACK_AWAY_SPEED);
     liftTo(LIFT_GRAB);
     followPathThrough({{straightEnd.x, straightEnd.y}}, BACKWARDS, thenThrough.empty() ? STOP_AT_END : KEEP_ROLLING, BACK_AWAY_SPEED);
+    // A straight reverse that turned the robot: one side was held (in the 3D sim, an aligner up on the goal's
+    // base, that side's wheels off the tiles and spinning). The wheels then counted inches the robot never
+    // went, so it is nearer the goal than RW thinks (3.4 in nearer, in one run, and the turn that followed swept
+    // the claw into the goal). It reverses that much further, straight, before anything else.
+    double pivoted = degreesApart(getInertialHeading(), heading);
+    if (pivoted > BACK_AWAY_PIVOTED_DEG) {
+        say("Back away: turned %.0f deg reversing off the goal (a side was held): %.0f in more\n", pivoted, BACK_AWAY_PIVOTED_MORE_IN);
+        Pt further = onField(pointAhead({x_pos, y_pos}, getInertialHeading(), -BACK_AWAY_PIVOTED_MORE_IN));
+        followPathThrough({{further.x, further.y}}, BACKWARDS, thenThrough.empty() ? STOP_AT_END : KEEP_ROLLING, BACK_AWAY_SPEED);
+    }
     if (!thenThrough.empty()) followPathThrough(thenThrough, BACKWARDS, STOP_AT_END, BACK_AWAY_PATH_SPEED);
     logStep("back away");
 }
