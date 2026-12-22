@@ -27,7 +27,6 @@ static std::atomic<double> nearX{0}, nearY{0}, nearRadius{0};
 static std::atomic<double> liftAfter{-1};
 static std::atomic<char> how{0};
 static std::atomic<std::uint32_t> whenMs{0};
-static const int CLAW_SHUT_MS = 120;
 
 static void setMode(Mode m) {
     mode = m;
@@ -40,6 +39,14 @@ static bool currentSpike() {
     if (pros::millis() - modeSince < static_cast<std::uint32_t>(CLAW_SPIKE_IGNORE_MS)) return false;
     std::int32_t ma = motor.get_current_draw();
     return ma != PROS_ERR && ma > CLAW_SPIKE_MA;
+}
+
+// Intake: stopped on a piece that is right in: the current is up and the rollers have all but stopped turning.
+// Dragging a piece in, the current is up too, but the rollers still turn.
+static bool stalledOnPiece() {
+    if (!currentSpike()) return false;
+    double rpm = motor.get_actual_velocity();
+    return std::isfinite(rpm) && std::fabs(rpm) < CLAW_SQUEEZE_RPM;
 }
 
 // Opening: the motor has really stopped turning, for CLAW_STOPPED_MS in a row.
@@ -60,6 +67,9 @@ static bool stoppedTurning() {
 }
 
 static void loop() {
+    int stalledFor = 0;             // ms the intake has been stopped on a piece
+    double liftWhenGripped = -1;    // an armed grab's lift height, waiting for the grip
+    std::uint32_t liftBy = 0;
     while (true) {
         // An auton's grab on the move: close when the robot gets to the piece.
         double r = nearRadius;
@@ -71,10 +81,15 @@ static void loop() {
             armed = false;
             double up = liftAfter;
             liftAfter = -1;
-            if (up >= 0) {
-                pros::delay(CLAW_SHUT_MS);  // let it grip before lifting
-                liftTo(up);
-            }
+            liftWhenGripped = up;
+            liftBy = pros::millis() + CLAW_LIFT_WAIT_MS;
+        }
+
+        // The lift an armed grab asked for: once the rollers have the piece right in (lifted sooner, it hangs low
+        // in the claw), or after CLAW_LIFT_WAIT_MS anyway
+        if (liftWhenGripped >= 0 && (mode == Mode::Gripping || pros::millis() >= liftBy)) {
+            liftTo(liftWhenGripped);
+            liftWhenGripped = -1;
         }
 
         int power = 0;
@@ -83,7 +98,9 @@ static void loop() {
                 break;
             case Mode::Intake:
                 power = 127;
-                if (currentSpike()) {
+                stalledFor = stalledOnPiece() ? stalledFor + 10 : 0;
+                if (stalledFor >= CLAW_STALLED_MS) {
+                    stalledFor = 0;
                     setMode(Mode::Gripping);
                     say("Claw: gripped\n");
                     // Driver control only: an auton sets the lift itself right after a grab.
@@ -94,10 +111,7 @@ static void loop() {
             case Mode::Pull:
                 power = 127;
                 // Then the light hold if it is squeezing something, else back to an ordinary intake
-                if (pros::millis() >= pullUntil) {
-                    std::int32_t ma = motor.get_current_draw();
-                    setMode(ma != PROS_ERR && ma > CLAW_SPIKE_MA ? Mode::Gripping : Mode::Intake);
-                }
+                if (pros::millis() >= pullUntil) setMode(stalledOnPiece() ? Mode::Gripping : Mode::Intake);
                 break;
             case Mode::Gripping:
                 power = CLAW_GRIP_POWER;
@@ -150,6 +164,11 @@ void clawRest() {
 
 bool clawClosed() { return closed; }
 bool clawHasPiece() { return mode == Mode::Gripping; }
+bool clawSqueezing() {
+    Mode m = mode;
+    if (m == Mode::Gripping) return true;
+    return (m == Mode::Intake || m == Mode::Pull) && stalledOnPiece();
+}
 
 void autograbArm(bool on) {
     nearRadius = 0;

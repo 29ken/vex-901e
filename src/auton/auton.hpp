@@ -135,6 +135,7 @@ void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {
 constexpr double BACK_OUT_TO_TURN = 125;     // room to turn on the spot there, and it is nearly facing the goal already
 constexpr double BACK_OUT_ALONG_WALL = 90;   // parallel to the wall: for backing on along it onto a toggle
 void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}, double backOutDeg = BACK_OUT_TO_TURN);
+void backOntoWallStackRun(Pt stack);  // from a goal just scored on: straight back onto the line of the run at this wall stack, then faces down it
 // Curves into a goal, stops with the claw over it and lets go.
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
 // Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.

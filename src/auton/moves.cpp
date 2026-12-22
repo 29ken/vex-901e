@@ -9,7 +9,8 @@ constexpr double GRAB_LIFT_EARLY = 0.75;  // lift starts up once the piece is th
 
 constexpr double SCORE_SLOW_FROM = 8;                 // down to SCORE_SLOW_FRACTION this far before the claw is over the goal, in
 constexpr double SCORE_SLOW_FRACTION = 0.7;           // speed into the goal, fraction of TOP_SPEED
-constexpr double SCORE_AIM_PAST = 0.5;                // aims the claw this far past the goal's centre, in
+constexpr double SCORE_AIM_PAST = 0;                  // aims the claw this far past the goal's centre, in
+constexpr double SCORE_REACHED_WITHIN = 0.1;          // the press onto the goal stops once the claw is this close to over its centre, in
 constexpr double SCORE_PRESS_VOLTS = 2;               // light press onto the goal while the lift sets the piece down
 // Over the goal, the lift sets the piece down into it before the claw lets go, and the robot lets go unpowered.
 // Dropped from where it arrived (before 2026-12-23), the preload went in only 4 times in 10 in the 3D simulator:
@@ -17,7 +18,20 @@ constexpr double SCORE_PRESS_VOLTS = 2;               // light press onto the go
 // rim. Set down this way it went in 96 times in 96 (12 routes x 8 seeds; 75 to 105 degrees all did).
 constexpr double SCORE_SET_DOWN_DEG = 90;             // lift degrees down from the scoring height (about 1.2 in). TODO: practice
 constexpr int SCORE_SET_DOWN_MS = 150;                // time for the lift to get there
-constexpr double GOAL_FROM_CENTRE_WHEN_SEATED = 6.0;  // goal's centre ahead of the robot's when seated, in. CAD: 5.82-6.23. TODO: measure
+constexpr double GOAL_FROM_CENTRE_WHEN_SEATED = 6.2;  // goal's centre ahead of the robot's when seated, in. CAD: 5.82-6.23; 3D sim, 14 seats: 6.07-6.36. TODO: measure
+// Onto a goal that already carries a pin, the piece is a cup going over that pin. It arrives higher than onto a
+// bare goal: braking pitches the robot forward and the cup's rim, 0.5 in over the pin on paper, knocked it off
+// (3D sim). It is then set down further, so the cup's bell is round the pin's top before the claw lets go.
+constexpr double SCORE_OVER_PIN_HIGHER_DEG = 70;      // lift degrees more on arrival (0.9 in). TODO: practice
+constexpr double SCORE_MEET_FRACTION = 0.3;           // speed as the robot meets the goal, fraction of TOP_SPEED (17 in/s). TODO: practice
+constexpr double SCORE_TALL_LIFT_DEG = 900;           // a goal whose piece is carried in higher than this (about 12 in) is met at...
+constexpr double SCORE_SLOW_TALL_FRACTION = 0.45;     // ...this fraction of TOP_SPEED, not SCORE_SLOW_FRACTION. TODO: practice
+constexpr double SCORE_EMPTY_CHECK_AT = 8;             // the claw is checked for a piece this far before it is over the goal, in
+constexpr double SCORE_STOPPED_NEAR = 2.5;            // the drive in may end early within this of its end, in...
+constexpr double SCORE_STOPPED_IN = 0.02;             // ...once the wheels turn less than this in 10 ms (2 in/s)...
+constexpr int SCORE_STOPPED_MS = 80;                  // ...for this long: the goal has stopped the robot
+constexpr double SCORE_AIM_WITHIN_DEG = 9;            // the path in ended facing further than this off the goal: a short turn to face it
+constexpr int SCORE_AIM_MS = 250;                     // time limit for that turn
 constexpr double SEATED_ONLY_WITHIN = 3.0;            // no reset on the goal if RW had the claw further than this from it, in
 constexpr double SEATED_STOPPED_WITHIN = 0.3;         // no reset if the robot still moved this far in the press's last SEATED_CHECK_MS: nothing stopped it, in
 constexpr double SEATED_STEADY_DEG = 1.0;            // ...or still turned this far in it: pivoting on the goal, not in its notch (3D sim: 2 in out)
@@ -29,31 +43,24 @@ constexpr double BACK_AWAY_SPEED = 30;         // straight reverse off the goal,
 constexpr double BACK_AWAY_PATH_SPEED = 42;    // reverse path after the straight, in/s
 constexpr double LIFT_DOWN_AFTER_BACKING = 2;  // backing away, the lift comes down once the claw is this far back, in. TODO: practice
 
-constexpr double WALL_RUN_IN_DEG = 60;              // run-in's angle off square to the wall
-constexpr double WALL_GRAB_DEG = 22;                // angle off square when it has the stack (17 to 27 works on paper)
-constexpr double WALL_LINE_UP_BACK = 10;            // line-up point: this far back along the run-in from the swing, in
-constexpr double WALL_LINE_UP_SKIP_WITHIN = 4;      // already this close to the line-up point: the path leaves it out, in
-constexpr double WALL_LINE_UP_FRACTION = 0.6;       // speed past the line-up point, fraction of TOP_SPEED
-constexpr double WALL_SWING_START_FRACTION = 0.25;  // speed arriving at the swing, fraction of TOP_SPEED
-constexpr double WALL_LINED_UP_WITHIN_DEG = 10;     // facing this close to the run-in (and no `through` points) counts as lined up
-constexpr double WALL_SWING_RADIUS = 5;             // radius of the swing and the back-out, at the robot's centre, in. TODO: practice
-constexpr double WALL_SWING_VOLTS = 8;              // swing toward the wall
-// Curving in, the path can end at 20 in/s: on the swing's 5 in radius that needs 80 in/s^2 sideways, over what the
-// omni wheels hold (sim3d: 77), so the robot slid up to 2.5 in along the wall and missed the stack. It brakes to
-// this speed first: 12 in/s needs 29 in/s^2. TODO: practice
-constexpr double WALL_SWING_ENTRY_IPS = 12;
-constexpr int WALL_SWING_ENTRY_MAX_MS = 300;        // and waits no longer than this for it
-constexpr double WALL_SWING_STOP_EARLY_DEG = 3;     // swing cut off this far before the grab angle; it coasts the rest
-constexpr int WALL_SQUARE_UP_MS = 300;              // lined up only: time limit for the turn to the grab angle after the swing
-constexpr double WALL_PUSH = 1.5;                   // swing ends this far short of the stack; the push is at most twice this, in
-constexpr double WALL_PUSH_STOP_SHORT = 0;          // push stops this far short; raise it if the robot bumps the wall, in
-constexpr double WALL_PUSH_VOLTS = 6;               // push onto the stack
-constexpr int WALL_PUSH_MS = 500;                   // time limit for the push
+constexpr double WALL_GRAB_DEG = 28;                // the straight run at the stack, off square to the wall (3D sim's bench: 0 to 28 take it; 20 passes the goal 1.5 in too close; 32 placed 24 pins in 6 runs where 28 placed 28)
+constexpr double WALL_AIM_TO_SIDE = 0.4;            // the claw's centre line passes the stack this far to the side away from the wall's near end, in (bench: 1.2 in the other way misses)
+constexpr double WALL_STRAIGHT_IN = 4.5;            // length of the straight run at the stack, in
+constexpr double WALL_STRAIGHT_FRACTION = 0.45;     // speed onto that straight, fraction of TOP_SPEED
+constexpr double WALL_ARRIVE_FRACTION = 0.2;        // speed arriving at the stack
+constexpr double WALL_STOP_OFF_WALL = 0.5;          // the drive in ends with the front brace this far off the wall, in (the rollers reach the stack 1.5 in sooner)
+constexpr double WALL_SWING_RADIUS = 5;             // radius of the back-out, at the robot's centre, in. TODO: practice
+constexpr double WALL_PUSH_VOLTS = 2.5;             // light push on toward the stack while waiting for the rollers to have it
+constexpr int WALL_PUSH_MS = 150;                   // ...for this long at most
+constexpr int WALL_GRIP_WAIT_MS = 500;              // waits this long at most for the rollers to stall on the stack
+constexpr int WALL_GRIP_STEADY_MS = 40;             // ...stalled this long in a row counts
 constexpr int WALL_PULL_MS = 800;                   // rollers at full power this long from the push on, stalled or not (TODO: practice)
+constexpr double WALL_NEIGHBOURS_WITHIN = 4;         // the cups either side of a wall stack stand 3.15 in from it, in
+constexpr double WALL_LINE_UP_BACK_MIN = 6;         // backOntoWallStackRun() reverses at least this far off the goal (room to turn), in
+constexpr double WALL_LINE_UP_BACK_MAX = 20;        // ...and at most this far
+constexpr int WALL_LINE_UP_TURN_MS = 600;           // time limit for its turn to face down the run
 constexpr double WALL_BACK_OUT_VOLTS = 12;          // back-out from the wall
 constexpr double WALL_BACK_OUT_STOP_EARLY_DEG = 10; // a back-out before a toggle is cut off this early, to end parallel to the wall
-constexpr double WALL_CURVING_IN_STOPS_SHORT = 1;   // curving in: the path runs this far past the swing's start, in
-constexpr double WALL_CURVING_IN_ENDS_WIDE = 1.2;   // curving in: aims this far along the wall away from where it came from, in. TODO: practice
 
 constexpr int TOGGLE_FLIPS_RED = 1;               // flips to turn a yellow toggle red (1 or 2: the CAD can't say). TODO: practice
 constexpr int TOGGLE_FLIPS_BLUE = 1;              // flips to turn one blue; should match red (mirror image in the CAD). TODO: practice
@@ -196,6 +203,8 @@ void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool
     followPath(path, timeLimit, backwards, stopAtEnd, std::min(topSpeed, TOP_SPEED * AUTON_SPEED));
 }
 
+static std::vector<Waypoint> pathInBackground;  // scoreOnGoal()'s path in (runAsync() takes no inputs)
+static double pathInBackgroundSpeed = 0;
 static double turnHeading = 0;                                     // turnToFace()'s heading (runAsync() takes no inputs)
 static double curveHeading = 0, curveRadius = 0, curveVolts = 0;  // the same for curveToHeading()
 
@@ -339,31 +348,86 @@ void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through) {
 // Stopped against the goal, the seat is better than the MCL: tried the other way round (the MCL winning when it
 // thought itself sure to 2 in), the MCL was 3 in out in most of the routes it overruled the seat in.
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
+    bool ontoPin = liftHeight > LIFT_ALLIANCE_GOAL + 1;  // every goal but a bare alliance goal
+    double setDown = SCORE_SET_DOWN_DEG + (ontoPin ? SCORE_OVER_PIN_HIGHER_DEG : 0);
+    if (ontoPin) liftHeight += SCORE_OVER_PIN_HIGHER_DEG;
     liftTo(liftHeight);
 
+    // The goal is what stops the robot. With the lift high the robot's weight is high too: into the goal at
+    // SCORE_SLOW_FRACTION (34 in/s) with the lift 15 in up, it pitched forward and the goal aligner rode up onto
+    // the goal's base, three wheels off the tiles (3D sim, 2 runs in 12). So a tall stack is met slower.
+    double slowTo = liftHeight > SCORE_TALL_LIFT_DEG ? SCORE_SLOW_TALL_FRACTION : SCORE_SLOW_FRACTION;
     Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};  // start of the straight run into the goal
     bool roomToSlowDown = std::hypot(goal.x - comingFrom.x, goal.y - comingFrom.y) > CLAW_REACH + SCORE_SLOW_FROM + 2;  // over 2 in to spare
-    Pt slowBy = pointShortOf(goal, comingFrom, CLAW_REACH + SCORE_SLOW_FROM);  // down to SCORE_SLOW_FRACTION here
-    Pt stopAt = pointShortOf(goal, comingFrom, CLAW_REACH - SCORE_AIM_PAST);   // the path's end
-    if (roomToSlowDown) through.push_back({slowBy.x, slowBy.y, SCORE_SLOW_FRACTION});
-    through.push_back({stopAt.x, stopAt.y, SCORE_SLOW_FRACTION});
+    Pt slowBy = pointShortOf(goal, comingFrom, CLAW_REACH + SCORE_SLOW_FROM);  // down to `slowTo` here
+    Pt stopAt = pointShortOf(goal, comingFrom, CLAW_REACH - SCORE_AIM_PAST);   // the path's end (ended 1.5 in short and pressed in, the pieces went on 1 to 3.5 in off: the firm stop against the goal is what places them)
+    if (roomToSlowDown) through.push_back({slowBy.x, slowBy.y, slowTo});
+    // ...and its last point asks for less still. It does not slow the robot much (RW's follower brakes gently:
+    // it still meets the goal at about 35 in/s), and in the 3D sim the robot bounces 0.1 to 0.2 in off the tiles
+    // there; about 1 time in 10 it comes down with an aligner on the goal's base and the reverse off the goal
+    // pivots. TODO: practice, and a harder brake before the goal if the real robot does this.
+    double meetAt = std::min(slowTo, SCORE_MEET_FRACTION);
+    through.push_back({stopAt.x, stopAt.y, meetAt});
 
-    followPathThrough(through, FORWARDS, STOP_AT_END, topSpeedSoLiftIsReady(through, liftHeight, LIFT_CLOSE_ENOUGH_TO_SCORE));
+    // The drive in runs in the background, so it can be ended when the goal has stopped the robot: RW's follower
+    // only ends at the path's end, and with RW's position 1 in short of where the robot really was it pushed on
+    // against the goal for its whole time limit, over 2 s (3D sim; the "stuck at the goal").
+    Pt goalAt = onField(goal);
+    auto wheelsInches = [] { return (getLeftRotationDegree() + getRightRotationDegree()) / 2 / 360.0 * wheel_distance_in; };
+    pathInBackground = through;
+    pathInBackgroundSpeed = topSpeedSoLiftIsReady(through, liftHeight, LIFT_CLOSE_ENOUGH_TO_SCORE);
+    runAsync([] { followPathThrough(pathInBackground, FORWARDS, STOP_AT_END, pathInBackgroundSpeed); });
+    pros::delay(30);
+    bool emptyChecked = false;
+    for (int stopped = 0; isMotionRunning();) {
+        double before = wheelsInches();
+        pros::delay(10);
+        // Nothing gripped (the grab before this missed): the rollers stop before they reach the goal, or they
+        // would pull what is already on it back off. The move itself still runs, so the rest of the route keeps
+        // its timing and its places. Checked this close to the goal and not at the start: straight after a
+        // rolling grab the rollers are still drawing the piece in and have not stalled on it yet.
+        if (!emptyChecked && distanceTo(goalAt) < CLAW_REACH + SCORE_EMPTY_CHECK_AT) {
+            emptyChecked = true;
+            if (!clawHasPiece()) {
+                say("Score on %s: the claw has gripped nothing; rollers stopped\n", goal.name);
+                clawRest();
+            }
+        }
+        bool atGoal = distanceTo(goalAt) < CLAW_REACH + SCORE_STOPPED_NEAR;
+        stopped = atGoal && std::fabs(wheelsInches() - before) < SCORE_STOPPED_IN ? stopped + 10 : 0;
+        if (stopped >= SCORE_STOPPED_MS) {
+            cancelMotion();
+            say("Score on %s: stopped against it %.1f in before the path's end\n", goal.name, distanceTo(goalAt) - CLAW_REACH);
+            break;
+        }
+    }
     if (liftDegreesLeft(liftHeight, LIFT_CLOSE_ENOUGH_TO_SCORE) > 0) {
         waitForLift(liftHeight, LIFT_CLOSE_ENOUGH_TO_SCORE, 1500);
         logStep("lift");
     }
     logStep("in");
+    // The path follower can end a bent path an inch or two to one side: face the goal before pressing onto it
+    double toGoal = std::atan2(goalAt.x - x_pos, goalAt.y - y_pos) * 180 / M_PI;
+    if (degreesApart(getInertialHeading(), toGoal) > SCORE_AIM_WITHIN_DEG && distanceTo(goalAt) > CLAW_REACH - 2) {
+        turnToAngle(toGoal, slowedLimit(SCORE_AIM_MS), true, cappedVolts(12));
+        logStep("faced the goal");
+    }
 
+    // The press goes on only until the claw is over the goal's centre. On a low stack the claw's backstop meets
+    // what is on the goal and stops the robot there (the wheels spin on, and the position runs ahead to the
+    // centre). A stack taller than the claw is carried stops nothing: pressing on for the whole set-down took
+    // the piece 0.8 in past the centre (3D sim).
     driveChassis(SCORE_PRESS_VOLTS, SCORE_PRESS_VOLTS);
-    liftTo(liftHeight - SCORE_SET_DOWN_DEG);
-    pros::delay(SCORE_SET_DOWN_MS);
+    liftTo(liftHeight - setDown);
+    for (int waited = 0; waited < SCORE_SET_DOWN_MS; waited += 10) {
+        if (distanceTo(goalAt) <= CLAW_REACH + SCORE_REACHED_WITHIN) driveChassis(0, 0);
+        pros::delay(10);
+    }
     driveChassis(0, 0);
     clawRelease();
     Pt claw = pointAhead({x_pos, y_pos}, getInertialHeading(), CLAW_REACH);  // where RW has the claw
     Pt goalOnField = onField(goal);
     double clawMissOnArrival = std::hypot(claw.x - goalOnField.x, claw.y - goalOnField.y);
-    auto wheelsInches = [] { return (getLeftRotationDegree() + getRightRotationDegree()) / 2 / 360.0 * wheel_distance_in; };
     pros::delay(CLAW_LET_GO_MS - SEATED_CHECK_MS);
     double nearEnd = wheelsInches();
     double headingNearEnd = getInertialHeading();
@@ -393,6 +457,7 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
         setPose(centre.x, centre.y, heading);
         mclPositionSet(SEAT_GOOD_TO_IN, SEAT_GOOD_TO_IN);
     }
+    mclPlaced(goalOnField.x, goalOnField.y);
     logStep("release");
     say("Scored on %s\n", goal.name);
 }
@@ -414,77 +479,109 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
 }
 
 // Takes the Cup+Pin stack at `stack` off its wall, after the `through` points, with the lift down and the rollers
-// pulling in, then starts the lift up to `nextLift` as it backs out. A straight drive at the wall won't do: a
-// bare cup stands either side of the stack, and the goal is 21.54 in in front of it while the robot is 16.06 in
-// long with the rollers, so coming in square its tail would be on the goal (V4 CAD, official field CAD). So:
-//  1. It runs in at WALL_RUN_IN_DEG off square, which takes its tail past the goal.
-//  2. It swings toward the wall on a tight circle to WALL_GRAB_DEG off square, cut off just before it: the robot
-//     coasts the rest, and a few degrees more.
-//  3. It pushes straight in, gently, until the stack is in the rollers, which pull it out of the row. The claw
-//     motor's current says when it has gripped it (the simulator's never does); only if it gripped is the distance
-//     sensors' map told the stack is gone, as one left at the wall still blocks them.
-//  4. It backs out round the same circle, tail first along the wall, until it is `backOutDeg` off square. It
-//     can't turn on the spot anywhere between the wall and the goal (1.44 in to spare in all). At
-//     BACK_OUT_TO_TURN (125) it can: 3.3 in clear of the goal and 2.1 of the wall, on paper; it gets there at
-//     full power, as a turn or a drive comes next. At BACK_OUT_ALONG_WALL (90) it slows into ending parallel to
-//     the wall, for a toggle next.
-// It arrives one of two ways:
-//  - Lined up (Left 4, Left 5): no `through` points, and the route stopped it at the line-up point facing down
-//    the run-in (within WALL_LINED_UP_WITHIN_DEG). It drives the run-in straight, swings, and squares up with a
-//    short turn on the spot, as there is time to turn back the degrees it coasted past.
-//  - Curving in (Solo AWP, no time to stop): it bends onto the run-in from where it is. Faster, but the tail
-//    passes the goal closer (0.3 in at the least in the simulator), and the robot doesn't end on the run-in, so
-//    it needs the two WALL_CURVING_IN corrections (found in the simulator): the path follower stops short, and
-//    the swing ends along the wall toward where it came from. Change WALL_CURVING_IN_ENDS_WIDE if Solo AWP's
-//    stacks end off-centre the same way every time.
-// Nothing here feels the wall or the stack: it is as good as the robot's idea of where it is, about an inch.
-void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, double backOutDeg) {
+// pulling in, then lifts it to `nextLift` and backs out. A straight drive square at the wall won't do: a bare cup
+// stands either side of the stack, and the goal is 21.54 in in front of it while the robot is 16.06 in long with
+// the rollers, so coming in square its tail would be on the goal (V4 CAD, official field CAD). So:
+//  1. It drives a path that ends in a straight WALL_STRAIGHT_IN long, WALL_GRAB_DEG off square to the wall on the
+//     side it comes from, slowing to WALL_ARRIVE_FRACTION. The claw's centre line passes WALL_AIM_TO_SIDE beside
+//     the stack. The path is followed from wherever the robot is, so it should start near that line and facing
+//     roughly down it: the routes stop and turn first (after the preload, and backOntoWallStackRun()).
+//  2. It pushes on lightly until the rollers have stalled on the stack (clawSqueezing()), WALL_GRIP_WAIT_MS at
+//     most. Only if they gripped is the distance sensors' map told the stack and the cups beside it are gone.
+//  3. The lift starts up, and it backs out round a tight circle, tail first along the wall, until it is
+//     `backOutDeg` off square. It can't turn on the spot anywhere between the wall and the goal (1.44 in to spare
+//     in all). At BACK_OUT_TO_TURN (125) it can: 3.3 in clear of the goal and 2.1 of the wall, on paper. At
+//     BACK_OUT_ALONG_WALL (90) it slows into ending parallel to the wall, for a toggle next.
+// Nothing here feels the wall: the run is as good as the robot's idea of where it is, about an inch.
+// 3D simulator, Red Left 5 over 24 runs: the first stack was taken and placed in 21, the second in 20.
+
+// The straight run at a wall stack, in the route's coordinates: the heading it is driven at, WALL_GRAB_DEG off
+// square to the wall on the side the robot comes from, and the point the claw's centre line runs through.
+struct WallRun {
+    double facingWall;  // heading square to the wall
+    int side;           // +1: the wall is on the robot's right as it runs in
+    double heading;     // of the run
+    Pt aim;             // on the claw's centre line, beside the stack
+};
+static WallRun wallRunAt(Pt stack, Pt comingFrom) {
+    WallRun run;
     bool onLeftWall = std::fabs(stack.x) > std::fabs(stack.y);  // as the route is written; otherwise the bottom wall
-    double facingWall = onLeftWall ? 270 : 180;                  // heading square to the wall
+    run.facingWall = onLeftWall ? 270 : 180;
+    bool wallOnRight = onLeftWall ? comingFrom.y > stack.y : comingFrom.x < stack.x;
+    run.side = wallOnRight ? +1 : -1;
+    run.heading = run.facingWall - run.side * WALL_GRAB_DEG;
+    run.aim = pointAhead(stack, run.heading - run.side * 90, WALL_AIM_TO_SIDE);
+    return run;
+}
+
+// From a goal the robot has just scored on: reverses straight until its centre is on the line of the run at
+// `stack` (grabWallStack()'s straight, carried back), stops, and turns to face down that run. How far back comes
+// from where the robot is and which way it faces, so a seat a few degrees round the goal still ends on the line
+// (a fixed 8 in ended 1 in to the goal's side of it, and the frame's corner caught the goal: 3D sim, 2 runs in 6).
+void backOntoWallStackRun(Pt stack) {
+    WallRun run = wallRunAt(stack, robotOnRoute());
+    Pt aim = onField(run.aim);
+    double runHeading = onField(run.heading);
+    double h = getInertialHeading() * M_PI / 180, g = runHeading * M_PI / 180;
+    double ux = std::sin(h), uy = std::cos(h), vx = std::sin(g), vy = std::cos(g);
+    double wx = x_pos - aim.x, wy = y_pos - aim.y;
+    double cross = vx * uy - ux * vy;  // 0 with the robot facing along the run: no straight back reaches it
+    double back = std::fabs(cross) > 0.2 ? (vx * wy - vy * wx) / cross : WALL_LINE_UP_BACK_MIN;
+    back = std::clamp(back, WALL_LINE_UP_BACK_MIN, WALL_LINE_UP_BACK_MAX);
+    say("Wall stack line-up: %.1f in back, then to heading %.0f\n", back, runHeading);
+    backAway(back);
+    stopAndHold();
+    // As turnToFace(): RW's turn in the background, cut off early. Left to finish it holds still for about
+    // 0.3 s at the end, and the run at the stack steers anyway.
+    turnHeading = runHeading;
+    double toTurn = degreesApart(getInertialHeading(), turnHeading);
+    runAsync([] { turnToAngle(turnHeading, slowedLimit(WALL_LINE_UP_TURN_MS), true, cappedVolts(12)); });
+    waitUntilTurned(toTurn - TURN_STOP_EARLY_DEG);
+    cancelMotion();
+    logStep("lined up");
+}
+
+void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, double backOutDeg) {
     Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};  // where the robot comes from
-    bool wallOnRight = onLeftWall ? comingFrom.y > stack.y : comingFrom.x < stack.x;  // as the robot runs in
-    int side = wallOnRight ? +1 : -1;                                                  // +1: the wall is on the robot's right
-    double runInHeading = facingWall - side * WALL_RUN_IN_DEG;
-    double grabHeading = facingWall - side * WALL_GRAB_DEG;
-    double towardWall = side * 90;  // added to a heading: toward the robot's wall side
-    bool stoppedFacingRunIn = through.empty() && degreesApart(getInertialHeading(), onField(runInHeading)) <= WALL_LINED_UP_WITHIN_DEG;  // lined up; otherwise curving in
+    WallRun run = wallRunAt(stack, comingFrom);
+    double facingWall = run.facingWall;
+    int side = run.side;
+    double grabHeading = run.heading;
 
     double offSquare = WALL_GRAB_DEG * M_PI / 180;  // radians
-    double centreFromWall = ROBOT_FRONT * std::cos(offSquare) + BRACE_TIP_FROM_CENTRE_LINE * std::sin(offSquare);  // with the stack, a front brace's tip on the wall
-    double stackAhead = (centreFromWall - STACK_FROM_WALL) / std::cos(offSquare);  // stack ahead of the robot's centre then: 7.72 in at 22 degrees
+    double centreFromWall = ROBOT_FRONT * std::cos(offSquare) + BRACE_TIP_FROM_CENTRE_LINE * std::sin(offSquare);  // a front brace's tip on the wall
+    double stackAheadOnWall = (centreFromWall - STACK_FROM_WALL) / std::cos(offSquare);  // the stack ahead of the robot's centre then
+    double stackAhead = stackAheadOnWall + WALL_STOP_OFF_WALL;                           // ...and where the drive in ends
 
-    Pt aim = stoppedFacingRunIn ? stack : pointAhead(stack, facingWall + side * 90, WALL_CURVING_IN_ENDS_WIDE);  // what the grab aims at
-    Pt swingEnd = pointAhead(aim, grabHeading, -(stackAhead + WALL_PUSH));                    // WALL_PUSH short of having the stack
-    Pt swingCentre = pointAhead(swingEnd, grabHeading + towardWall, WALL_SWING_RADIUS);       // centre of the swing's circle
-    Pt swingStart = pointAhead(swingCentre, runInHeading + towardWall, -WALL_SWING_RADIUS);   // end of the run-in
-    Pt lineUp = pointAhead(swingStart, runInHeading, -WALL_LINE_UP_BACK);                     // line-up point, on the run-in
-    Pt runInEnd = stoppedFacingRunIn ? swingStart : pointAhead(swingStart, runInHeading, WALL_CURVING_IN_STOPS_SHORT);  // end of the path down the run-in
+    Pt aim = run.aim;                                                         // what the claw's centre line runs through
+    Pt grabAt = pointAhead(aim, grabHeading, -stackAhead);                    // the robot's centre with the stack in the rollers
+    Pt straightFrom = pointAhead(grabAt, grabHeading, -WALL_STRAIGHT_IN);     // start of the straight run at the stack
 
     liftTo(LIFT_GRAB);
     clawGrab();
 
-    double fromLineUp = distanceTo(onField(lineUp));
-    bool atLineUpPoint = fromLineUp <= WALL_LINE_UP_SKIP_WITHIN;  // close enough to leave the line-up point out
-    say("Wall stack: %.2f in from the line-up point (%.2f, %.2f)%s\n", fromLineUp, lineUp.x, lineUp.y, stoppedFacingRunIn ? ", lined up" : atLineUpPoint ? ", curving in" : ", curving in through it");
-    if (!atLineUpPoint) through.push_back({lineUp.x, lineUp.y, WALL_LINE_UP_FRACTION});
-    through.push_back({runInEnd.x, runInEnd.y, WALL_SWING_START_FRACTION});
+    say("Wall stack: from (%.2f, %.2f), straight in from (%.2f, %.2f) to (%.2f, %.2f)\n", robotOnRoute().x, robotOnRoute().y, straightFrom.x, straightFrom.y, grabAt.x, grabAt.y);
+    through.push_back({straightFrom.x, straightFrom.y, WALL_STRAIGHT_FRACTION});
+    through.push_back({grabAt.x, grabAt.y, WALL_ARRIVE_FRACTION});
+    clawPullIn(WALL_PULL_MS);  // the side cups stall the rollers; keep pulling instead of dropping to a light hold
     followPathThrough(through, FORWARDS, STOP_AT_END);
-    slowTo(WALL_SWING_ENTRY_IPS, WALL_SWING_ENTRY_MAX_MS);
+    driveChassis(0, 0);
     logStep("to the wall stack");
 
-    curveToHeading(grabHeading, side * WALL_SWING_RADIUS, WALL_SWING_VOLTS, WALL_SWING_STOP_EARLY_DEG, 0);
-    if (stoppedFacingRunIn) turnToAngle(onField(grabHeading), slowedLimit(WALL_SQUARE_UP_MS), true, cappedVolts(12));
+    // The lift waits for the rollers to have the stack right in (their motor stalls on it): lifted while it is
+    // still coming, the stack ends up hanging low in the claw (1.9 in low in the 3D simulator, and the cup then
+    // hit the pin already on the goal). Not there yet: a light push on toward it meanwhile.
+    bool gripped = false;
+    driveChassis(cappedVolts(WALL_PUSH_VOLTS), cappedVolts(WALL_PUSH_VOLTS));
+    for (int waited = 0, squeezed = 0; waited < WALL_GRIP_WAIT_MS && !gripped; waited += 10) {
+        squeezed = clawSqueezing() ? squeezed + 10 : 0;
+        gripped = squeezed >= WALL_GRIP_STEADY_MS;
+        if (waited >= WALL_PUSH_MS) driveChassis(0, 0);
+        pros::delay(10);
+    }
     driveChassis(0, 0);
-    logStep("swung to face it");
-
-    double push = std::clamp(distanceTo(onField(aim)) - stackAhead - WALL_PUSH_STOP_SHORT, 0.0, 2 * WALL_PUSH);  // from where the swing really ended, in
-    clawPullIn(WALL_PULL_MS);  // the side cups stall the rollers; keep pulling instead of dropping to a light hold
-    driveTo(push, slowedLimit(WALL_PUSH_MS), true, cappedVolts(WALL_PUSH_VOLTS));
-    driveChassis(0, 0);
-    pros::delay(CLAW_PULL_IN_MS);
-    bool gripped = clawHasPiece();  // the claw motor's current says it has the stack (never in the simulator)
     logStep("pushed onto the stack");
-    if (gripped) mclTaken(onField(stack).x, onField(stack).y);
+    if (gripped) mclTaken(onField(stack).x, onField(stack).y, WALL_NEIGHBOURS_WITHIN);  // the cups beside it tip over as it comes out
     liftTo(nextLift);
 
     double backOutHeading = facingWall - side * backOutDeg;  // on the run-in's side

@@ -59,7 +59,11 @@ static int powerNow(double position, std::uint32_t now) {
 static void loop() {
     while (true) {
         int power = powerNow(liftPosition(), pros::millis());
-        lift.move(power);
+        // At rest it holds its height (the motors' brake mode, set in initLift()): move(0) is 0 V, which only
+        // brakes, and the lift sinks under the claw and what it holds (0.9 in in a 3D simulator route, enough
+        // for the claw to catch the pin on a goal it was meant to pass over)
+        if (power == 0) lift.brake();
+        else lift.move(power);
         ratchetHelpLift(power);  // going up, the ratchet motor lifts too
         pros::delay(10);
     }

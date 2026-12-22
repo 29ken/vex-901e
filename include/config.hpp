@@ -43,8 +43,9 @@ inline constexpr int RATCHET_MOTOR_RPM = 200;
 inline constexpr double LIFT_GRAB = 0;             // picking up from the floor or a wall stack
 inline constexpr double LIFT_CARRY = 120;          // holding something while driving
 inline constexpr double LIFT_ALLIANCE_GOAL = 300;  // claw over a red/blue goal (3.25 in tall)
-inline constexpr double LIFT_NEUTRAL_GOAL = 450;   // claw over a black goal (5.8 in tall)
-inline constexpr double LIFT_PER_PIECE = 250;      // extra for each piece already on that goal
+inline constexpr double LIFT_NEUTRAL_GOAL = 750;   // claw over a black goal and the pin it starts with (the pin's top is 9.1 in up; at 450 the cup met the pin's side)
+inline constexpr double LIFT_PER_PIN = 250;       // extra over a goal that carries a pin of ours on its stake (the pin's top is 3.3 in above the stake's)
+inline constexpr double LIFT_PER_CUP_PIN = 515;   // extra for each Cup+Pin already on that goal: its pin stands 3.3 in out of the cup, so the top goes up 6.75 in (3D sim; at 250 the third piece met that pin)
 
 inline constexpr int STICK_DEADBAND = 8;
 

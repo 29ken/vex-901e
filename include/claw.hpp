@@ -33,6 +33,9 @@ void clawRest();
 bool clawClosed();
 // True while the intake has gripped something (the motor's current said so).
 bool clawHasPiece();
+// True while the rollers are pulling at full power, the motor's current is up and it has all but stopped turning:
+// they are stopped against a piece that is right in. During clawPullIn() too, when clawHasPiece() can't say yet.
+bool clawSqueezing();
 
 // For autons grabbing on the move: closes the claw once the robot's centre
 // (RW's odometry) is within radius_in of (x, y) in field coordinates.
@@ -48,6 +51,9 @@ bool autograbWait(int timeout_ms);
 
 // Tuning. Every number is a starting guess. TODO: practice
 inline constexpr int CLAW_SPIKE_MA = 900;           // intake: motor current that means it has gripped (the claw motor is a 5.5W)
+inline constexpr int CLAW_STALLED_MS = 30;          // intake: stopped on the piece this long before it counts as gripped
+inline constexpr int CLAW_LIFT_WAIT_MS = 350;       // an auton's grab on the move lifts this long after the claw got there, gripped or not
+inline constexpr double CLAW_SQUEEZE_RPM = 25;      // intake: with the current up and slower than this, the rollers are stopped on the piece
 inline constexpr double CLAW_STOPPED_RPM = 5;       // opening: slower than this...
 inline constexpr int CLAW_STOPPED_MS = 250;         // ...for this long means it is fully open
 inline constexpr int CLAW_SPIKE_IGNORE_MS = 150;    // the current also jumps when the motor starts: ignore it this long
