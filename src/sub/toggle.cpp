@@ -50,8 +50,13 @@ constexpr int FLIP_TIMEOUT_MS = 2000;       // gives up: jammed, or the motor's 
 constexpr int FLIP_MS = 500;                // a flip in the simulator, and with no encoder. TODO: time a real flip
 void flipToggle() {
 #ifdef RW_SIM_PROS
-    pros::delay(FLIP_MS);  // the simulator has no flaps
-#else
+    // The 2D simulator has no flaps, so it waits; the 3D one turns them, so the code below runs as on the robot
+    if (!rwsim::toggleFlipped()) {
+        pros::delay(FLIP_MS);
+        spinFlaps(0);
+        return;
+    }
+#endif
     double start = flapAngle();
     spinFlaps(127);
     if (!std::isfinite(start)) {
@@ -73,5 +78,4 @@ void flipToggle() {
         }
     }
     spinFlaps(0);
-#endif
 }

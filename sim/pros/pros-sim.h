@@ -145,6 +145,11 @@ inline double freeRpm(pros::MotorGears gears) {
   if (gears == pros::MotorGears::blue) return 600;
   return 0;  // Keeps the cartridge the port already has
 }
+inline void made(int32_t port, pros::MotorGears gears) {
+  MotorMade& m = motorsMade()[prosPort(port)];
+  m.reversed = port < 0;
+  if (freeRpm(gears) > 0) m.rpm = freeRpm(gears);
+}
 inline int brakeMode(pros::MotorBrake mode) { return mode == pros::MotorBrake::coast ? 0 : (mode == pros::MotorBrake::brake ? 1 : 2); }
 // Encoder counts per degree, for counts units (1800, 900 or 300 per turn for red, green, blue)
 inline double countsPerDegree(int32_t port) {
@@ -214,6 +219,7 @@ class Motor {
   explicit Motor(int8_t port, MotorGears gearset = MotorGears::invalid, MotorUnits encoder_units = MotorUnits::invalid)
       : port_(port), sim_(rwsim::prosPort(port)) {
     rwsim::motorRegister(sim_, rwsim::pros_motor::freeRpm(gearset));
+    rwsim::pros_motor::made(port, gearset);
     if (encoder_units != MotorUnits::invalid) units_ = encoder_units;
   }
 
@@ -254,14 +260,14 @@ class Motor {
   }
   double get_actual_velocity(uint8_t index = 0) const { (void)index; return rwsim::motorRpm(sim_); }
   double get_temperature(uint8_t index = 0) const { (void)index; return 30; }
-  int32_t get_current_draw(uint8_t index = 0) const { (void)index; return 500; }
+  int32_t get_current_draw(uint8_t index = 0) const { (void)index; return (int32_t)std::lround(rwsim::motorCurrentMa(sim_)); }
   int32_t get_voltage(uint8_t index = 0) const { (void)index; return 12000; }
   double get_power(uint8_t index = 0) const { (void)index; return 0; }
   double get_torque(uint8_t index = 0) const { (void)index; return 0; }
   double get_efficiency(uint8_t index = 0) const { (void)index; return 50; }
   int32_t is_over_temp(uint8_t index = 0) const { (void)index; return 0; }
   int32_t is_reversed(uint8_t index = 0) const { (void)index; return port_ < 0; }
-  int32_t set_reversed(bool reverse, uint8_t index = 0) { (void)index; port_ = reverse ? -std::abs(port_) : std::abs(port_); return 1; }
+  int32_t set_reversed(bool reverse, uint8_t index = 0) { (void)index; port_ = reverse ? -std::abs(port_) : std::abs(port_); rwsim::motorsMade()[sim_].reversed = reverse; return 1; }
   int8_t get_port(uint8_t index = 0) const { (void)index; return (int8_t)port_; }
   bool is_installed() { return true; }
   int32_t index() const { return sim_; }  // The simulator's port number
@@ -277,6 +283,7 @@ class MotorGroup {
     for (int8_t port : ports_) {
       sims_.push_back(rwsim::prosPort(port));
       rwsim::motorRegister(sims_.back(), rwsim::pros_motor::freeRpm(gearset));
+      rwsim::pros_motor::made(port, gearset);
     }
     units_.assign(ports_.size(), encoder_units == MotorUnits::invalid ? MotorUnits::degrees : encoder_units);
     brakes_.assign(ports_.size(), MotorBrake::coast);
@@ -335,7 +342,7 @@ class MotorGroup {
   }
   double get_temperature(uint8_t index = 0) const { (void)index; return 30; }
   std::vector<double> get_temperature_all() const { return std::vector<double>(ports_.size(), 30); }  // 901E: our temperature screen uses it
-  int32_t get_current_draw(uint8_t index = 0) const { (void)index; return 500; }
+  int32_t get_current_draw(uint8_t index = 0) const { return index < sims_.size() ? (int32_t)std::lround(rwsim::motorCurrentMa(sims_[index])) : 500; }
   int32_t get_voltage(uint8_t index = 0) const { (void)index; return 12000; }
   int32_t is_over_temp(uint8_t index = 0) const { (void)index; return 0; }
   int8_t get_port(uint8_t index = 0) const { return index < ports_.size() ? ports_[index] : 0; }

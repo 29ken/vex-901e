@@ -20,6 +20,14 @@
 // position from something solid (setPose() when pressed on a goal or a wall)
 // still works: the guesses move with it.
 //
+// It also keeps how far out the position may be by now (mclUncertainty()): it
+// grows as the robot drives and when its wheels slip, and a wall reading brings
+// it down. A wall that says the position is out by more than easing can fix
+// moves it in one go, if the reading repeats and is within 3 times that.
+// Slip: when the drive encoders say the robot turned more than the IMU did, a
+// side spun, and the inches it ran on are taken back out of the position. The
+// position never goes nearer a wall than half the robot's width.
+//
 // Needs field-centred coordinates (the walls at +-70.25 in), which every route
 // sets with setPose() at its start.
 
@@ -29,8 +37,17 @@ void initMcl();
 void mclEnable(bool on);
 // A piece the robot has taken (field coordinates): no longer in the way of a beam.
 void mclTaken(double x, double y);
+// How far out the robot's position may be by now, in inches (the larger of x and
+// y): small just after a wall reading or setPose(), growing as it drives and when
+// its wheels slip.
+double mclUncertainty();
+// The position has just been set from something solid (a setPose() that moved it
+// under 3 in, which the MCL can't tell from driving): good to about `spreadXIn`
+// along x and `spreadYIn` along y. Negative: that axis wasn't set, leave it.
+void mclPositionSet(double spreadXIn, double spreadYIn);
 
-// The distance sensors it reads: right, back, left. There is none on the front.
+// The distance sensors it reads: right, back, left. Not the front one: the
+// claw's rollers, the pieces and the goals are in front of it.
 struct DistanceSensor {
     const char* name;
     pros::Distance* sensor;

@@ -21,7 +21,7 @@
 //   Blue Left    blue's side is red's turned half a turn about the field's centre: (-x, -y).
 //   Blue Right   both.
 //
-// To try a route in the simulator: sh sim/run-sim.sh "Red Left 4" --start -62.61,-6.78,90
+// To try a route in the simulator: sh sim/run-sim.sh "Red Left 4" --start -62.61,-4.86,90
 // (README.md has the start for each auton).
 #pragma once
 
@@ -98,26 +98,33 @@ constexpr Pt YELLOW_BY_CORNER{-47.09, -47.09, "yellow Cup+Pin by the corner"};
 // red and blue pins: on a goal the blue half scores for blue. No route takes them.
 
 // The start: back against the wall at a toggle, on the half of the toggle toward
-// red's corner, with the drivetrain's outer side in line with the end of the
-// toggle's triangular bar. The bar reaches TOGGLE_BAR_END from the toggle's
-// middle (the middle of the wall), so the robot's centre is 6.78 in from it.
-// Why there (simulator and CAD, 2026-12-17): a line that is easy to see when
-// setting up; both halves of the flapper still land on the bar; the preload is
-// on its goal at 1.30 s, as early as any start that keeps the flapper on the bar.
-// A start further toward the corner swings the flapper's outer flap over the
-// toggle's mount (from 6.99 in), and lining the lift up with the bar's end
-// instead (9.87 in, 0.05 s quicker to the preload) leaves that whole half of the
-// flapper past the toggle.
-constexpr double TOGGLE_BAR_END = 12.92;  // official field CAD: the bar is 25.84 in long
-constexpr double START_ALONG_WALL = TOGGLE_BAR_END - ROBOT_HALF_WIDTH;  // 6.78
+// red's corner, with the drivetrain's outer side in line with the inner edge of
+// the mount under the toggle's bar. So the robot's centre is 4.86 in from the
+// toggle's middle (the middle of the wall).
+// Why there (simulator and CAD, 2026-12-22): a line that is easy to see when
+// setting up; both halves of the flapper land on the bar, with nothing but the
+// bar in their way. The mount's sloped shelf runs from 11.0 to 13.0 in from the
+// toggle's middle, and the flapper's rubber reaches 5.51 in to either side of
+// the robot's centre: from 5.49 in on, the outer flap has the shelf under it. In
+// the 3D simulator it jammed there from 5.6 in on, with the flapper sweeping
+// down (which way it sweeps on the robot isn't confirmed). The start was 6.78 in
+// before: the drivetrain's side in line with the end of the bar.
+constexpr double TOGGLE_MOUNT_INNER_EDGE = 11.0;  // official field CAD
+constexpr double START_ALONG_WALL = TOGGLE_MOUNT_INNER_EDGE - ROBOT_HALF_WIDTH;  // 4.86
 constexpr Pt START_LEFT_TOGGLE{-WALL + ROBOT_BACK, -START_ALONG_WALL};    // on the left wall, facing 90
 constexpr Pt START_BOTTOM_TOGGLE{-START_ALONG_WALL, -WALL + ROBOT_BACK};  // on the bottom wall, facing 0
-constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{6, -WALL + ROBOT_BACK};  // the other half of the bottom toggle (the partner starts on the left half)
+constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{START_ALONG_WALL, -WALL + ROBOT_BACK};  // the other half of the bottom toggle (the partner starts on the left half)
 
 // ---- moves.cpp: the moves of Red Left 4, Red Left 5 and Solo AWP -----------------------
 // The fastest a path is driven, in/s. RW's path follower needs the drive's
 // feedforward measured on the real robot ("Cal: feedforward") before this means anything.
 constexpr double TOP_SPEED = 57;
+
+// AUTON_SPEED (config.hpp) slows every drive in the routes through these two and followPathThrough().
+// Volts for an RW move: as asked, up to AUTON_SPEED of the full 12.
+constexpr double cappedVolts(double volts) { return std::min(volts, 12 * AUTON_SPEED); }
+// A move's time limit in ms, made longer to match, so a slowed move isn't cut off before it arrives.
+constexpr double slowedLimit(double ms) { return ms / AUTON_SPEED; }
 
 // Sets where the robot is, grips the preload, flips the toggle and starts the lift up to `firstLift`.
 void startAtToggle(Pt robotCentre, double heading, double firstLift);
@@ -135,6 +142,7 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
 void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading);
 // Stops dead and holds still for a moment, before a turn in a tight spot.
+void slowTo(double inPerSec, int maxMs);  // brakes until the drive is under inPerSec, or maxMs
 void stopAndHold();
 // Turns on the spot to face a goal or a piece: RW's turnToPoint.
 void turnToFace(Pt routePoint);
@@ -155,6 +163,7 @@ int timeLimitMs(double inches);           // a safety time limit for driving tha
 double distanceTo(Pt fieldPoint);         // from the robot's centre, inches
 double degreesApart(double headingA, double headingB);  // 0 to 180
 double liftDegreesLeft(double target, double closeEnough);  // how far the lift is from being within closeEnough of target
+void turnToFaceSettled(Pt fieldPoint);    // turns on the spot to face a field point and stops there
 void waitForLift(double target, double closeEnough, int timeoutMs);
 constexpr double LIFT_SPEED_DPS = 1100;            // rough lift speed, degrees a second (1200 with no load). TODO: measure at practice
 constexpr double LIFT_CLOSE_ENOUGH_TO_SCORE = 40;  // degrees: within this the robot may drive onto the goal, the lift finishes on the way. TODO: practice

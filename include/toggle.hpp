@@ -7,7 +7,7 @@
 // PARKED clear of everything: that is angle 0.
 //
 // How the ratchet works (from the CAD):
-//  - The ratchet motor turns the flaps, 3 turns of the motor to 1 of the flaps.
+//  - The ratchet motor turns the flaps, 2 turns of the motor to 1 of the flaps.
 //  - The same motor is joined to the lift's winch one way only, by two pawls.
 //    Run in reverse the pawls click, so only the flaps turn: spinFlaps() runs
 //    it that way.
@@ -39,5 +39,7 @@ void flipToggle();
 // now. Going up, the ratchet motor runs forward with it; otherwise it coasts.
 void ratchetHelpLift(int liftPower);
 
-// Turns of the ratchet motor for one turn of the flaps (the gearing in the CAD).
-inline constexpr double RATCHET_TURNS_PER_FLAP_TURN = 3;
+// Turns of the ratchet motor for one turn of the flaps: the gearing in the V4 CAD, 36T to 36T, then an 8T sprocket to a
+// 16T (teeth counted, 2026-12-22). It was 3, which turned the flaps 1.5 times too far there: a flip went on until the
+// other flap pushed the toggle too. TODO: check it on the robot (TODO.md, "Flap angle").
+inline constexpr double RATCHET_TURNS_PER_FLAP_TURN = 2;

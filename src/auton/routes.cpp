@@ -13,7 +13,8 @@
 // robot has already put on that goal. A grab is told the height of the goal the
 // piece goes to next, so the lift is on its way up before the robot gets there.
 //
-// turnToAngle(heading, time limit in ms) is RW's turn on the spot.
+// turnToAngle(heading, time limit in ms, true, volts) is RW's turn on the spot. slowedLimit() and
+// cappedVolts() change nothing at full speed: they slow it when AUTON_SPEED (config.hpp) is under 1.
 //
 // After a wall stack the robot can't turn on the spot between the wall and the
 // goal: there is 1.44 in to spare there in all. grabWallStack() ends with the
@@ -21,6 +22,7 @@
 #include "auton.hpp"
 #ifdef RW_SIM_PROS
 #include "rw/auton-selector.h"
+#include <cstdio>
 #include <cstdlib>
 #endif
 
@@ -48,7 +50,7 @@ void redLeft4() {
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
     backAway(4, {{-52.6, -9.3}});        // reverses to the wall stack's line-up point
     stopAndHold();
-    turnToAngle(onField(210), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
+    turnToAngle(onField(210), slowedLimit(900), true, cappedVolts(12));  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
 
     // 2. Wall stack by the red goal. Lined up, the robot drives the run-in straight.
     //    The grab ends backed out along the wall, with room to turn.
@@ -60,7 +62,7 @@ void redLeft4() {
     turnToFace({-47.6, 0.6});            // a point on the next wall stack's run-in line, 10 in before its line-up point
     followPathThrough({{-47.6, 0.6}}, FORWARDS, STOP_AT_END);
     stopAndHold();
-    turnToAngle(onField(330), 900);  // faces down the run-in: 20 in of straight line to settle on before the swing
+    turnToAngle(onField(330), slowedLimit(900), true, cappedVolts(12));  // faces down the run-in: 20 in of straight line to settle on before the swing
 
     // 3. Wall stack by the black goal.
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
@@ -98,7 +100,7 @@ void redLeft5() {
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
     backAway(4, {{-52.6, -9.3}});        // reverses to the wall stack's line-up point
     stopAndHold();
-    turnToAngle(onField(210), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
+    turnToAngle(onField(210), slowedLimit(900), true, cappedVolts(12));  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.7 in clear
 
     // 2. Wall stack by the red goal. Lined up, the robot drives the run-in straight.
     //    The grab ends backed out along the wall, with room to turn.
@@ -135,7 +137,7 @@ void redLeft5() {
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL, {{-45, -5}, {-50.4, 6.5, 0.6}});
     backAway(9);
     stopAndHold();
-    turnToAngle(onField(330), 900);  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.5 in clear
+    turnToAngle(onField(330), slowedLimit(900), true, cappedVolts(12));  // faces down the run-in (60 degrees off square to the wall): the tail then passes the goal 1.5 in clear
 
     // 5. Wall stack by the black goal.
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL + LIFT_PER_PIECE);
@@ -246,15 +248,15 @@ void skills() {
     // Back into the bottom wall at its toggle: drive to a point 12 in in front of
     // it, face away from the wall, back in slowly, flip, drive off.
     Pt inFront = onField({START_BOTTOM_TOGGLE.x, START_BOTTOM_TOGGLE.y + 12});
-    turnToPoint(inFront.x, inFront.y, 1, 800);
-    moveToPoint(inFront.x, inFront.y, 1, timeLimitMs(distanceTo(inFront)));
-    turnToAngle(onField(0), 1000);
+    turnToFaceSettled(inFront);
+    moveToPoint(inFront.x, inFront.y, 1, timeLimitMs(distanceTo(inFront)), true, cappedVolts(12));
+    turnToAngle(onField(0), slowedLimit(1000), true, cappedVolts(12));
     logStep("to the bottom toggle");
     Pt intoWall = onField({START_BOTTOM_TOGGLE.x, START_BOTTOM_TOGGLE.y + 0.5});
-    moveToPoint(intoWall.x, intoWall.y, -1, timeLimitMs(12), true, 6);
+    moveToPoint(intoWall.x, intoWall.y, -1, timeLimitMs(12), true, cappedVolts(6));
     flipToggle();
     logStep("toggle");
-    driveTo(OFF_WALL, timeLimitMs(OFF_WALL));
+    driveTo(OFF_WALL, timeLimitMs(OFF_WALL), true, cappedVolts(12));
     logStep("off the wall");
 }
 
@@ -326,6 +328,9 @@ void runAuton() {
     // Hold so the robot stops dead at the end of each move instead of rolling on.
     stopChassis(pros::MotorBrake::hold);
     setPose(0, 0, 0);  // autons can override this
+    static const double fullAccel = profile_max_accel;  // rw-config.cpp's
+    profile_max_accel = fullAccel * AUTON_SPEED;         // gentler too, so the wheels slip less
+    if (AUTON_SPEED < 1) say("Auton slowed to %.0f%% (AUTON_SPEED)\n", AUTON_SPEED * 100);
 #ifdef RW_SIM_PROS
     // In the simulator, RW's auton list picks (see registerSimAutons() below).
     runLogStart("simulator run");  // only writes if RUN_LOG_DIR is set
@@ -346,14 +351,58 @@ void runAuton() {
 
 #ifdef RW_SIM_PROS
 // Simulator only. sh sim/run-sim.sh runs autons by name, e.g.
-//   sh sim/run-sim.sh "Red Left 4" --start -62.61,-6.78,90
+//   sh sim/run-sim.sh "Red Left 4" --start -62.61,-4.86,90
 // --start is where the simulated robot really is. Give the auton's own
 // setPose(), or the simulator treats the auton's coordinates as relative and
 // the walls won't be where it thinks. The replay is written to sim/out/.
 // RW's list holds 12, and there are 17 autons. It gets the twelve roller-claw
 // ones. To simulate an older route instead, set OLDER_ROUTES:
-//   OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6.78,90
+//   OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-4.86,90
+// Wall stack bench (simulator only, WS_BENCH=1): the robot starts where --start puts it (give the same pose in
+// WS_POSE=x,y,heading), lift down and rollers pulling in, drives WS_IN inches straight ahead at WS_V volts, lifts and
+// backs out. The run's report says whether the claw took the stack.
+static void wallStackBench() {
+    double x = 0, y = 0, h = 0, in = 4, v = 4;
+    if (const char* p = std::getenv("WS_POSE")) std::sscanf(p, "%lf,%lf,%lf", &x, &y, &h);
+    if (const char* p = std::getenv("WS_IN")) in = std::atof(p);
+    if (const char* p = std::getenv("WS_V")) v = std::atof(p);
+    double lift = std::getenv("WS_LIFT") ? std::atof(std::getenv("WS_LIFT")) : LIFT_GRAB;
+    bool openFirst = std::getenv("WS_OPEN") != nullptr;
+    setPose(x, y, h);
+    liftTo(lift);
+    if (openFirst) clawRelease(); else clawGrab();
+    pros::delay(400);
+    if (const char* t = std::getenv("WS_TURN")) {  // turn on the spot to this heading first
+        turnToAngle(std::atof(t), 1000, true, 12);
+        if (const char* p = std::getenv("WS_AIM")) {  // then face this point (x,y)
+            double ax = 0, ay = 0;
+            std::sscanf(p, "%lf,%lf", &ax, &ay);
+            turnToPoint(ax, ay, 1, 600);
+        }
+    }
+    if (std::getenv("WS_PULL")) clawPullIn(std::atoi(std::getenv("WS_PULL")));
+    driveTo(in, 1500, true, v);
+    double pv = std::getenv("WS_PV") ? std::atof(std::getenv("WS_PV")) : v * 0.5;
+    int pms = std::getenv("WS_PMS") ? std::atoi(std::getenv("WS_PMS")) : 300;
+    double wig = std::getenv("WS_WIG") ? std::atof(std::getenv("WS_WIG")) : 0;
+    int wigMs = std::getenv("WS_WIGMS") ? std::atoi(std::getenv("WS_WIGMS")) : 100;
+    if (openFirst) clawGrab();
+    for (int t = 0, k = 0; t < pms; t += wigMs, k++) {
+        double d = (k % 2 ? -wig : wig);
+        driveChassis(pv + d, pv - d);
+        pros::delay(wigMs);
+    }
+    driveChassis(0, 0);
+    pros::delay(CLAW_PULL_IN_MS);
+    say("bench: claw %s\n", clawHasPiece() ? "has it" : "empty");
+    liftTo(LIFT_ALLIANCE_GOAL);
+    pros::delay(700);
+    driveTo(-8, 1500, true, 6);
+    pros::delay(500);
+}
+
 void registerSimAutons() {
+    if (std::getenv("WS_BENCH")) { addAuton("WS Bench", wallStackBench); return; }
     bool wantOlder = std::getenv("OLDER_ROUTES") != nullptr;
     for (int i = 1; i < autonCount; i++) {  // leaves out "None" (index 0)
         void (*run)() = autons[i].run;

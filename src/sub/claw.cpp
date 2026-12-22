@@ -15,10 +15,11 @@ static pros::Motor motor(CLAW_MOTOR,
                          pros::MotorUnits::degrees);
 
 // What the claw is doing. The driver loop and the autons ask; the task below does it.
-enum class Mode { Rest, Intake, Gripping, Opening, OpenHold };
+enum class Mode { Rest, Intake, Pull, Gripping, Opening, OpenHold };
 static std::atomic<Mode> mode{Mode::Rest};
 static std::atomic<std::uint32_t> modeSince{0};
 static std::atomic<bool> closed{false};
+static std::atomic<std::uint32_t> pullUntil{0};  // Pull: full power until then, gripping or not
 
 // autograbArmNear(): off while nearRadius is 0.
 static std::atomic<bool> armed{false};
@@ -90,6 +91,14 @@ static void loop() {
                     if (!pros::competition::is_autonomous() && std::isfinite(at)) liftTo(at + CLAW_GRIP_LIFT);
                 }
                 break;
+            case Mode::Pull:
+                power = 127;
+                // Then the light hold if it is squeezing something, else back to an ordinary intake
+                if (pros::millis() >= pullUntil) {
+                    std::int32_t ma = motor.get_current_draw();
+                    setMode(ma != PROS_ERR && ma > CLAW_SPIKE_MA ? Mode::Gripping : Mode::Intake);
+                }
+                break;
             case Mode::Gripping:
                 power = CLAW_GRIP_POWER;
                 break;
@@ -116,7 +125,13 @@ void initClaw() {
 void clawGrab() {
     closed = true;
     Mode m = mode;
-    if (m != Mode::Intake && m != Mode::Gripping) setMode(Mode::Intake);
+    if (m != Mode::Intake && m != Mode::Pull && m != Mode::Gripping) setMode(Mode::Intake);
+}
+
+void clawPullIn(int ms) {
+    closed = true;
+    pullUntil = pros::millis() + static_cast<std::uint32_t>(ms);
+    setMode(Mode::Pull);
 }
 
 void clawRelease() {

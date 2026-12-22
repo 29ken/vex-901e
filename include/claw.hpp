@@ -21,6 +21,9 @@ void initClaw();
 
 // Intake: spins clockwise until it has gripped something, then holds it lightly.
 void clawGrab();
+// Full power on the rollers for `ms`, stalled or not, then holds lightly: for a piece the rollers have to drag in
+// past others, as a wall stack's grab does (Intake would drop to a light hold the moment they touch anything).
+void clawPullIn(int ms);
 // Opens: spins counter-clockwise until it stops, then holds it open lightly.
 void clawRelease();
 // Stops an intake that hasn't gripped anything (the driver let go of the

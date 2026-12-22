@@ -113,6 +113,8 @@ static void draw() {
                      selectedAuton + 1, autonCount);
     if (TEST_VOLTAGE_MV) {
         pros::lcd::print(1, "TEST: every motor capped at %.1f V", TEST_VOLTAGE_MV / 1000.0);
+    } else if (AUTON_SPEED < 1) {
+        pros::lcd::print(1, "AUTON SLOWED to %.0f%%: not for a match", AUTON_SPEED * 100);
     } else {
         pros::lcd::print(1, "left/right: auton   mid: distance sensors");
     }
