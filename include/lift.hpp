@@ -28,12 +28,12 @@ double liftPosition();
 // liftTo(): power per degree left to go, so full power until 127 / LIFT_KP = 64
 // degrees from the point. If it overshoots or bounces with a piece in the
 // claw, lower this toward 0.5. TODO: practice
-inline constexpr double LIFT_KP = 2.0;
+inline constexpr double LIFT_KP = 3.2;  // (full power until 0.84 in from the point)
 // The slowest it goes on the last stretch. It has to beat the weight of the
 // lift plus whatever it's carrying; if a move stops short, raise this.
-inline constexpr int LIFT_MIN_POWER = 25;
+inline constexpr int LIFT_MIN_POWER = 40;
 // A move that hasn't got there after this long gives up (the point is above the top).
 inline constexpr std::uint32_t LIFT_MOVE_TIMEOUT_MS = 3000;
 // The winch has no stop at the bottom: unwound too far, it winds the string
 // the other way and lifts the lift back up. So nothing drives down below this.
-inline constexpr double LIFT_BOTTOM = 5;
+inline constexpr double LIFT_BOTTOM = 3;

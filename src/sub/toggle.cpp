@@ -44,7 +44,11 @@ void ratchetHelpLift(int liftPower) {
 // the next flap round. TODO: practice. Does half a turn flip a toggle? The side
 // flaps are single, so a side-on flip may need a full turn.
 constexpr double FLAP_SPACING = 180;        // degrees between rest angles
-constexpr double FLAP_PARK_TOLERANCE = 15;  // degrees: starting within this of a rest angle counts as parked
+// Degrees: starting within this past a rest angle counts as parked. The ratchet's pawls click every 30 deg of the
+// motor, 15 of the flaps, and a lift that goes up with the flaps held (against a wall, say) leaves them a click
+// or two past their rest angle: at 15 they were taken as not parked 1 time in 2, the flip went half a turn too
+// far and the toggle one face too many (3D sim). Up to 36 past upright the flaps are still clear of a toggle.
+constexpr double FLAP_PARK_TOLERANCE = 35;
 constexpr double FLAP_STOP_EARLY = 8;       // degrees: cuts the power this far before the rest angle; the flaps coast the rest
 constexpr int FLIP_TIMEOUT_MS = 2000;       // gives up: jammed, or the motor's encoder isn't counting
 constexpr int FLIP_MS = 500;                // a flip in the simulator, and with no encoder. TODO: time a real flip

@@ -37,15 +37,22 @@ inline constexpr std::int8_t RATCHET_MOTOR = 10;
 // cartridge here makes every flip stop in the wrong place. TODO: check
 inline constexpr int RATCHET_MOTOR_RPM = 200;
 
-// Lift heights the autons use, in winch degrees above the bottom. To find one:
+// How far the claw rises for one degree of the lift motors, inches. The real lift reaches its top, 30 in up, in
+// about 1.3 s (901E, 2026-12-23), and its 200 rpm motors turn about 1100 degrees a second under load: 0.021.
+// It was 0.0131, a guess at the string's drum (the CAD doesn't show it), which made the lift take 2.1 s.
+// TODO: practice: the claw's height at two "Lift" readings on the brain screen, inches / degrees.
+inline constexpr double LIFT_INCHES_PER_DEGREE = 0.02094;
+inline constexpr double LIFT_DEG_PER_IN = 1 / LIFT_INCHES_PER_DEGREE;
+
+// Lift heights the autons use, in winch degrees above the bottom (inches x LIFT_DEG_PER_IN). To find one:
 // raise the lift with R1 until it lines up, then read "Lift" on the brain
 // screen. TODO: every one of these is a placeholder until practice.
 inline constexpr double LIFT_GRAB = 0;             // picking up from the floor or a wall stack
-inline constexpr double LIFT_CARRY = 120;          // holding something while driving
-inline constexpr double LIFT_ALLIANCE_GOAL = 300;  // claw over a red/blue goal (3.25 in tall)
-inline constexpr double LIFT_NEUTRAL_GOAL = 750;   // claw over a black goal and the pin it starts with (the pin's top is 9.1 in up; at 450 the cup met the pin's side)
-inline constexpr double LIFT_PER_PIN = 250;       // extra over a goal that carries a pin of ours on its stake (the pin's top is 3.3 in above the stake's)
-inline constexpr double LIFT_PER_CUP_PIN = 515;   // extra for each Cup+Pin already on that goal: its pin stands 3.3 in out of the cup, so the top goes up 6.75 in (3D sim; at 250 the third piece met that pin)
+inline constexpr double LIFT_CARRY = 1.57 * LIFT_DEG_PER_IN;          // holding something while driving
+inline constexpr double LIFT_ALLIANCE_GOAL = 3.93 * LIFT_DEG_PER_IN;  // claw over a red/blue goal (3.25 in tall)
+inline constexpr double LIFT_NEUTRAL_GOAL = 9.82 * LIFT_DEG_PER_IN;   // claw over a black goal and the pin it starts with (the pin's top is 9.1 in up; 5.9 in up the cup met the pin's side)
+inline constexpr double LIFT_PER_PIN = 3.27 * LIFT_DEG_PER_IN;       // extra over a goal that carries a pin of ours on its stake (the pin's top is 3.3 in above the stake's)
+inline constexpr double LIFT_PER_CUP_PIN = 6.74 * LIFT_DEG_PER_IN;   // extra for each Cup+Pin already on that goal: its pin stands 3.3 in out of the cup, so the top goes up 6.75 in (3D sim; at 3.3 in the third piece met that pin)
 
 inline constexpr int STICK_DEADBAND = 8;
 

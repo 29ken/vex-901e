@@ -61,4 +61,4 @@ inline constexpr int CLAW_GRIP_POWER = 30;          // of 127: holding a gripped
 inline constexpr int CLAW_OPEN_HOLD_POWER = 12;     // of 127: holding the claw open against its stop
 inline constexpr int CLAW_OPEN_TIMEOUT_MS = 4000;   // opening that hasn't hit the stop by now goes to the light hold anyway
 inline constexpr std::uint32_t CLAW_CLICK_MS = 250;  // L1 let go sooner than this is a click (open), longer is a hold (intake)
-inline constexpr double CLAW_GRIP_LIFT = 60;        // driver control: the lift comes up this much when the claw grips
+inline constexpr double CLAW_GRIP_LIFT = 38;        // driver control: the lift comes up this much when the claw grips

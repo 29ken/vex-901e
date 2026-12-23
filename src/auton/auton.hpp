@@ -157,7 +157,8 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {})
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
 constexpr bool LEAVE_EARLY = true;
-void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, bool leaveEarly = false);  // LEAVE_EARLY: the flaps start as it arrives and it returns once the toggle is over; they park by themselves
+constexpr int LEAVE_WHEN_OVER = 2;
+void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, int leave = 0);  // LEAVE_EARLY: the flaps start as it arrives and it returns once the toggle is over; they park by themselves. LEAVE_WHEN_OVER: the same, but the flaps start once it is on the wall
 // Stops dead and holds still for a moment, before a turn in a tight spot.
 void slowTo(double inPerSec, int maxMs);  // brakes until the drive is under inPerSec, or maxMs
 void stopAndHold();
@@ -183,8 +184,8 @@ double liftDegreesLeft(double target, double closeEnough);  // how far the lift 
 void turnToFaceSettled(Pt fieldPoint);    // turns on the spot to face a field point and stops there
 void waitForLift(double target, double closeEnough, int timeoutMs);
 constexpr double LIFT_SPEED_DPS = 1100;            // rough lift speed, degrees a second (1200 with no load). TODO: measure at practice
-constexpr double LIFT_CLOSE_ENOUGH_TO_SCORE = 40;  // degrees: within this the robot may drive onto the goal, the lift finishes on the way. TODO: practice
-constexpr double LIFT_CLOSE_ENOUGH_TO_GRAB = 10;   // degrees: grabbing needs the claw right down
+constexpr double LIFT_CLOSE_ENOUGH_TO_SCORE = 0.52 * LIFT_DEG_PER_IN;  // degrees: within this the robot may drive onto the goal, the lift finishes on the way. TODO: practice
+constexpr double LIFT_CLOSE_ENOUGH_TO_GRAB = 0.13 * LIFT_DEG_PER_IN;   // degrees: grabbing needs the claw right down
 
 // ---- moves_simple.cpp: the moves of Red Left 3, Red Right 2 and Skills -----------------
 void rollOffWall();                           // after startAtToggle(): drives OFF_WALL out and on into the next move

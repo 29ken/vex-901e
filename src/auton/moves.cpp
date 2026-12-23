@@ -16,15 +16,15 @@ constexpr double SCORE_PRESS_VOLTS = 2;               // light press onto the go
 // Dropped from where it arrived (before 2026-12-23), the preload went in only 4 times in 10 in the 3D simulator:
 // the robot was still turning, or pressing on, as it let go, and the pin rolled off the far side or caught on the
 // rim. Set down this way it went in 96 times in 96 (12 routes x 8 seeds; 75 to 105 degrees all did).
-constexpr double SCORE_SET_DOWN_DEG = 90;             // lift degrees down from the scoring height (about 1.2 in). TODO: practice
+constexpr double SCORE_SET_DOWN_DEG = 1.18 * LIFT_DEG_PER_IN;  // lift degrees down from the scoring height (1.2 in). TODO: practice
 constexpr int SCORE_SET_DOWN_MS = 110;                // time for the lift to get there (1.2 in at 1100 deg/s takes 82 ms). TODO: practice
 constexpr double GOAL_FROM_CENTRE_WHEN_SEATED = 6.2;  // goal's centre ahead of the robot's when seated, in. CAD: 5.82-6.23; 3D sim, 14 seats: 6.07-6.36. TODO: measure
 // Onto a goal that already carries a pin, the piece is a cup going over that pin. It arrives higher than onto a
 // bare goal: braking pitches the robot forward and the cup's rim, 0.5 in over the pin on paper, knocked it off
 // (3D sim). It is then set down further, so the cup's bell is round the pin's top before the claw lets go.
-constexpr double SCORE_OVER_PIN_HIGHER_DEG = 70;      // lift degrees more on arrival (0.9 in). TODO: practice
+constexpr double SCORE_OVER_PIN_HIGHER_DEG = 0.92 * LIFT_DEG_PER_IN;  // lift degrees more on arrival (0.9 in). TODO: practice
 constexpr double SCORE_MEET_FRACTION = 0.3;           // speed as the robot meets the goal, fraction of TOP_SPEED (17 in/s). TODO: practice
-constexpr double SCORE_TALL_LIFT_DEG = 900;           // a goal whose piece is carried in higher than this (about 12 in) is met at...
+constexpr double SCORE_TALL_LIFT_DEG = 11.8 * LIFT_DEG_PER_IN;           // a goal whose piece is carried in higher than this (about 12 in) is met at...
 constexpr double SCORE_SLOW_TALL_FRACTION = 0.45;     // ...this fraction of TOP_SPEED, not SCORE_SLOW_FRACTION. TODO: practice
 constexpr double SCORE_EMPTY_CHECK_AT = 8;             // the claw is checked for a piece this far before it is over the goal, in
 constexpr double SCORE_STOPPED_NEAR = 2.5;            // the drive in may end early within this of its end, in...
@@ -101,8 +101,12 @@ constexpr double WALL_BACK_OUT_ROLLS_ON_DEG = 25;   // ...cut off this early: th
 constexpr int WALL_SWING_MAX_MS = 1500;             // the back-out gives up after this long
 constexpr double WALL_BACK_OUT_STOP_EARLY_DEG = 10; // a back-out before a toggle is cut off this early, to end parallel to the wall
 
-constexpr int TOGGLE_FLIPS_RED = 1;               // flips to turn a yellow toggle red (1 or 2: the CAD can't say). TODO: practice
-constexpr int TOGGLE_FLIPS_BLUE = 1;              // flips to turn one blue; should match red (mirror image in the CAD). TODO: practice
+// Flips to turn a yellow toggle our colour. The flaps come up from below and roll the toggle's field side up (901E,
+// 2026-12-23; it can't be flipped the other way). A red-side toggle starts with yellow up, red facing out of the
+// field and blue down (game manual, Appendix A, "Toggle Assembly - Starting Orientation"), so rolled that way it
+// shows blue after one roll and red after two; a blue-side one is its mirror image. TODO: practice: watch one
+constexpr int TOGGLE_FLIPS_RED = 2;
+constexpr int TOGGLE_FLIPS_BLUE = 2;
 constexpr double TOGGLE_STRAIGHT_VOLTS = 8;       // straight reverse before the arc, if it needs one
 constexpr double TOGGLE_ROLLS_ON = 2.5;           // that straight is cut this short: the robot rolls on into the arc, in
 constexpr double TOGGLE_ARC_VOLTS = 8;            // the arc; faster and it is still turning when it reaches the wall
@@ -115,6 +119,8 @@ constexpr int TOGGLE_REVERSE_MS = 750;            // time limit for that reverse
 constexpr double TOGGLE_PRESS_VOLTS = 4;          // press onto the wall, held through the flip
 constexpr double TOGGLE_FLAPS_FROM_IN = 2.5;     // a flip in a hurry (LEAVE_EARLY): the flaps start when the robot's centre is this close to where it will be on the wall, in (3D sim: 2.5 turns it in 18 runs of 18; from 4 or 5.5 in they come round before the robot is there, 3 and 6 misses in 6)
 constexpr double TOGGLE_OVER_DEG = 140;          // flaps this far round: the toggle is over, and a robot in a hurry may drive off (3D sim: it shows the new colour at about 130)
+constexpr int TOGGLE_SETTLE_MS = 150;            // LEAVE_WHEN_OVER: between the two flips, for the toggle to come to rest
+constexpr int TOGGLE_PRESS_LONG_MS = 250;        // LEAVE_WHEN_OVER: pressing before the flapper starts
 constexpr int TOGGLE_PRESS_MS = 40;               // pressing before the flapper starts
 constexpr double TOGGLE_SQUARE_WITHIN_DEG = 4;    // position reset from the wall only if this square to it
 constexpr double FIXED_SPREAD_ON_WALL_IN = 0.5;  // how far out the distance from the wall may be just after that reset, in
@@ -213,9 +219,11 @@ static double topSpeedSoLiftIsReady(const std::vector<Waypoint>& points, double 
 }
 
 // Flips the toggle the robot's back is on from yellow to our colour (TOGGLE_FLIPS_RED or TOGGLE_FLIPS_BLUE flips).
-static void flipToggleToOurColour(bool leaveEarly = false) {
+// `settleMs`: a wait between one flip and the next, for the toggle to come to rest.
+static void flipToggleToOurColour(bool leaveEarly = false, int settleMs = 0) {
     int flips = blue ? TOGGLE_FLIPS_BLUE : TOGGLE_FLIPS_RED;
     for (int i = 0; i < flips; i++) {
+        if (i > 0 && settleMs > 0) pros::delay(settleMs);
         if (leaveEarly && i == flips - 1) flipTogglePast(TOGGLE_OVER_DEG);
         else flipToggle();
     }
@@ -849,7 +857,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
 //     TOGGLE_SQUARE_WITHIN_DEG of square, that coordinate is reset to `robotCentreAtToggle`'s, the other kept.
 // The next move has to drive off the wall: a toggle only counts once no robot touches it. The TOGGLE_ numbers
 // from TOGGLE_STRAIGHT_VOLTS on were all found in the simulator. TODO: practice
-void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, bool leaveEarly) {
+void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, int leave) {
     Pt robot = robotOnRoute();
     double h = heading * M_PI / 180;
     double dx = robot.x - robotCentreAtToggle.x, dy = robot.y - robotCentreAtToggle.y;
@@ -875,7 +883,7 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, bool leaveEar
     // The flaps start round while the robot is still backing the last of the way: they take about 0.15 s to reach the toggle
     toggleIntoWall = onField(pointAhead(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
     Pt atToggle = onField(robotCentreAtToggle);
-    double flapsFrom = leaveEarly ? TOGGLE_FLAPS_FROM_IN : 0;
+    double flapsFrom = leave == 1 ? TOGGLE_FLAPS_FROM_IN : 0;
     runAsync([] { moveToPoint(toggleIntoWall.x, toggleIntoWall.y, -1, slowedLimit(TOGGLE_REVERSE_MS), true, cappedVolts(TOGGLE_REVERSE_VOLTS)); });
     pros::delay(30);
     for (bool begun = false; isMotionRunning(); pros::delay(10)) {
@@ -885,8 +893,8 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, bool leaveEar
         }
     }
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
-    pros::delay(TOGGLE_PRESS_MS);
-    flipToggleToOurColour(leaveEarly);
+    pros::delay(leave == LEAVE_WHEN_OVER ? TOGGLE_PRESS_LONG_MS : TOGGLE_PRESS_MS);
+    flipToggleToOurColour(leave != 0, leave == LEAVE_WHEN_OVER ? TOGGLE_SETTLE_MS : 0);
     driveChassis(0, 0);
 
     if (degreesApart(getInertialHeading(), onField(heading)) <= TOGGLE_SQUARE_WITHIN_DEG) {
