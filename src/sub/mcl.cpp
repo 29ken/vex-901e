@@ -111,11 +111,13 @@ constexpr double ROBOT_HALF_WIDTH_IN = 6.0;  // the robot's centre is at least t
 // it. `side` and `back` are how much nearer than its centre it reads to a side sensor (4.2 in up) and to the back
 // sensor (7.95 in up), measured in the 3D simulator over 12 routes (the spread was 0.4 to 0.7 in); under 0, that
 // sensor's beam passes over it:
-//   Cup+Pin (a wall stack or a loose one)   side 0.7 (the cup's waist)   back 0.25 (the pin standing in it)
-//   a bare cup (a wall stack's neighbours)  side 0.7                     back: over it (6.7 in tall)
-//   black goal with the pin it starts with  side 1.7                     back 0.15 (the pin)
-//   alliance goal (3.25 in tall)            under every sensor until the robot puts a pin on it (mclPlaced()): side 0.72
-//   centre goal                             side 2.5                     back 1.1
+//   Cup+Pin (a wall stack or a loose one)   side 0.52 (the cup's waist)  back 0.6 (the pin standing in it)
+//   a bare cup (a wall stack's neighbours)  side 0.52                    back: over it (6.7 in tall)
+//   black goal with the pin it starts with  side 1.78                    back 0.6 (the pin)
+//   alliance goal (3.25 in tall)            under every sensor until the robot puts a pin on it (mclPlaced()): side 1.02
+//   centre goal                             side 2.57                    back 2.05
+// (Measured again 2026-12-22 over 12 runs with each reading timed to the tick, against the robot's true place:
+// 0.3 to 0.9 in from the first set, which had the readings up to 20 ms older than thought.)
 // TODO: practice. Check these on the field: park the robot with a sensor facing each kind, 20 in away.
 struct Thing {
     double x, y, r;
@@ -125,15 +127,17 @@ struct Thing {
     bool gone = false;   // taken by the robot, or the beams have gone through where it stood
     int missed = 0;      // readings running that went through where it stands
 };
-constexpr double CUP_SIDE = 0.7, PIN_IN_CUP_BACK = 0.25, PIN_ON_GOAL_SIDE = 0.72;
+constexpr double TAKEN_WITHIN_IN = 1.6;  // mclTaken(): the listed thing this near the place is the piece that was taken
+constexpr double KNOCKED_R = 5.0;        // ...and a neighbour it knocked may be anywhere this near where it stood, in
+constexpr double CUP_SIDE = 0.52, PIN_IN_CUP_BACK = 0.6, PIN_ON_GOAL_SIDE = 1.02;
 #define WALL_STACK(x, y) {x, y, 1.58, CUP_SIDE, PIN_IN_CUP_BACK}
 #define BARE_CUP(x, y) {x, y, 1.58, CUP_SIDE, -1}
 #define CUP_PIN(x, y) {x, y, 1.58, CUP_SIDE, PIN_IN_CUP_BACK}
-#define BLACK_GOAL(x, y) {x, y, 2.81, 1.7, 0.15, true}
+#define BLACK_GOAL(x, y) {x, y, 2.81, 1.78, 0.6, true}
 #define ALLIANCE_GOAL(x, y) {x, y, 2.81, -1, -1, true}
 #define LOADER(x, y) {x, y, 3.2, 3.2, 3.2, false, true}
 Thing things[] = {
-    {0, 0, 4.4, 2.5, 1.1, true},  // the centre goal
+    {0, 0, 4.4, 2.57, 2.05, true},  // the centre goal
     ALLIANCE_GOAL(-47.09, -23.55), ALLIANCE_GOAL(-23.55, -47.09), ALLIANCE_GOAL(47.09, 23.55), ALLIANCE_GOAL(23.55, 47.09),
     BLACK_GOAL(-47.09, 23.55), BLACK_GOAL(47.09, -23.55), BLACK_GOAL(-23.55, 47.09), BLACK_GOAL(23.55, -47.09),
     WALL_STACK(-68.62, -23.55), WALL_STACK(-68.62, 23.55), WALL_STACK(68.62, -23.55), WALL_STACK(68.62, 23.55),
@@ -330,7 +334,8 @@ void resample() {
 struct Pose {
     double x, y, heading;
 };
-Pose history[LAG_TICKS + 1];  // the last few poses, newest first: readings are LAG_TICKS old
+constexpr int POLL_TICKS = 3;                 // a new reading is noticed within one tick, and waits up to this many for the filter's step
+Pose history[LAG_TICKS + POLL_TICKS + 1];  // the last few poses, newest first: a reading is LAG_TICKS old when it first shows
 // The pose and the drive encoders (motor degrees) at the end of the last step
 struct Last {
     double x, y, heading, left, right;
@@ -342,6 +347,9 @@ Last last;
 // while the robot stands still) with the robot really at about `place`.
 struct Sensor {
     double reading = -1, off = 0, place = 0;
+    double latest = -1;  // the sensor's last value, polled every tick...
+    int ticksOld = 0;    // ...ticks since it changed...
+    bool unused = false; // ...and whether the EKF has still to use it
     int count = 0;
     int leaning = 0;  // the EKF: readings running that came out the same side of what was expected, by more than their noise
 };
@@ -533,6 +541,7 @@ constexpr double SURE_INSIDE_DEG = 2;     // ...and it is surely caught only thi
 constexpr double OCCLUDE_IN = 1.5;        // what stands this far behind a thing surely in the beam can't be what was read
 constexpr double GATE = 2.8;              // a reading further than this many of its own sigmas from every match fits nothing
 constexpr double AMBIGUOUS = 2.0;         // two matches whose fits differ by less than this (sigmas squared) can't be told apart
+double THING_FIT_IN = 1.0;             // a reading off a thing further out than this (and the position's own doubt) is not that thing
 double MAX_INNOVATION_IN = 3.0;        // no single reading is believed to say the position is further out than this, in
 constexpr int MISSED_GONE = 4;            // readings running that go through a thing before it is dropped
 constexpr double MISSED_PAST_IN = 3;      // ...by at least this much
@@ -553,7 +562,7 @@ constexpr double MIN_SPREAD_IN = 0.15;    // the uncertainty never drops under t
 // driving is never touched. TODO: practice: brake from full speed along a tape and measure the skid; drive a
 // tight fast arc and measure how far out it ends. Set either to 0 to turn that part off.
 double TYRE_GRIP_FORWARD = 320;  // in/s^2 (0.83 g)
-double TYRE_GRIP_SIDE = 0;       // in/s^2: off (at 70, 0.18 g, the 3D simulator's routes came out worse: mean error 1.2 in against 0.9)
+double TYRE_GRIP_SIDE = 60;      // in/s^2 (0.16 g). 3D sim, Red Left 4 over 12 runs, mean error: off 0.55 in, 75: 0.50, 60: 0.45, 50: 0.45, 40: 0.54, 25: lost (10 in). TODO: practice, before anything else here
 double MAX_STEP_EKF = 0.3;
 struct Tyres {
     double vx = 0, vy = 0;  // the robot's velocity over the field, in/s
@@ -562,6 +571,8 @@ struct Tyres {
     bool primed = false;
 };
 Tyres tyres;
+double POSITION_LAG_S = 0.012;  // ESTIMATE (3D sim: the position trailed the robot by 9 to 17 ms of its speed, 0.8 in at 57 in/s). TODO: practice
+double lead[2] = {0, 0};     // what is added to the position for that, x and y
 double tyreMoved = 0;        // inches the tyre model has added, for the line printed at the auton's end
 double tyreNoise = 0;        // inches of it since the filter's last step: the position may be out by part of that
 void tyreStep() {
@@ -569,6 +580,7 @@ void tyreStep() {
     std::uint32_t now = pros::millis();
     if (!tyres.primed || now <= tyres.at) {
         tyres = {0, 0, left, right, now, true};
+        lead[0] = lead[1] = 0;
         return;
     }
     double dt = (now - tyres.at) / 1000.0;
@@ -585,6 +597,13 @@ void tyreStep() {
         tyreNoise += std::hypot(moreForward, moreSide);
     }
     tyres = {forward * fx + side * rx, forward * fy + side * ry, left, right, now, true};
+    // The position RW has is where the robot was POSITION_LAG_S ago (the encoders' and the odometry task's delay):
+    // it is carried on by that much of the speed, so it is where the robot is now
+    double leadX = tyres.vx * POSITION_LAG_S, leadY = tyres.vy * POSITION_LAG_S;
+    x_pos += leadX - lead[0];
+    y_pos += leadY - lead[1];
+    lead[0] = leadX;
+    lead[1] = leadY;
 }
 
 // What a reading could have landed on
@@ -746,18 +765,18 @@ void stepEkf() {
     for (int i = 0; i < DISTANCE_SENSORS; i++) {
         Sensor& sensor = sensors[i];
         DistanceSensor m = distanceSensor(i);
-        double reading = sensorInches(*m.sensor);
+        if (!sensor.unused) continue;
+        sensor.unused = false;
+        double reading = sensor.latest;
         if (reading < 0) continue;
         reading *= m.scale * distance_sensor_scale;
-        bool fresh = reading != sensor.reading;
         sensor.reading = reading;
-        if (!fresh) continue;
         if (reading < MIN_RANGE_IN || reading > MAX_RANGE_IN || std::fabs(odom_turn_rate_dps) > MAX_TURN_DPS) {
             tellSim(m, 5);
             continue;
         }
         // Where the lens was when the reading was taken, as the filter now has it
-        const Pose& then = history[LAG_TICKS];
+        const Pose& then = history[LAG_TICKS + sensor.ticksOld];
         double h = then.heading * M_PI / 180 + headingCorrection, a = h + m.facing * M_PI / 180;
         double sx = then.x + owedX + m.x * std::cos(h) + m.y * std::sin(h), sy = then.y + owedY - m.x * std::sin(h) + m.y * std::cos(h);
         Match found[24];
@@ -843,6 +862,18 @@ void stepEkf() {
             tellSim(m, 4);
             continue;
         }
+        // A thing's reading is good to about half an inch, and what else the beam may have caught beside it (the
+        // wall behind a pin, the next cup along) reads inches off: taken as that thing's, such a reading pulled
+        // the position 0.7 in while the robot stood still (3D sim). Further out than THING_FIT_IN plus what the
+        // position itself may be out along that line, it is left.
+        if (c.thing) {
+            double H[3] = {c.hx, c.hy, c.hb}, along = 0;
+            for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) along += H[a] * P[a][b] * H[b];
+            if (std::fabs(innovation) > THING_FIT_IN + 2 * std::sqrt(std::fmax(along, 0.0))) {
+                tellSim(m, 4);
+                continue;
+            }
+        }
 #ifdef RW_SIM_PROS
         static const bool trace = std::getenv("EKF_TRACE") != nullptr;
         if (trace) std::printf("EKFT %.2f %s read %.2f %s (%.1f,%.1f) want %.2f innov %+.2f fit %.1f second %.1f P %.2f %.2f owed %+.2f %+.2f\n", pros::millis() / 1000.0, m.name, reading,
@@ -889,6 +920,8 @@ void loop() {
     if (const char* v = std::getenv("TYRE_S")) TYRE_GRIP_SIDE = std::atof(v);
     if (const char* v = std::getenv("EKF_STEP")) MAX_STEP_EKF = std::atof(v);
     if (const char* v = std::getenv("EKF_INNOV")) MAX_INNOVATION_IN = std::atof(v);
+    if (const char* v = std::getenv("EKF_LEAD")) POSITION_LAG_S = std::atof(v);
+    if (const char* v = std::getenv("EKF_THING_FIT")) THING_FIT_IN = std::atof(v);
 #endif
     int tick = 0;
     while (true) {
@@ -917,8 +950,22 @@ void loop() {
         }
         wasOn = on;
         if (on) {
-            for (int i = LAG_TICKS; i > 0; i--) history[i] = history[i - 1];
+            for (int i = LAG_TICKS + POLL_TICKS; i > 0; i--) history[i] = history[i - 1];
             history[0] = now;
+            // The sensors, every tick: a reading is used with the pose of the tick it first showed (LAG_TICKS before
+            // that, it was taken). Looked at only at the filter's step, every third tick, it could be 20 ms older
+            // than thought: 6 degrees in a 300 deg/s turn.
+            for (int i = 0; i < DISTANCE_SENSORS; i++) {
+                double value = sensorInches(*distanceSensor(i).sensor);
+                Sensor& sensor = sensors[i];
+                if (value != sensor.latest) {
+                    sensor.latest = value;
+                    sensor.ticksOld = 0;
+                    sensor.unused = true;
+                } else if (sensor.ticksOld < POLL_TICKS) {
+                    sensor.ticksOld++;
+                }
+            }
             if (useEkf) tyreStep();
             if (++tick % 3 == 0) (useEkf ? stepEkf : step)();
         }
@@ -960,7 +1007,15 @@ void mclTaken(double x, double y, double within) {
 #ifdef RW_SIM_PROS
     rwsim::fieldPieceTaken(x, y);  // the simulator's sensors stop seeing it too
 #endif
+    // The piece itself is gone. What stood beside it within `within` (the bare cups either side of a wall stack)
+    // has been knocked, not taken: it is still about there, tipped over or rolled a few inches, so it stays on
+    // the map as something that can't be measured from, KNOCKED_R wide. Dropped from the map instead, a reading
+    // off one looked like the wall 2 to 3 in nearer, and three of those running moved the position that far
+    // (3D sim: 1.7 in off at the red goal after the wall stack beside it, in most runs of Red Left 5).
     for (Thing& t : things) {
-        if (!t.goal && std::hypot(t.x - x, t.y - y) < within) t.gone = true;
+        if (t.goal) continue;
+        double away = std::hypot(t.x - x, t.y - y);
+        if (away < TAKEN_WITHIN_IN) t.gone = true;
+        else if (away < within) { t.vague = true; t.r = KNOCKED_R; }
     }
 }

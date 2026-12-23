@@ -98,6 +98,11 @@ constexpr Pt YELLOW_BY_CORNER{-47.09, -47.09, "yellow Cup+Pin by the corner"};
 // The Cup+Pins on the Midfield's edges, at (-23.55, 0) and (0, -23.55), have
 // red and blue pins: on a goal the blue half scores for blue. No route takes them.
 
+// Red's corner loader (official field CAD: its frame is at (-68.28, -58.76), its front 3.8 in out from the
+// wall). A match load stands on the tiles against that front for the robot to take. ESTIMATE: where a loaded
+// piece really ends up has to be seen on a field (the 3D simulator stands it here). TODO: practice
+constexpr Pt LOADER_PIECE{-64.7, -58.76, "red's corner loader"};
+
 // The start: back against the wall at a toggle, on the half of the toggle toward
 // red's corner, with the drivetrain's outer side in line with the inner edge of
 // the mount under the toggle's bar. So the robot's centre is 4.86 in from the
@@ -133,6 +138,10 @@ double secondsLeftInAuton();              // of AUTON_SECONDS, counted from star
 // False (and says so) when less than `needs` seconds of the autonomous period are left: a piece started too late
 // is still in the claw when the period ends, and scores nothing. `what`: the piece, for the log.
 bool timeForAnotherPiece(double needs, const char* what);
+void runFor(double seconds);              // after startAtToggle(): the run is this long (a skills run: 60), not AUTON_SECONDS
+// Takes the match load standing at a loader's mouth and backs straight out with it. `facingWall`: the heading
+// square at the loader's wall. The robot should be lined up on it already. False: nothing was gripped.
+bool grabFromLoader(Pt piece, double facingWall, double nextLift);
 // Picks up a loose Cup+Pin without stopping, then starts the lift up to `nextLift`.
 void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {});
 // Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out

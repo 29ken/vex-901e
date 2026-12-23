@@ -7,7 +7,7 @@
 // ============================================================================
 // INTERNAL STATE (DO NOT CHANGE)
 // ============================================================================
-const int max_autons = 12;
+const int max_autons = 16;  // (was 12: the simulators list Skills as well; the brain-screen grid still shows the first 12)
 const char* auton_names[max_autons];
 void (*auton_routines[max_autons])();
 int auton_count = 0;

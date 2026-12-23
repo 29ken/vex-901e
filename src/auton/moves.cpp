@@ -61,21 +61,40 @@ constexpr double LIFT_DOWN_AFTER_BACKING = 2;  // backing away, the lift comes d
 
 constexpr double WALL_GRAB_DEG = 28;                // the straight run at the stack, off square to the wall (3D sim's bench: 0 to 28 take it; 20 passes the goal 1.5 in too close; 32 placed 24 pins in 6 runs where 28 placed 28)
 constexpr double WALL_AIM_TO_SIDE = 0.4;            // the claw's centre line passes the stack this far to the side away from the wall's near end, in (bench: 1.2 in the other way misses)
+constexpr double WALL_RUN_SPEED = 40;               // top speed of the drive to a wall stack, in/s
 constexpr double WALL_STRAIGHT_IN = 4.5;            // length of the straight run at the stack, in
 constexpr double WALL_STRAIGHT_FRACTION = 0.45;     // speed onto that straight, fraction of TOP_SPEED
 constexpr double WALL_ARRIVE_FRACTION = 0.2;        // speed arriving at the stack
 constexpr double WALL_STOP_OFF_WALL = 0.5;          // the drive in ends with the front brace this far off the wall, in (the rollers reach the stack 1.5 in sooner)
-constexpr double WALL_SWING_RADIUS = 7;             // radius of the back-out, at the robot's centre, in. At 5 the front corner on the goal's side swung over the goal's base and caught on it (3D sim, 3 runs in 24), at 6 on a black goal's stand; 9 and 12 end too far out for the turn to the goal. TODO: practice
 constexpr double WALL_PUSH_VOLTS = 2.5;             // light push on toward the stack while waiting for the rollers to have it
 constexpr int WALL_PUSH_MS = 150;                   // ...for this long at most
 constexpr int WALL_GRIP_WAIT_MS = 500;              // waits this long at most for the rollers to stall on the stack
-constexpr int WALL_GRIP_STEADY_MS = 40;             // ...stalled this long in a row counts
+constexpr int WALL_GRIP_STEADY_MS = 80;             // ...stalled this long in a row counts (40 lifted a cup still 0.5 in short of its seat: it hung 3.3 in low)
 constexpr int WALL_PULL_MS = 800;                   // rollers at full power this long from the push on, stalled or not (TODO: practice)
+// A match load at a loader (skills). TODO: practice, all of these: no real loader has been driven at
+constexpr double LOADER_RUN_SPEED = 24;            // the drive in at the piece, in/s
+constexpr double LOADER_STOP_SHORT = 0.6;          // the drive in ends with the piece this far ahead of its seat in the claw, in (the rollers draw it the rest)
+constexpr int LOADER_GRIP_WAIT_MS = 600;           // waits this long at most for the rollers to stall on the piece
+constexpr int LOADER_GRIP_STEADY_MS = 80;          // ...stalled this long in a row counts
+constexpr double LOADER_BACK_OUT_IN = 7;           // straight back off the loader before anything else, in
+constexpr double LOADER_LIFT_AFTER_IN = 2.5;       // the lift starts up once it has backed this far: the loader's frame stands over where the piece was
+constexpr double LOADER_BACK_OUT_VOLTS = 8;
 constexpr double WALL_NEIGHBOURS_WITHIN = 4;         // the cups either side of a wall stack stand 3.15 in from it, in
 constexpr double WALL_LINE_UP_BACK_MIN = 6;         // backOntoWallStackRun() reverses at least this far off the goal (room to turn), in
 constexpr double WALL_LINE_UP_BACK_MAX = 20;        // ...and at most this far
 constexpr int WALL_LINE_UP_TURN_MS = 600;           // time limit for its turn to face down the run
-constexpr double WALL_BACK_OUT_VOLTS = 12;          // back-out from the wall
+constexpr double WALL_PIVOT_DEG = 40;               // back-out from the wall: the first part, a pivot, turns this far...
+constexpr double WALL_PIVOT_STOP_EARLY_DEG = 15;    // ...cut off this early (the robot turns on by itself)...
+constexpr double WALL_PIVOT_VOLTS = 10;             // ...with the side away from the wall reversing at this...
+constexpr double WALL_PIVOT_INNER = 0.4;            // ...and the side by the wall driving forward at this fraction of it
+constexpr int WALL_PIVOT_MAX_MS = 350;              // ...for this long at most (stalled on the cups by the stack: 3D sim, 4 runs in 12, when it had come in squarer to the wall)
+constexpr double WALL_BACK_STRAIGHT_IN = 4;         // then straight back along the wall this far, in...
+constexpr double WALL_BACK_STEER_VOLTS_PER_DEG = 0.25;  // ...holding the pivot's heading
+constexpr double WALL_BACK_STEER_VOLTS = 4;
+constexpr double WALL_BACK_OUT_VOLTS = 12;          // ...and a reverse curve the rest of the way: the outside at this...
+constexpr double WALL_BACK_OUT_INNER = -0.7;        // ...and the side by the wall at this fraction of it (negative: forward, a second pivot)
+constexpr double WALL_BACK_OUT_ROLLS_ON_DEG = 25;   // ...cut off this early: the robot turns on by itself
+constexpr int WALL_SWING_MAX_MS = 1500;             // the back-out gives up after this long
 constexpr double WALL_BACK_OUT_STOP_EARLY_DEG = 10; // a back-out before a toggle is cut off this early, to end parallel to the wall
 
 constexpr int TOGGLE_FLIPS_RED = 1;               // flips to turn a yellow toggle red (1 or 2: the CAD can't say). TODO: practice
@@ -302,6 +321,7 @@ void stopAndHold() {
 // shoves the robot 0.15 in off the wall without it, and pushes the toggle close to a second flip. Prints the start;
 // the terminal names goals and pieces as the route does, for Red Left. The next move has to drive off the wall:
 // a toggle only counts once no robot touches it.
+static double periodSeconds = AUTON_SECONDS;  // how long this run is: the autonomous period, or a skills run's minute
 void startAtToggle(Pt robotCentre, double heading, double firstLift) {
     Pt centre = onField(robotCentre);
     setPose(centre.x, centre.y, onField(heading));
@@ -309,6 +329,7 @@ void startAtToggle(Pt robotCentre, double heading, double firstLift) {
     mclEnable(true);
     stepStartedMs = pros::millis();
     autonStartedMs = stepStartedMs;
+    periodSeconds = AUTON_SECONDS;  // (skills() makes it a minute with runFor())
     clawGrab();
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
     flipToggleToOurColour();
@@ -317,7 +338,8 @@ void startAtToggle(Pt robotCentre, double heading, double firstLift) {
     liftTo(firstLift);
 }
 
-double secondsLeftInAuton() { return AUTON_SECONDS - (pros::millis() - autonStartedMs) / 1000.0; }
+void runFor(double seconds) { periodSeconds = seconds; }
+double secondsLeftInAuton() { return periodSeconds - (pros::millis() - autonStartedMs) / 1000.0; }
 
 bool timeForAnotherPiece(double needs, const char* what) {
     double left = secondsLeftInAuton();
@@ -562,6 +584,48 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
     logStep("back away");
 }
 
+// Takes the match load standing at a loader's mouth (skills): a Cup+Pin or a bare pin on the tiles, against the
+// loader's front. The robot should already be on the line square to the wall through `piece`, a foot or so out
+// and facing it (the routes stop and turn first). It drives in slowly with the lift down and the rollers pulling,
+// pushes on lightly until the rollers have stalled on the piece, backs straight out LOADER_BACK_OUT_IN, and starts
+// the lift up to `nextLift` once it is LOADER_LIFT_AFTER_IN back. False: the rollers never stalled (nothing there).
+bool grabFromLoader(Pt piece, double facingWall, double nextLift) {
+    liftTo(LIFT_GRAB);
+    clawGrab();
+    waitForLift(LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB, 1500);
+    Pt grabAt = pointAhead(piece, facingWall, -(CLAW_REACH + LOADER_STOP_SHORT));  // the robot's centre with the piece just short of its seat
+    clawPullIn(WALL_PULL_MS);
+    followPathThrough({{grabAt.x, grabAt.y, LOADER_RUN_SPEED / TOP_SPEED}}, FORWARDS, STOP_AT_END, LOADER_RUN_SPEED);
+    logStep("to the loader");
+    clawPullIn(WALL_PULL_MS);
+    bool gripped = false;
+    driveChassis(cappedVolts(WALL_PUSH_VOLTS), cappedVolts(WALL_PUSH_VOLTS));
+    for (int waited = 0, squeezed = 0; waited < LOADER_GRIP_WAIT_MS && !gripped; waited += 10) {
+        squeezed = clawSqueezing() ? squeezed + 10 : 0;
+        gripped = squeezed >= LOADER_GRIP_STEADY_MS;
+        if (waited >= WALL_PUSH_MS) driveChassis(0, 0);
+        pros::delay(10);
+    }
+    driveChassis(0, 0);
+    Pt pieceOnField = onField(piece);
+    if (gripped) mclTaken(pieceOnField.x, pieceOnField.y, 2);
+    // Straight back, by RW's driveTo() (it ramps down into its stop: cut off from full reverse and braked, the
+    // robot skidded 4 in on locked wheels that the odometry never saw). The lift starts up once it is
+    // LOADER_LIFT_AFTER_IN back.
+    auto inches = [] { return (getLeftRotationDegree() + getRightRotationDegree()) / 2 / 360.0 * wheel_distance_in; };
+    double from = inches();
+    runAsync([] { driveTo(-LOADER_BACK_OUT_IN, timeLimitMs(LOADER_BACK_OUT_IN), true, cappedVolts(LOADER_BACK_OUT_VOLTS)); });
+    pros::delay(30);
+    for (bool lifting = false; isMotionRunning(); pros::delay(10)) {
+        if (!lifting && from - inches() >= LOADER_LIFT_AFTER_IN) { liftTo(nextLift); lifting = true; }
+    }
+    liftTo(nextLift);
+    stopAndHold();  // driveTo() ends still rolling back at about 18 in/s: turned on the spot from that, the robot slid 5 in (3D sim)
+    logStep("match load");
+    say("Match load at %s: %s\n", piece.name, gripped ? "gripped" : "no grip felt");
+    return gripped;
+}
+
 // Takes the Cup+Pin stack at `stack` off its wall, after the `through` points, with the lift down and the rollers
 // pulling in, then lifts it to `nextLift` and backs out. A straight drive square at the wall won't do: a bare cup
 // stands either side of the stack, and the goal is 21.54 in in front of it while the robot is 16.06 in long with
@@ -570,14 +634,15 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
 //     side it comes from, slowing to WALL_ARRIVE_FRACTION. The claw's centre line passes WALL_AIM_TO_SIDE beside
 //     the stack. The path is followed from wherever the robot is, so it should start near that line and facing
 //     roughly down it: the routes stop and turn first (after the preload, and backOntoWallStackRun()).
-//  2. It pushes on lightly until the rollers have stalled on the stack (clawSqueezing()), WALL_GRIP_WAIT_MS at
-//     most. Only if they gripped is the distance sensors' map told the stack and the cups beside it are gone.
-//  3. The lift starts up, and it backs out round a tight circle, tail first along the wall, until it is
-//     `backOutDeg` off square. It can't turn on the spot anywhere between the wall and the goal (1.44 in to spare
-//     in all). At BACK_OUT_TO_TURN (125) it can: 3.3 in clear of the goal and 2.1 of the wall, on paper. At
-//     BACK_OUT_ALONG_WALL (90) it slows into ending parallel to the wall, for a toggle next.
+//  2. It pushes on lightly, rollers at full power, until they have been stalled on the stack for
+//     WALL_GRIP_STEADY_MS (clawSqueezing()), WALL_GRIP_WAIT_MS at most. Only if they gripped is the distance
+//     sensors' map told the stack and the cups beside it are gone.
+//  3. The lift starts up and it backs out with swingOutFromWall(): a short pivot away from the wall, a short
+//     straight reverse, then a second pivot, until it is `backOutDeg` off square. It never turns on the spot in
+//     the gap between the wall and the goal (1.44 in to spare in all), and its front corner stays off the goal's
+//     base. At BACK_OUT_ALONG_WALL (90) it ends parallel to the wall, for a toggle next.
 // Nothing here feels the wall: the run is as good as the robot's idea of where it is, about an inch.
-// 3D simulator, Red Left 5 over 24 runs: the first stack was taken and placed in 21, the second in 20.
+// 3D simulator, Red Left 4 over 24 runs: both stacks taken and placed in all 24.
 
 // The straight run at a wall stack, in the route's coordinates: the heading it is driven at, WALL_GRAB_DEG off
 // square to the wall on the side the robot comes from, and the point the claw's centre line runs through.
@@ -625,6 +690,54 @@ void backOntoWallStackRun(Pt stack) {
     logStep("lined up");
 }
 
+// The back-out from a wall stack, out the side, to `routeHeading` (cut off `stopEarlyDeg` before it). Three parts,
+// all by the wheels' volts, the gyro and the wheels' turns:
+//  1. A pivot: the side away from the wall reverses, the side by the wall drives forward at a fraction of that,
+//     for the first WALL_PIVOT_DEG. The robot turns about a point just to the wall's side of its centre, so its
+//     front corner on the goal's side stays where it is instead of swinging out at the goal.
+//  2. Straight back along the wall for WALL_BACK_STRAIGHT_IN, holding the heading the pivot was after: the front
+//     corner passes the goal's side before the robot turns any further.
+//  3. A second pivot the rest of the way: the side away from the wall reverses at full volts, the side by the wall
+//     drives forward at WALL_BACK_OUT_INNER of that, cut off WALL_BACK_OUT_ROLLS_ON_DEG early (it rolls on). A
+//     wide reverse curve here instead ran the robot 18 in up the wall.
+// One arc all the way (RW's curveCircle(), radius 4 to 7 in, 9 or 12 V) carried the robot 5 in toward the goal
+// while it turned, and the front corner on the goal's side went over the goal's base in every run of 24: mostly
+// it slid across, 1 run in 12 the front brace stayed up on the base, the front wheels came off the tiles and
+// the robot turned about the goal (3D sim). Afterwards RW's next move holds `routeHeading`.
+static void swingOutFromWall(double routeHeading, double stopEarlyDeg) {
+    double heading = onField(routeHeading);
+    double start = getInertialHeading();
+    double toTurn = std::remainder(heading - start, 360.0);  // degrees, + : clockwise
+    double turnBy = std::fabs(toTurn) - stopEarlyDeg;
+    bool clockwise = toTurn > 0;
+    auto turned = [&] { return (getInertialHeading() - start) * (clockwise ? 1 : -1); };
+    auto inches = [] { return (getLeftRotationDegree() + getRightRotationDegree()) / 2 / 360.0 * wheel_distance_in; };
+    auto drive = [&](double awayFromWall, double byWall) {  // volts; the side away from the wall is on the outside of the turn
+        if (clockwise) driveChassis(cappedVolts(byWall), cappedVolts(awayFromWall));
+        else driveChassis(cappedVolts(awayFromWall), cappedVolts(byWall));
+    };
+    double pivotDeg = std::min(WALL_PIVOT_DEG, turnBy);
+    double pivotV = WALL_PIVOT_VOLTS, backV = WALL_BACK_OUT_VOLTS;
+    int waited = 0;
+    for (; waited < WALL_PIVOT_MAX_MS && turned() < pivotDeg - WALL_PIVOT_STOP_EARLY_DEG; waited += 10) {
+        drive(-pivotV, pivotV * WALL_PIVOT_INNER);
+        pros::delay(10);
+    }
+    double from = inches(), straight = WALL_BACK_STRAIGHT_IN;
+    for (; waited < WALL_SWING_MAX_MS && std::fabs(inches() - from) < straight; waited += 10) {
+        double steer = std::clamp((pivotDeg - turned()) * WALL_BACK_STEER_VOLTS_PER_DEG, -WALL_BACK_STEER_VOLTS, WALL_BACK_STEER_VOLTS);  // + : turn on
+        drive(-backV, -backV + 2 * steer);
+        pros::delay(10);
+    }
+    for (; waited < WALL_SWING_MAX_MS && turned() < turnBy - WALL_BACK_OUT_ROLLS_ON_DEG; waited += 10) {
+        drive(-backV, -backV * WALL_BACK_OUT_INNER);
+        pros::delay(10);
+    }
+    driveChassis(0, 0);
+    double now = getInertialHeading();
+    correct_angle = now + std::remainder(heading - now, 360.0);
+}
+
 void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, double backOutDeg) {
     Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};  // where the robot comes from
     WallRun run = wallRunAt(stack, comingFrom);
@@ -648,9 +761,10 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     through.push_back({straightFrom.x, straightFrom.y, WALL_STRAIGHT_FRACTION});
     through.push_back({grabAt.x, grabAt.y, WALL_ARRIVE_FRACTION});
     clawPullIn(WALL_PULL_MS);  // the side cups stall the rollers; keep pulling instead of dropping to a light hold
-    followPathThrough(through, FORWARDS, STOP_AT_END);
+    followPathThrough(through, FORWARDS, STOP_AT_END, WALL_RUN_SPEED);
     driveChassis(0, 0);
     logStep("to the wall stack");
+    clawPullIn(WALL_PULL_MS);  // again: the first one has run out on a long drive in, and the light hold doesn't seat the stack
 
     // The lift waits for the rollers to have the stack right in (their motor stalls on it): lifted while it is
     // still coming, the stack ends up hanging low in the claw (1.9 in low in the 3D simulator, and the cup then
@@ -669,11 +783,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     liftTo(nextLift);
 
     double backOutHeading = facingWall - side * backOutDeg;  // on the run-in's side
-    if (backOutDeg > BACK_OUT_ALONG_WALL) {
-        curveToHeading(backOutHeading, side * WALL_SWING_RADIUS, WALL_BACK_OUT_VOLTS, 0, CURVE_AIM_PAST_DEG);
-    } else {
-        curveToHeading(backOutHeading, side * WALL_SWING_RADIUS, WALL_BACK_OUT_VOLTS, WALL_BACK_OUT_STOP_EARLY_DEG, 0);
-    }
+    swingOutFromWall(backOutHeading, backOutDeg > BACK_OUT_ALONG_WALL ? 0 : WALL_BACK_OUT_STOP_EARLY_DEG);
     logStep("wall stack");
     say("Grab %s: %s\n", stack.name, gripped ? "gripped" : "no grip felt");
 }
