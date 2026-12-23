@@ -25,6 +25,9 @@ constexpr double GOAL_FROM_CENTRE_WHEN_SEATED = 6.2;  // goal's centre ahead of 
 constexpr double SCORE_OVER_PIN_HIGHER_DEG = 0.92 * LIFT_DEG_PER_IN;  // lift degrees more on arrival (0.9 in). TODO: practice
 constexpr double SCORE_MEET_FRACTION = 0.3;           // speed as the robot meets the goal, fraction of TOP_SPEED (17 in/s). TODO: practice
 constexpr double SCORE_TALL_LIFT_DEG = 11.8 * LIFT_DEG_PER_IN;           // a goal whose piece is carried in higher than this (about 12 in) is met at...
+constexpr double SCORE_VERY_TALL_LIFT_DEG = 30 * LIFT_DEG_PER_IN;        // a piece carried in higher than this (the sixth of a stack)...
+constexpr double SCORE_VERY_TALL_DOWN_MORE_DEG = 1.3 * LIFT_DEG_PER_IN;  // ...is set down this much further (1.3 in)...
+constexpr int SCORE_VERY_TALL_HOLD_MS = 160;                             // ...and held this much longer before the claw opens. TODO: practice
 constexpr double SCORE_SLOW_TALL_FRACTION = 0.45;     // ...this fraction of TOP_SPEED, not SCORE_SLOW_FRACTION. TODO: practice
 constexpr double SCORE_EMPTY_CHECK_AT = 8;             // the claw is checked for a piece this far before it is over the goal, in
 constexpr double SCORE_STOPPED_NEAR = 2.5;            // the drive in may end early within this of its end, in...
@@ -76,12 +79,12 @@ constexpr int WALL_GRIP_STEADY_MS = 80;             // ...stalled this long in a
 constexpr int WALL_RUN_MAX_MS = 3000;              // the longest drive in at a wall stack: the rollers pull at full power all through it
 constexpr int WALL_PULL_MS = 800;                   // rollers at full power this long from the push on, stalled or not (TODO: practice)
 // A match load at a loader (skills). TODO: practice, all of these: no real loader has been driven at
-constexpr double LOADER_RUN_SPEED = 24;            // the drive in at the piece, in/s
-constexpr double LOADER_STOP_SHORT = 0.6;          // the drive in ends with the piece this far ahead of its seat in the claw, in (the rollers draw it the rest)
+constexpr double LOADER_RUN_SPEED = 34;            // the drive in at the piece, in/s
+constexpr double LOADER_STOP_SHORT = 1.4;          // the drive in ends with the piece this far ahead of its seat in the claw, in (the rollers draw it the rest)
 constexpr int LOADER_GRIP_WAIT_MS = 600;           // waits this long at most for the rollers to stall on the piece
 constexpr int LOADER_GRIP_STEADY_MS = 80;          // ...stalled this long in a row counts
 constexpr double LOADER_BACK_OUT_IN = 7;           // straight back off the loader before anything else, in
-constexpr double LOADER_LIFT_AFTER_IN = 2.5;       // the lift starts up once it has backed this far: the loader's frame stands over where the piece was
+constexpr double LOADER_LIFT_AFTER_IN = 3.5;       // the lift starts up once it has backed this far: the loader's frame stands over where the piece was
 constexpr double LOADER_BACK_OUT_VOLTS = 8;
 constexpr double WALL_NEIGHBOURS_WITHIN = 4;         // the cups either side of a wall stack stand 3.15 in from it, in
 constexpr double WALL_LINE_UP_BACK_MIN = 6;         // backOntoWallStackRun() reverses at least this far off the goal (room to turn), in
@@ -117,7 +120,7 @@ constexpr double TOGGLE_ARC_MAX_RADIUS = 40;      // no arc wider than this: str
 constexpr double TOGGLE_REVERSE_VOLTS = 9;        // last straight reverse onto the wall
 constexpr int TOGGLE_REVERSE_MS = 750;            // time limit for that reverse
 constexpr double TOGGLE_PRESS_VOLTS = 4;          // press onto the wall, held through the flip
-constexpr double TOGGLE_FLAPS_FROM_IN = 2.5;     // a flip in a hurry (LEAVE_EARLY): the flaps start when the robot's centre is this close to where it will be on the wall, in (3D sim: 2.5 turns it in 18 runs of 18; from 4 or 5.5 in they come round before the robot is there, 3 and 6 misses in 6)
+constexpr double TOGGLE_FLAPS_FROM_IN = 3.0;     // a flip in a hurry (LEAVE_EARLY): the flaps start when the robot's centre is this close to where it will be on the wall, in (3D sim: 2.5 turns it in 18 runs of 18; from 4 or 5.5 in they come round before the robot is there, 3 and 6 misses in 6)
 constexpr double TOGGLE_OVER_DEG = 140;          // flaps this far round: the toggle is over, and a robot in a hurry may drive off (3D sim: it shows the new colour at about 130)
 constexpr int TOGGLE_SETTLE_MS = 150;            // LEAVE_WHEN_OVER: between the two flips, for the toggle to come to rest
 constexpr int TOGGLE_PRESS_LONG_MS = 250;        // LEAVE_WHEN_OVER: pressing before the flapper starts
@@ -549,8 +552,12 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     // centre). A stack taller than the claw is carried stops nothing: pressing on for the whole set-down took
     // the piece 0.8 in past the centre (3D sim).
     driveChassis(SCORE_PRESS_VOLTS, SCORE_PRESS_VOLTS);
-    liftTo(liftHeight - setDown);
-    for (int waited = 0; waited < SCORE_SET_DOWN_MS; waited += 10) {
+    // The sixth piece of a stack, 35 in up: set down further and held a moment before the claw opens. Let go as
+    // the others are, the cup dropped its last 2.6 in onto the stack and the pin standing in its top tipped over,
+    // 1 run in 6 (3D sim).
+    bool veryTall = liftHeight > SCORE_VERY_TALL_LIFT_DEG;
+    liftTo(liftHeight - setDown - (veryTall ? SCORE_VERY_TALL_DOWN_MORE_DEG : 0));
+    for (int waited = 0; waited < SCORE_SET_DOWN_MS + (veryTall ? SCORE_VERY_TALL_HOLD_MS : 0); waited += 10) {
         if (distanceTo(goalAt) <= CLAW_REACH + SCORE_REACHED_WITHIN) driveChassis(0, 0);
         pros::delay(10);
     }
@@ -635,13 +642,18 @@ void backOffRolling(double inches) {
 // and facing it (the routes stop and turn first). It drives in slowly with the lift down and the rollers pulling,
 // pushes on lightly until the rollers have stalled on the piece, backs straight out LOADER_BACK_OUT_IN, and starts
 // the lift up to `nextLift` once it is LOADER_LIFT_AFTER_IN back. False: the rollers never stalled (nothing there).
-bool grabFromLoader(Pt piece, double facingWall, double nextLift) {
+bool grabFromLoader(Pt piece, double facingWall, double nextLift, std::vector<Waypoint> approach) {
     liftTo(LIFT_GRAB);
     clawGrab();
-    waitForLift(LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB, 1500);
+    if (approach.empty()) waitForLift(LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB, 1500);
     Pt grabAt = pointAhead(piece, facingWall, -(CLAW_REACH + LOADER_STOP_SHORT));  // the robot's centre with the piece just short of its seat
     clawPullIn(WALL_PULL_MS);
-    followPathThrough({{grabAt.x, grabAt.y, LOADER_RUN_SPEED / TOP_SPEED}}, FORWARDS, STOP_AT_END, LOADER_RUN_SPEED);
+    if (approach.empty()) {
+        followPathThrough({{grabAt.x, grabAt.y, LOADER_RUN_SPEED / TOP_SPEED}}, FORWARDS, STOP_AT_END, LOADER_RUN_SPEED);
+    } else {  // one drive, slowing into the piece
+        approach.push_back({grabAt.x, grabAt.y, LOADER_RUN_SPEED / TOP_SPEED});
+        followPathThrough(approach, FORWARDS, STOP_AT_END);
+    }
     logStep("to the loader");
     clawPullIn(WALL_PULL_MS);
     bool gripped = false;
@@ -653,8 +665,9 @@ bool grabFromLoader(Pt piece, double facingWall, double nextLift) {
         pros::delay(10);
     }
     driveChassis(0, 0);
-    Pt pieceOnField = onField(piece);
-    if (gripped) mclTaken(pieceOnField.x, pieceOnField.y, 2);
+    // No mclTaken() here: a match load was never on the filter's map, and the place it stands is the loader's own
+    // (the map's loader, which no reading is measured from): told a piece was taken there, the filter dropped the
+    // loader, read the next match load as the wall 3.8 in nearer, and moved the position by that (3D sim).
     // Straight back, by RW's driveTo() (it ramps down into its stop: cut off from full reverse and braked, the
     // robot skidded 4 in on locked wheels that the odometry never saw). The lift starts up once it is
     // LOADER_LIFT_AFTER_IN back.

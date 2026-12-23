@@ -37,11 +37,15 @@ inline constexpr std::int8_t RATCHET_MOTOR = 10;
 // cartridge here makes every flip stop in the wrong place. TODO: check
 inline constexpr int RATCHET_MOTOR_RPM = 200;
 
-// How far the claw rises for one degree of the lift motors, inches. The real lift reaches its top, 30 in up, in
-// about 1.3 s (901E, 2026-12-23), and its 200 rpm motors turn about 1100 degrees a second under load: 0.021.
-// It was 0.0131, a guess at the string's drum (the CAD doesn't show it), which made the lift take 2.1 s.
+// How far the claw rises for one degree of the lift motors, inches. 901E, 2026-12-23: the real lift reaches its
+// top, about 36 in up (it stacks six high on an alliance goal), in about 1.3 s, and "should be even faster" than
+// the 3D simulator had it. At 0.0272 the simulated lift, a piece in the claw, climbs 25.7 in/s: 36 in in about
+// 1.45 s (its motors turn 940 of their 1200 degrees a second under that load). AN ESTIMATE: the string's drum
+// isn't in the CAD. Set it from the robot, and re-run the routes when you do: at 0.033 and 0.04 (29 and 35 in/s)
+// the simulated robot rocked with the lift that high that soon, and Skills' sixth piece went on up to 2.5 in off
+// centre (sim3d/README.md). It was 0.0131, a guess, which made the lift take 2.1 s.
 // TODO: practice: the claw's height at two "Lift" readings on the brain screen, inches / degrees.
-inline constexpr double LIFT_INCHES_PER_DEGREE = 0.02094;
+inline constexpr double LIFT_INCHES_PER_DEGREE = 0.02723;
 inline constexpr double LIFT_DEG_PER_IN = 1 / LIFT_INCHES_PER_DEGREE;
 
 // Lift heights the autons use, in winch degrees above the bottom (inches x LIFT_DEG_PER_IN). To find one:

@@ -91,6 +91,7 @@ constexpr double STACK_FROM_WALL = 1.62;  // a stack's centre from the wall's fa
 constexpr Pt STACK_BY_RED_GOAL{-68.63, -23.55, "wall stack by the alliance goal"};
 constexpr Pt STACK_BY_BLACK_GOAL{-68.63, 23.55, "wall stack by the left black goal"};
 constexpr Pt STACK_BY_BLACK_GOAL_BOTTOM{23.55, -68.63, "wall stack by the bottom black goal"};
+constexpr Pt STACK_BY_RED_GOAL_BOTTOM{-23.55, -68.63, "wall stack by the bottom alliance goal"};  // STACK_BY_RED_GOAL's twin on the bottom wall
 
 // Loose Cup+Pins: a cup with a pin standing in it, 10 in tall.
 constexpr Pt YELLOW_BY_MIDFIELD{-23.55, -23.55, "yellow Cup+Pin by the Midfield"};
@@ -98,10 +99,13 @@ constexpr Pt YELLOW_BY_CORNER{-47.09, -47.09, "yellow Cup+Pin by the corner"};
 // The Cup+Pins on the Midfield's edges, at (-23.55, 0) and (0, -23.55), have
 // red and blue pins: on a goal the blue half scores for blue. No route takes them.
 
-// Red's corner loader (official field CAD: its frame is at (-68.28, -58.76), its front 3.8 in out from the
-// wall). A match load stands on the tiles against that front for the robot to take. ESTIMATE: where a loaded
-// piece really ends up has to be seen on a field (the 3D simulator stands it here). TODO: practice
-constexpr Pt LOADER_PIECE{-64.7, -58.76, "red's corner loader"};
+// Red's corner loader (official field CAD: its clear tube is x -69.99 to -66.46, y -60.97 to -56.55, on a
+// bracket on the wall). For the robot to take a match load the loading team member slides the loader up its
+// bracket (game manual figure SG11-2), and the piece is left standing on the tiles where the tube was: against
+// the wall, between the bracket's two flanges (1.3 in out from the wall, 4.1 in apart). So the robot reaches
+// right in to the wall for it (901E, 2026-12-23: "the robot would have to go further"). TODO: practice: where
+// the piece really stands under a raised loader
+constexpr Pt LOADER_PIECE{-68.22, -58.76, "red's corner loader"};
 
 // The start: back against the wall at a toggle, on the half of the toggle toward
 // red's corner, with the drivetrain's outer side in line with the inner edge of
@@ -141,7 +145,9 @@ bool timeForAnotherPiece(double needs, const char* what);
 void runFor(double seconds);              // after startAtToggle(): the run is this long (a skills run: 60), not AUTON_SECONDS
 // Takes the match load standing at a loader's mouth and backs straight out with it. `facingWall`: the heading
 // square at the loader's wall. The robot should be lined up on it already. False: nothing was gripped.
-bool grabFromLoader(Pt piece, double facingWall, double nextLift);
+// `approach`: points to drive through first, without stopping (the last should be on the line square to the
+// wall through the piece); the lift should be down, or on its way, already.
+bool grabFromLoader(Pt piece, double facingWall, double nextLift, std::vector<Waypoint> approach = {});
 // Picks up a loose Cup+Pin without stopping, then starts the lift up to `nextLift`.
 void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {});
 // Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out

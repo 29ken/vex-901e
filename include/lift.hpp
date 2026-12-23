@@ -28,7 +28,7 @@ double liftPosition();
 // liftTo(): power per degree left to go, so full power until 127 / LIFT_KP = 64
 // degrees from the point. If it overshoots or bounces with a piece in the
 // claw, lower this toward 0.5. TODO: practice
-inline constexpr double LIFT_KP = 3.2;  // (full power until 0.84 in from the point)
+inline constexpr double LIFT_KP = 3.2;  // (full power until 40 degrees from the point: 1.08 in at 0.0272 in a degree. It is in degrees, so a different LIFT_INCHES_PER_DEGREE changes how the lift stops: tune it again then)
 // The slowest it goes on the last stretch. It has to beat the weight of the
 // lift plus whatever it's carrying; if a move stops short, raise this.
 inline constexpr int LIFT_MIN_POWER = 40;
