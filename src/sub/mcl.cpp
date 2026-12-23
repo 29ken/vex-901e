@@ -866,10 +866,17 @@ void stepEkf() {
         // wall behind a pin, the next cup along) reads inches off: taken as that thing's, such a reading pulled
         // the position 0.7 in while the robot stood still (3D sim). Further out than THING_FIT_IN plus what the
         // position itself may be out along that line, it is left.
+        // A thing over SURE_RANGE_IN away gets no allowance for the position's doubt: its reading has to fit
+        // within THING_FIT_IN as the position stands. Stopped hard beside a goal, with the position's doubt up at
+        // 0.76 in, a reading 2.3 in long off the Cup+Pin on the Midfield's edge, 47 in away and 11 deg off the
+        // right sensor's middle, was let through, and the position went an inch west while the robot stood
+        // waiting for its lift: the piece was then let go 1.5 in off the goal (3D sim, Skills, 1 run in 12).
+        // Nearer things keep the allowance, at the cone's rim too: without it the position was 3 to 6 in out
+        // after the bend to the corner Cup+Pin (3D sim, the "5" routes and Skills, most runs).
         if (c.thing) {
             double H[3] = {c.hx, c.hy, c.hb}, along = 0;
             for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) along += H[a] * P[a][b] * H[b];
-            if (std::fabs(innovation) > THING_FIT_IN + 2 * std::sqrt(std::fmax(along, 0.0))) {
+            if (std::fabs(innovation) > THING_FIT_IN + (c.d > SURE_RANGE_IN ? 0 : 2 * std::sqrt(std::fmax(along, 0.0)))) {
                 tellSim(m, 4);
                 continue;
             }

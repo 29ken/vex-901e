@@ -25,6 +25,7 @@ static std::atomic<std::uint32_t> pullUntil{0};  // Pull: full power until then,
 static std::atomic<bool> armed{false};
 static std::atomic<double> nearX{0}, nearY{0}, nearRadius{0};
 static std::atomic<double> liftAfter{-1};
+static std::atomic<bool> dropPendingLift{false};  // autograbArm(): a lift still waiting for the grip is no longer wanted
 static std::atomic<char> how{0};
 static std::atomic<std::uint32_t> whenMs{0};
 
@@ -71,6 +72,11 @@ static void loop() {
     double liftWhenGripped = -1;    // an armed grab's lift height, waiting for the grip
     std::uint32_t liftBy = 0;
     while (true) {
+        // The auton has taken the grab back (autograbArm()) and sets the lift itself from here on. Left pending,
+        // this lift came 0.1 to 0.3 s later and undid the scoring height the auton had asked for meanwhile: the
+        // lift stopped 70 degrees under it and the robot stood at the goal for 1.5 s (3D sim, Solo AWP, every run).
+        if (dropPendingLift.exchange(false)) liftWhenGripped = -1;
+
         // An auton's grab on the move: close when the robot gets to the piece.
         double r = nearRadius;
         if (armed && r > 0 && std::hypot(nearX - x_pos, nearY - y_pos) <= r) {
@@ -145,7 +151,9 @@ void clawGrab() {
 void clawPullIn(int ms) {
     closed = true;
     pullUntil = pros::millis() + static_cast<std::uint32_t>(ms);
-    setMode(Mode::Pull);
+    // Already pulling: only the time changes. A fresh start here would make the stall check ignore the current
+    // for CLAW_SPIKE_IGNORE_MS again with the motor long since running (0.15 s lost at every wall stack).
+    if (mode != Mode::Pull) setMode(Mode::Pull);
 }
 
 void clawRelease() {
@@ -173,6 +181,7 @@ bool clawSqueezing() {
 void autograbArm(bool on) {
     nearRadius = 0;
     liftAfter = -1;
+    dropPendingLift = true;
     if (on) how = 0;
     armed = on;
 }

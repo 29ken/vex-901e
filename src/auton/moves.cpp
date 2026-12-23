@@ -37,6 +37,9 @@ constexpr double SCORE_EASE_OVER = 4;                 // in/s
 constexpr double SCORE_EASE_VOLTS_PER_IN_S = 0.14;    // volts that hold a speed (2 V rolls at about 15 in/s)
 constexpr double SCORE_EASE_MORE_VOLTS_PER_IN_S = 0.1;  // ...and more for every in/s too slow, up to
 constexpr double SCORE_EASE_MAX_VOLTS = 3.5;          // ...this (from 6 V up the wheels spin against the goal and never read as stopped: 3D sim)
+constexpr double SCORE_LIFT_UP_BY_IN = 4;            // the lift has to be up by the time the claw is this far from over the goal: nearer, the piece it carries
+                                                     // is over what stands on the goal (a pin is 1.6 in in radius). The robot waits there if it is early. (With
+                                                     // the lift only up as the robot seated, the cup it carried knocked the top pin off the stack in 2 runs of 48.)
 constexpr int SCORE_EASE_STOPPED_MS = 40;             // stopped: slower than 2 in/s for this long
 constexpr double SCORE_SHOVE_IF_SHORT = 0.75;         // stopped this far before the claw is over the goal (a loose cup under the frame, the
 constexpr double SCORE_SHOVE_VOLTS = 5.5;             // aligner's tip on the goal's base): this hard a shove, steering at the goal,
@@ -70,6 +73,7 @@ constexpr double WALL_PUSH_VOLTS = 2.5;             // light push on toward the 
 constexpr int WALL_PUSH_MS = 150;                   // ...for this long at most
 constexpr int WALL_GRIP_WAIT_MS = 500;              // waits this long at most for the rollers to stall on the stack
 constexpr int WALL_GRIP_STEADY_MS = 80;             // ...stalled this long in a row counts (40 lifted a cup still 0.5 in short of its seat: it hung 3.3 in low)
+constexpr int WALL_RUN_MAX_MS = 3000;              // the longest drive in at a wall stack: the rollers pull at full power all through it
 constexpr int WALL_PULL_MS = 800;                   // rollers at full power this long from the push on, stalled or not (TODO: practice)
 // A match load at a loader (skills). TODO: practice, all of these: no real loader has been driven at
 constexpr double LOADER_RUN_SPEED = 24;            // the drive in at the piece, in/s
@@ -109,6 +113,8 @@ constexpr double TOGGLE_ARC_MAX_RADIUS = 40;      // no arc wider than this: str
 constexpr double TOGGLE_REVERSE_VOLTS = 9;        // last straight reverse onto the wall
 constexpr int TOGGLE_REVERSE_MS = 750;            // time limit for that reverse
 constexpr double TOGGLE_PRESS_VOLTS = 4;          // press onto the wall, held through the flip
+constexpr double TOGGLE_FLAPS_FROM_IN = 2.5;     // a flip in a hurry (LEAVE_EARLY): the flaps start when the robot's centre is this close to where it will be on the wall, in (3D sim: 2.5 turns it in 18 runs of 18; from 4 or 5.5 in they come round before the robot is there, 3 and 6 misses in 6)
+constexpr double TOGGLE_OVER_DEG = 140;          // flaps this far round: the toggle is over, and a robot in a hurry may drive off (3D sim: it shows the new colour at about 130)
 constexpr int TOGGLE_PRESS_MS = 40;               // pressing before the flapper starts
 constexpr double TOGGLE_SQUARE_WITHIN_DEG = 4;    // position reset from the wall only if this square to it
 constexpr double FIXED_SPREAD_ON_WALL_IN = 0.5;  // how far out the distance from the wall may be just after that reset, in
@@ -207,9 +213,12 @@ static double topSpeedSoLiftIsReady(const std::vector<Waypoint>& points, double 
 }
 
 // Flips the toggle the robot's back is on from yellow to our colour (TOGGLE_FLIPS_RED or TOGGLE_FLIPS_BLUE flips).
-static void flipToggleToOurColour() {
+static void flipToggleToOurColour(bool leaveEarly = false) {
     int flips = blue ? TOGGLE_FLIPS_BLUE : TOGGLE_FLIPS_RED;
-    for (int i = 0; i < flips; i++) flipToggle();
+    for (int i = 0; i < flips; i++) {
+        if (leaveEarly && i == flips - 1) flipTogglePast(TOGGLE_OVER_DEG);
+        else flipToggle();
+    }
 }
 
 // Drives one smooth curve from where the robot is through `points` (route coordinates), tail first if
@@ -241,6 +250,7 @@ void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool
 
 static std::vector<Waypoint> pathInBackground;  // scoreOnGoal()'s path in (runAsync() takes no inputs)
 static double pathInBackgroundSpeed = 0;
+static Pt toggleIntoWall;                                          // backOntoToggleAndFlip()'s last reverse (runAsync() takes no inputs)
 static double turnHeading = 0;                                     // turnToFace()'s heading (runAsync() takes no inputs)
 static double curveHeading = 0, curveRadius = 0, curveVolts = 0;  // the same for curveToHeading()
 
@@ -332,7 +342,7 @@ void startAtToggle(Pt robotCentre, double heading, double firstLift) {
     periodSeconds = AUTON_SECONDS;  // (skills() makes it a minute with runFor())
     clawGrab();
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
-    flipToggleToOurColour();
+    flipToggleToOurColour(LEAVE_EARLY);  // off the wall once the toggle is over; the lift waits for the flaps to park (lift.cpp)
     driveChassis(0, 0);
     logStep("toggle");
     liftTo(firstLift);
@@ -422,7 +432,11 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     Pt goalAt = onField(goal);
     auto wheelsInches = [] { return (getLeftRotationDegree() + getRightRotationDegree()) / 2 / 360.0 * wheel_distance_in; };
     pathInBackground = through;
-    pathInBackgroundSpeed = topSpeedSoLiftIsReady(through, liftHeight, LIFT_CLOSE_ENOUGH_TO_SCORE);
+    // No slower for a lift still on its way up: the robot stops SCORE_LIFT_UP_BY_IN out and waits for it there
+    // (below). Paced to the lift instead (until 2026-12-22) it crawled in at 10 to 16 in/s and seated 0.45 s
+    // after the lift was up.
+    pathInBackgroundSpeed = TOP_SPEED;
+    double liftNearly = LIFT_CLOSE_ENOUGH_TO_SCORE + (ontoPin ? SCORE_OVER_PIN_HIGHER_DEG * 0.85 : 0);  // within this of its height the piece clears what stands on the goal
     runAsync([] { followPathThrough(pathInBackground, FORWARDS, STOP_AT_END, pathInBackgroundSpeed); });
     pros::delay(30);
     bool emptyChecked = false;
@@ -447,13 +461,26 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
             say("Score on %s: stopped against it %.1f in before the path's end\n", goal.name, distanceTo(goalAt) - CLAW_REACH);
             break;
         }
+        // The lift not up yet with the claw about to come over what stands on the goal: stop here until it is.
+        // (Timing the robot's speed to arrive as the lift does was no quicker: 3D sim, 24 runs each way.)
+        bool waitedForLift = false;
+        if (distanceTo(goalAt) < CLAW_REACH + SCORE_LIFT_UP_BY_IN && liftDegreesLeft(liftHeight, liftNearly) > 0) {
+            cancelMotion();
+            driveChassis(0, 0);
+            stopChassis(pros::MotorBrake::brake);
+            say("Score on %s: %.1f in out and the lift still %.0f deg short: waiting for it\n", goal.name, distanceTo(goalAt) - CLAW_REACH,
+                liftDegreesLeft(liftHeight, liftNearly));
+            waitForLift(liftHeight, liftNearly, 1500);
+            logStep("waited for the lift");
+            waitedForLift = true;
+        }
         // The last inches: by speed. RW's follower brakes too gently to meet the goal slowly (it arrived at 25
         // to 35 in/s whatever the path's last point asked for), and that hard a stop pitches the robot forward
         // (3D sim: 5 deg, the back wheels 0.7 in off the tiles), which swings the claw's backstop over the
         // goal's rim; the lift then sets it down inside the rim and the robot is hooked on the goal. Met at
         // SCORE_EASE_IN_S, the pieces are let go 0.2 to 0.3 in off the goal's centre on average, 0.6 at worst
         // (3D sim, 48 runs; it was up to 1.8 in). 18 in/s is too fast again; 10 costs 0.1 s more a goal.
-        if (distanceTo(goalAt) < CLAW_REACH + SCORE_EASE_FROM) {
+        if (waitedForLift || distanceTo(goalAt) < CLAW_REACH + SCORE_EASE_FROM) {
             cancelMotion();
             double meet = SCORE_EASE_IN_S;
             double was[3] = {wheelsInches(), wheelsInches(), wheelsInches()};  // 30 ms of wheel travel, for the speed
@@ -582,6 +609,17 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
     }
     if (!thenThrough.empty()) followPathThrough(thenThrough, BACKWARDS, STOP_AT_END, BACK_AWAY_PATH_SPEED);
     logStep("back away");
+}
+
+// The first inches straight back off a goal, still rolling at the end, with the lift starting down once the claw
+// is clear of what it placed: for a move that carries straight on backwards (backOntoToggleAndFlip()'s arc).
+void backOffRolling(double inches) {
+    double heading = getInertialHeading();
+    Pt clawClear = onField(pointAhead({x_pos, y_pos}, heading, -std::min(LIFT_DOWN_AFTER_BACKING, inches)));
+    Pt end = onField(pointAhead({x_pos, y_pos}, heading, -inches));
+    followPathThrough({{clawClear.x, clawClear.y}}, BACKWARDS, KEEP_ROLLING, BACK_AWAY_SPEED);
+    liftTo(LIFT_GRAB);
+    if (inches > LIFT_DOWN_AFTER_BACKING + 0.75) followPathThrough({{end.x, end.y}}, BACKWARDS, KEEP_ROLLING, BACK_AWAY_SPEED);
 }
 
 // Takes the match load standing at a loader's mouth (skills): a Cup+Pin or a bare pin on the tiles, against the
@@ -760,11 +798,11 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     say("Wall stack: from (%.2f, %.2f), straight in from (%.2f, %.2f) to (%.2f, %.2f)\n", robotOnRoute().x, robotOnRoute().y, straightFrom.x, straightFrom.y, grabAt.x, grabAt.y);
     through.push_back({straightFrom.x, straightFrom.y, WALL_STRAIGHT_FRACTION});
     through.push_back({grabAt.x, grabAt.y, WALL_ARRIVE_FRACTION});
-    clawPullIn(WALL_PULL_MS);  // the side cups stall the rollers; keep pulling instead of dropping to a light hold
+    clawPullIn(WALL_PULL_MS + WALL_RUN_MAX_MS);  // the side cups stall the rollers; keep pulling instead of dropping to a light hold
     followPathThrough(through, FORWARDS, STOP_AT_END, WALL_RUN_SPEED);
     driveChassis(0, 0);
     logStep("to the wall stack");
-    clawPullIn(WALL_PULL_MS);  // again: the first one has run out on a long drive in, and the light hold doesn't seat the stack
+    clawPullIn(WALL_PULL_MS);  // from here on: this long more
 
     // The lift waits for the rollers to have the stack right in (their motor stalls on it): lifted while it is
     // still coming, the stack ends up hanging low in the claw (1.9 in low in the 3D simulator, and the cup then
@@ -779,13 +817,23 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     }
     driveChassis(0, 0);
     logStep("pushed onto the stack");
-    if (gripped) mclTaken(onField(stack).x, onField(stack).y, WALL_NEIGHBOURS_WITHIN);  // the cups beside it tip over as it comes out
+    if (!gripped) {
+        // Nothing to carry out the side: back the way it came, which is clear, to where it lined up (far enough
+        // from the goal to turn), and stop. Swung out as it is with a stack, a robot that had pivoted on a side
+        // cup during the push ended 3.4 in nearer the wall than usual, and its side flaps rolled the toggle 12 in
+        // along that wall back to yellow (3D sim, Red Left 5, 1 run in 12).
+        followPathThrough({{straightFrom.x, straightFrom.y}, {comingFrom.x, comingFrom.y}}, BACKWARDS, STOP_AT_END, WALL_RUN_SPEED);
+        logStep("wall stack");
+        say("Grab %s: no grip felt; backed out the way it came\n", stack.name);
+        return;
+    }
+    mclTaken(onField(stack).x, onField(stack).y, WALL_NEIGHBOURS_WITHIN);  // the cups beside it tip over as it comes out
     liftTo(nextLift);
 
     double backOutHeading = facingWall - side * backOutDeg;  // on the run-in's side
     swingOutFromWall(backOutHeading, backOutDeg > BACK_OUT_ALONG_WALL ? 0 : WALL_BACK_OUT_STOP_EARLY_DEG);
     logStep("wall stack");
-    say("Grab %s: %s\n", stack.name, gripped ? "gripped" : "no grip felt");
+    say("Grab %s: gripped\n", stack.name);
 }
 
 // Backs onto a second toggle from wherever the robot is and flips it to our colour. `robotCentreAtToggle` and
@@ -801,7 +849,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
 //     TOGGLE_SQUARE_WITHIN_DEG of square, that coordinate is reset to `robotCentreAtToggle`'s, the other kept.
 // The next move has to drive off the wall: a toggle only counts once no robot touches it. The TOGGLE_ numbers
 // from TOGGLE_STRAIGHT_VOLTS on were all found in the simulator. TODO: practice
-void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading) {
+void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, bool leaveEarly) {
     Pt robot = robotOnRoute();
     double h = heading * M_PI / 180;
     double dx = robot.x - robotCentreAtToggle.x, dy = robot.y - robotCentreAtToggle.y;
@@ -824,11 +872,21 @@ void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading) {
     if (arcFits) curveToHeading(heading, radius, TOGGLE_ARC_VOLTS, stopEarly, CURVE_AIM_PAST_DEG);
     logStep("to the toggle");
 
-    Pt intoWall = onField(pointAhead(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
-    moveToPoint(intoWall.x, intoWall.y, -1, slowedLimit(TOGGLE_REVERSE_MS), true, cappedVolts(TOGGLE_REVERSE_VOLTS));
+    // The flaps start round while the robot is still backing the last of the way: they take about 0.15 s to reach the toggle
+    toggleIntoWall = onField(pointAhead(robotCentreAtToggle, heading, -0.5));  // half an inch past, so it gets there
+    Pt atToggle = onField(robotCentreAtToggle);
+    double flapsFrom = leaveEarly ? TOGGLE_FLAPS_FROM_IN : 0;
+    runAsync([] { moveToPoint(toggleIntoWall.x, toggleIntoWall.y, -1, slowedLimit(TOGGLE_REVERSE_MS), true, cappedVolts(TOGGLE_REVERSE_VOLTS)); });
+    pros::delay(30);
+    for (bool begun = false; isMotionRunning(); pros::delay(10)) {
+        if (!begun && distanceTo(atToggle) < flapsFrom) {
+            flipToggleBegin();
+            begun = true;
+        }
+    }
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
     pros::delay(TOGGLE_PRESS_MS);
-    flipToggleToOurColour();
+    flipToggleToOurColour(leaveEarly);
     driveChassis(0, 0);
 
     if (degreesApart(getInertialHeading(), onField(heading)) <= TOGGLE_SQUARE_WITHIN_DEG) {

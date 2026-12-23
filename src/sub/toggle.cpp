@@ -48,6 +48,36 @@ constexpr double FLAP_PARK_TOLERANCE = 15;  // degrees: starting within this of 
 constexpr double FLAP_STOP_EARLY = 8;       // degrees: cuts the power this far before the rest angle; the flaps coast the rest
 constexpr int FLIP_TIMEOUT_MS = 2000;       // gives up: jammed, or the motor's encoder isn't counting
 constexpr int FLIP_MS = 500;                // a flip in the simulator, and with no encoder. TODO: time a real flip
+static std::atomic<bool> flipBegun{false};
+static std::atomic<double> flipBegunAt{0};
+void flipToggleBegin() {
+#ifdef RW_SIM_PROS
+    if (!rwsim::toggleFlipped()) return;  // the 2D simulator has no flaps: flipToggle() waits
+#endif
+    double start = flapAngle();
+    if (!std::isfinite(start)) return;  // the encoder can't be read: flipToggle() goes by time
+    flipBegunAt = start;
+    flipBegun = true;
+    spinFlaps(127);
+}
+
+static std::atomic<bool> flipFinishing{false};
+bool flipToggleDone() { return !flipFinishing; }
+void flipTogglePast(double degrees) {
+    if (!flipBegun) flipToggleBegin();
+    if (!flipBegun) {  // no flaps to read: the whole flip, by time
+        flipToggle();
+        return;
+    }
+    double start = flipBegunAt;
+    for (int waited = 0; waited < FLIP_TIMEOUT_MS && flapAngle() - start < degrees; waited += 5) pros::delay(5);
+    flipFinishing = true;
+    pros::Task finish([] {
+        flipToggle();
+        flipFinishing = false;
+    });
+}
+
 void flipToggle() {
 #ifdef RW_SIM_PROS
     // The 2D simulator has no flaps, so it waits; the 3D one turns them, so the code below runs as on the robot
@@ -57,7 +87,7 @@ void flipToggle() {
         return;
     }
 #endif
-    double start = flapAngle();
+    double start = flipBegun.exchange(false) ? flipBegunAt.load() : flapAngle();  // where flipToggleBegin() started it, if it did
     spinFlaps(127);
     if (!std::isfinite(start)) {
         pros::delay(FLIP_MS);  // the encoder can't be read: by time

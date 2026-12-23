@@ -34,6 +34,14 @@ void spinFlaps(int power);
 // One flip of the toggle the robot is at: spins the flaps on to their next rest
 // angle and returns when they are there. Autonomous uses it.
 void flipToggle();
+// Starts that flip and returns at once; flipToggle() then finishes it. For a robot still backing onto the wall:
+// the flaps take about 0.15 s to come round to the toggle.
+void flipToggleBegin();
+// One flip that returns as soon as the flaps are `degrees` round from where they started (the toggle is over by
+// about 130), and finishes in the background: the flaps go on to their rest angle and stop by themselves. For
+// a flip the robot drives away from at once. The lift must not move until flipToggleDone().
+void flipTogglePast(double degrees);
+bool flipToggleDone();
 
 // Used by the lift (src/sub/lift.cpp), not by hand: the lift's power right
 // now. Going up, the ratchet motor runs forward with it; otherwise it coasts.

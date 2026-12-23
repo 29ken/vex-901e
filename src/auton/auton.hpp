@@ -149,13 +149,15 @@ void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {
 constexpr double BACK_OUT_TO_TURN = 125;     // room to turn on the spot there, and it is nearly facing the goal already
 constexpr double BACK_OUT_ALONG_WALL = 90;   // parallel to the wall: for backing on along it onto a toggle
 void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}, double backOutDeg = BACK_OUT_TO_TURN);
+void backOffRolling(double inches);  // straight back off a goal, still rolling, the lift starting down
 void backOntoWallStackRun(Pt stack);  // from a goal just scored on: straight back onto the line of the run at this wall stack, then faces down it
 // Curves into a goal, stops with the claw over it and lets go.
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
 // Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
-void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading);
+constexpr bool LEAVE_EARLY = true;
+void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, bool leaveEarly = false);  // LEAVE_EARLY: the flaps start as it arrives and it returns once the toggle is over; they park by themselves
 // Stops dead and holds still for a moment, before a turn in a tight spot.
 void slowTo(double inPerSec, int maxMs);  // brakes until the drive is under inPerSec, or maxMs
 void stopAndHold();

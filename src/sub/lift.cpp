@@ -40,6 +40,8 @@ static int powerNow(double position, std::uint32_t now) {
     if (manualPower) {
         moving = false;
         power = manualPower;
+    } else if (moving && !flipToggleDone()) {
+        moveStart = now;  // the flaps are still coming round to their rest angle (flipTogglePast()): the lift moves them too, so it waits
     } else if (moving && std::isfinite(position)) {
         double left = target - position;
         if (left * direction <= 0 || now - moveStart > LIFT_MOVE_TIMEOUT_MS) {
