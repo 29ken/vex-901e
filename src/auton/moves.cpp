@@ -17,7 +17,7 @@ constexpr double SCORE_PRESS_VOLTS = 2;               // light press onto the go
 // the robot was still turning, or pressing on, as it let go, and the pin rolled off the far side or caught on the
 // rim. Set down this way it went in 96 times in 96 (12 routes x 8 seeds; 75 to 105 degrees all did).
 constexpr double SCORE_SET_DOWN_DEG = 90;             // lift degrees down from the scoring height (about 1.2 in). TODO: practice
-constexpr int SCORE_SET_DOWN_MS = 150;                // time for the lift to get there
+constexpr int SCORE_SET_DOWN_MS = 110;                // time for the lift to get there (1.2 in at 1100 deg/s takes 82 ms). TODO: practice
 constexpr double GOAL_FROM_CENTRE_WHEN_SEATED = 6.2;  // goal's centre ahead of the robot's when seated, in. CAD: 5.82-6.23; 3D sim, 14 seats: 6.07-6.36. TODO: measure
 // Onto a goal that already carries a pin, the piece is a cup going over that pin. It arrives higher than onto a
 // bare goal: braking pitches the robot forward and the cup's rim, 0.5 in over the pin on paper, knocked it off
@@ -30,6 +30,20 @@ constexpr double SCORE_EMPTY_CHECK_AT = 8;             // the claw is checked fo
 constexpr double SCORE_STOPPED_NEAR = 2.5;            // the drive in may end early within this of its end, in...
 constexpr double SCORE_STOPPED_IN = 0.02;             // ...once the wheels turn less than this in 10 ms (2 in/s)...
 constexpr int SCORE_STOPPED_MS = 80;                  // ...for this long: the goal has stopped the robot
+constexpr double SCORE_EASE_FROM = 3;                 // the last inches before the goal are driven by speed, not by the path, from here, in
+constexpr double SCORE_EASE_IN_S = 14;                // ...braking to this speed and holding it until the goal stops the robot, in/s. TODO: practice
+constexpr double SCORE_EASE_BRAKE_VOLTS = 8;          // ...the brake: reverse volts while faster than that by SCORE_EASE_OVER
+constexpr double SCORE_EASE_OVER = 4;                 // in/s
+constexpr double SCORE_EASE_VOLTS_PER_IN_S = 0.14;    // volts that hold a speed (2 V rolls at about 15 in/s)
+constexpr double SCORE_EASE_MORE_VOLTS_PER_IN_S = 0.1;  // ...and more for every in/s too slow, up to
+constexpr double SCORE_EASE_MAX_VOLTS = 3.5;          // ...this (from 6 V up the wheels spin against the goal and never read as stopped: 3D sim)
+constexpr int SCORE_EASE_STOPPED_MS = 40;             // stopped: slower than 2 in/s for this long
+constexpr double SCORE_SHOVE_IF_SHORT = 0.75;         // stopped this far before the claw is over the goal (a loose cup under the frame, the
+constexpr double SCORE_SHOVE_VOLTS = 5.5;             // aligner's tip on the goal's base): this hard a shove, steering at the goal,
+constexpr int SCORE_SHOVE_MS = 250;                   // for this long at most. TODO: practice
+constexpr double SCORE_EASE_STEER_VOLTS_PER_DEG = 0.15;  // ...steering at the goal, up to SCORE_EASE_STEER_VOLTS
+constexpr double SCORE_EASE_STEER_VOLTS = 2;
+constexpr int SCORE_EASE_MAX_MS = 1500;               // ...and it gives up after this long
 constexpr double SCORE_AIM_WITHIN_DEG = 9;            // the path in ended facing further than this off the goal: a short turn to face it
 constexpr int SCORE_AIM_MS = 250;                     // time limit for that turn
 constexpr double SEATED_ONLY_WITHIN = 3.0;            // no reset on the goal if RW had the claw further than this from it, in
@@ -51,7 +65,7 @@ constexpr double WALL_STRAIGHT_IN = 4.5;            // length of the straight ru
 constexpr double WALL_STRAIGHT_FRACTION = 0.45;     // speed onto that straight, fraction of TOP_SPEED
 constexpr double WALL_ARRIVE_FRACTION = 0.2;        // speed arriving at the stack
 constexpr double WALL_STOP_OFF_WALL = 0.5;          // the drive in ends with the front brace this far off the wall, in (the rollers reach the stack 1.5 in sooner)
-constexpr double WALL_SWING_RADIUS = 5;             // radius of the back-out, at the robot's centre, in. TODO: practice
+constexpr double WALL_SWING_RADIUS = 7;             // radius of the back-out, at the robot's centre, in. At 5 the front corner on the goal's side swung over the goal's base and caught on it (3D sim, 3 runs in 24), at 6 on a black goal's stand; 9 and 12 end too far out for the turn to the goal. TODO: practice
 constexpr double WALL_PUSH_VOLTS = 2.5;             // light push on toward the stack while waiting for the rollers to have it
 constexpr int WALL_PUSH_MS = 150;                   // ...for this long at most
 constexpr int WALL_GRIP_WAIT_MS = 500;              // waits this long at most for the rollers to stall on the stack
@@ -130,6 +144,7 @@ static Pt pointShortOf(Pt target, Pt comingFrom, double inches) {
 }
 
 static std::uint32_t stepStartedMs = 0;  // when the last logged step ended (pros::millis())
+static std::uint32_t autonStartedMs = 0; // when the route started (startAtToggle())
 
 // Prints `what` with the time and how long the step that just finished took, to the PROS terminal (and the
 // simulator's).
@@ -293,12 +308,22 @@ void startAtToggle(Pt robotCentre, double heading, double firstLift) {
     say("Start: %s %s, at (%.2f, %.2f) facing %.0f\n", blue ? "blue" : "red", rightSide ? "right" : "left", centre.x, centre.y, onField(heading));
     mclEnable(true);
     stepStartedMs = pros::millis();
+    autonStartedMs = stepStartedMs;
     clawGrab();
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
     flipToggleToOurColour();
     driveChassis(0, 0);
     logStep("toggle");
     liftTo(firstLift);
+}
+
+double secondsLeftInAuton() { return AUTON_SECONDS - (pros::millis() - autonStartedMs) / 1000.0; }
+
+bool timeForAnotherPiece(double needs, const char* what) {
+    double left = secondsLeftInAuton();
+    if (left >= needs) return true;
+    say("%.1f s left and %s needs %.1f: left out, the route ends here\n", left, what, needs);
+    return false;
 }
 
 // Picks up the loose Cup+Pin at `piece` without stopping, after the `through` points. The lift goes down to
@@ -355,19 +380,17 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     if (ontoPin) liftHeight += SCORE_OVER_PIN_HIGHER_DEG;
     liftTo(liftHeight);
 
-    // The goal is what stops the robot. With the lift high the robot's weight is high too: into the goal at
-    // SCORE_SLOW_FRACTION (34 in/s) with the lift 15 in up, it pitched forward and the goal aligner rode up onto
-    // the goal's base, three wheels off the tiles (3D sim, 2 runs in 12). So a tall stack is met slower.
+    // The goal is what stops the robot: its aligner seats on the goal's base. The path slows on the way in (more
+    // with the lift high, when the robot's weight is high too), and the last SCORE_EASE_FROM inches are driven by
+    // speed (below).
     double slowTo = liftHeight > SCORE_TALL_LIFT_DEG ? SCORE_SLOW_TALL_FRACTION : SCORE_SLOW_FRACTION;
     Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};  // start of the straight run into the goal
     bool roomToSlowDown = std::hypot(goal.x - comingFrom.x, goal.y - comingFrom.y) > CLAW_REACH + SCORE_SLOW_FROM + 2;  // over 2 in to spare
     Pt slowBy = pointShortOf(goal, comingFrom, CLAW_REACH + SCORE_SLOW_FROM);  // down to `slowTo` here
-    Pt stopAt = pointShortOf(goal, comingFrom, CLAW_REACH - SCORE_AIM_PAST);   // the path's end (ended 1.5 in short and pressed in, the pieces went on 1 to 3.5 in off: the firm stop against the goal is what places them)
+    Pt stopAt = pointShortOf(goal, comingFrom, CLAW_REACH - SCORE_AIM_PAST);   // the path's end
     if (roomToSlowDown) through.push_back({slowBy.x, slowBy.y, slowTo});
-    // ...and its last point asks for less still. It does not slow the robot much (RW's follower brakes gently:
-    // it still meets the goal at about 35 in/s), and in the 3D sim the robot bounces 0.1 to 0.2 in off the tiles
-    // there; about 1 time in 10 it comes down with an aligner on the goal's base and the reverse off the goal
-    // pivots. TODO: practice, and a harder brake before the goal if the real robot does this.
+    // ...and its last point asks for less still. That does not slow the robot much (RW's follower brakes gently:
+    // left to it, the robot met the goal at 25 to 35 in/s).
     double meetAt = std::min(slowTo, SCORE_MEET_FRACTION);
     through.push_back({stopAt.x, stopAt.y, meetAt});
 
@@ -400,6 +423,55 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
         if (stopped >= SCORE_STOPPED_MS) {
             cancelMotion();
             say("Score on %s: stopped against it %.1f in before the path's end\n", goal.name, distanceTo(goalAt) - CLAW_REACH);
+            break;
+        }
+        // The last inches: by speed. RW's follower brakes too gently to meet the goal slowly (it arrived at 25
+        // to 35 in/s whatever the path's last point asked for), and that hard a stop pitches the robot forward
+        // (3D sim: 5 deg, the back wheels 0.7 in off the tiles), which swings the claw's backstop over the
+        // goal's rim; the lift then sets it down inside the rim and the robot is hooked on the goal. Met at
+        // SCORE_EASE_IN_S, the pieces are let go 0.2 to 0.3 in off the goal's centre on average, 0.6 at worst
+        // (3D sim, 48 runs; it was up to 1.8 in). 18 in/s is too fast again; 10 costs 0.1 s more a goal.
+        if (distanceTo(goalAt) < CLAW_REACH + SCORE_EASE_FROM) {
+            cancelMotion();
+            double meet = SCORE_EASE_IN_S;
+            double was[3] = {wheelsInches(), wheelsInches(), wheelsInches()};  // 30 ms of wheel travel, for the speed
+            double speed = 0;
+            for (int waited = 0; waited < SCORE_EASE_MAX_MS; waited += 10) {
+                double toGoalDeg = std::atan2(goalAt.x - x_pos, goalAt.y - y_pos) * 180 / M_PI;
+                double off = std::remainder(toGoalDeg - getInertialHeading(), 360.0);
+                double steer = std::clamp(off * SCORE_EASE_STEER_VOLTS_PER_DEG, -SCORE_EASE_STEER_VOLTS, SCORE_EASE_STEER_VOLTS);
+                if (distanceTo(goalAt) < CLAW_REACH + 1) steer = 0;  // against the goal its aligner does the steering
+                double volts = speed > meet + SCORE_EASE_OVER ? -SCORE_EASE_BRAKE_VOLTS
+                    : std::clamp(meet * SCORE_EASE_VOLTS_PER_IN_S + (meet - speed) * SCORE_EASE_MORE_VOLTS_PER_IN_S,
+                                 0.0, SCORE_EASE_MAX_VOLTS);
+                driveChassis(volts + steer, volts - steer);
+                pros::delay(10);
+                double now = wheelsInches();
+                speed = (now - was[0]) / 0.03;
+                was[0] = was[1]; was[1] = was[2]; was[2] = now;
+                if (waited >= 30 && !emptyChecked && distanceTo(goalAt) < CLAW_REACH + SCORE_EMPTY_CHECK_AT) {
+                    emptyChecked = true;
+                    if (!clawHasPiece()) {
+                        say("Score on %s: the claw has gripped nothing; rollers stopped\n", goal.name);
+                        clawRest();
+                    }
+                }
+                stopped = waited >= 60 && std::fabs(speed) < 2 ? stopped + 10 : 0;
+                if (stopped >= SCORE_EASE_STOPPED_MS) break;
+            }
+            double shortBy = distanceTo(goalAt) - CLAW_REACH;
+            if (shortBy > SCORE_SHOVE_IF_SHORT) {
+                say("Score on %s: stopped %.1f in short; shoving in\n", goal.name, shortBy);
+                for (int waited = 0; waited < SCORE_SHOVE_MS && distanceTo(goalAt) - CLAW_REACH > 0.2; waited += 10) {
+                    double toGoalDeg = std::atan2(goalAt.x - x_pos, goalAt.y - y_pos) * 180 / M_PI;
+                    double off = std::remainder(toGoalDeg - getInertialHeading(), 360.0);
+                    double steer = std::clamp(off * SCORE_EASE_STEER_VOLTS_PER_DEG, -SCORE_EASE_STEER_VOLTS, SCORE_EASE_STEER_VOLTS);
+                    driveChassis(SCORE_SHOVE_VOLTS + steer, SCORE_SHOVE_VOLTS - steer);
+                    pros::delay(10);
+                }
+            }
+            driveChassis(0, 0);
+            say("Score on %s: eased in, stopped %.1f in before the claw was over it\n", goal.name, distanceTo(goalAt) - CLAW_REACH);
             break;
         }
     }

@@ -28,6 +28,12 @@
 
 namespace auton {
 
+// A route's last piece is only started with this much of the period left (timeForAnotherPiece()): fetching and
+// placing one takes 3.2 to 3.5 s (3D sim, both kinds). TODO: practice, with a stopwatch
+constexpr double LAST_PIECE_S = 3.5;
+constexpr double AWP_MIDFIELD_PIECE_S = 4.5;          // Solo AWP: the Midfield piece to the bottom black goal (3D sim: 4.2 to 4.7 s)
+constexpr double AWP_LAST_STACK_AND_TOGGLE_S = 5.0;   // Solo AWP: the last wall stack, the bottom toggle and its placement (an estimate: no run has got that far)
+
 void none() {}
 
 // ============================================================================
@@ -36,7 +42,9 @@ void none() {}
 //   2. wall stack by the red goal       -> red goal
 //   3. wall stack by the black goal     -> black goal
 //   4. yellow Cup+Pin by the Midfield   -> red goal
-// 3D simulator (2026-12-22), 24 runs: all 4 on their goals in 20, 90 of the 96 pins, done at 11.9 s on average (57 in/s).
+// 3D simulator (2026-12-22, after its goal contacts were put right), 24 runs: all 4 on their goals in 21, 92 of
+// the 96 pins, done at 12.7 s on average and 13.2 s at the latest (57 in/s). Mirrored (Red Right, Blue Left, Blue
+// Right; 12 runs each): all 4 in 10, 11 and 11. This is the dependable route.
 // It has time to spare, so it spends some on accuracy: before each wall stack it
 // stops and turns to face down the run-in, and every leg is a straight line.
 // The frame passes no goal closer than 0.8 in.
@@ -70,6 +78,7 @@ void redLeft4() {
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
     backAway(8);  // 8 in back: a turn there clears the goal by 2.6 in and the wall by 1.9
     stopAndHold();
+    if (!timeForAnotherPiece(LAST_PIECE_S, "the Cup+Pin by the Midfield")) return;  // (3D sim: about 5 s are left here)
     turnToFace(YELLOW_BY_MIDFIELD);
 
     // 4. Yellow Cup+Pin by the Midfield, then straight west to the red goal.
@@ -87,11 +96,12 @@ void redLeft4() {
 //   3. yellow Cup+Pin by the corner     -> red goal
 //   4. yellow Cup+Pin by the Midfield   -> black goal
 //   5. wall stack by the black goal     -> black goal
-// 3D simulator (2026-12-22), 24 runs: all 5 on their goals in 20, 109 of the 120 pins; the fifth is let go
-// at 14.3 to 14.6 s and the route ends by 14.9 s, at 57 in/s. That leaves no time to spare: Red Left 4 is the
-// safe one. What goes wrong in the other runs: the reverse off the red goal pivots (an aligner caught on the
-// goal's base), or the second piece comes down 0.6 in or more off the preload pin and falls.
-// It has a second to spare, so it spends time on accuracy: before each wall stack
+// 3D simulator (2026-12-22, after its goal contacts were put right), 24 runs: the first 4 on their goals in 22
+// (92 pins), done at 12.5 s on average. The FIFTH DOES NOT FIT: met gently enough not to hook the robot on a
+// goal, five pieces take 15.7 to 16.2 s, and the fifth was still in the claw when the period ended. So step 5
+// only starts with LAST_PIECE_S left on the clock (it never did in these 24 runs, and did in 2 of 36 mirrored
+// ones); otherwise the robot backs clear of the goal and stops. A faster real robot gets its fifth.
+// It spends time on accuracy: before each wall stack
 // it stops and turns to face down the run-in. The frame passes no goal closer than 0.95 in.
 // It keeps out of the bottom quadrant, where the partner works, except by a few
 // inches at the Midfield Cup+Pin (step 4).
@@ -145,11 +155,19 @@ void redLeft5() {
     // at 43 instead (the bends are taken at 40 in/s), and the reverse to the wall stack from there ran 7 in wide.
     turnToFace(BLACK_GOAL_LEFT);
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
+
+    // 5. Wall stack by the black goal, if the clock allows: it takes 3.2 to 3.5 s from here (3D sim), and the
+    //    four before it are done with 3.0 to 3.5 s left. Started too late, it is in the claw over the goal when
+    //    the period ends. Left out, the robot backs clear of the goal and stops.
+    if (!timeForAnotherPiece(LAST_PIECE_S, "the wall stack by the black goal")) {
+        backAway(8);
+        stopAndHold();
+        return;
+    }
     // Straight back from that seat crosses the line of the run at the wall stack about 11 in out: a short
     // turn there, then straight in.
     backOntoWallStackRun(STACK_BY_BLACK_GOAL);
 
-    // 5. Wall stack by the black goal.
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL + LIFT_PER_CUP_PIN);
     turnToFace(BLACK_GOAL_LEFT);
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL + LIFT_PER_CUP_PIN);
@@ -178,10 +196,11 @@ void redLeft5() {
 // bottom toggle. The partner only has to end off the wall, and keep out of the
 // right half of the bottom quadrant from about 9 s on.
 //
-// NOT WORKING in the 3D simulator (2026-12-22, 6 runs): 2 or 3 of the 5 pieces, and it does not finish in the
-// 15 s. The first two pieces go on; the turn north in the lane beside the red goal then jams (the cup the
-// first wall stack tips over lies there), and the five pieces and two toggles take about 17 s at 57 in/s.
-// It needs a new plan, like Red Left 5's: out by the field side of the goal, and one piece fewer.
+// DOES NOT EARN THE AWP in the 3D simulator (2026-12-22, 6 runs): 2 to 4 of the 5 pieces go on (21 pins in 6
+// runs), the fourth at 13.4 s at the earliest, and the last wall stack, the bottom toggle and its placement need
+// about 5 s more: the whole plan takes about 18 s at this robot's speeds. The route stops cleanly when the
+// clock says the next part cannot finish (timeForAnotherPiece()). Without the bottom toggle the yellow halves on
+// the bottom black goal do not count, so this is 4 to 6 halves, not 7. It needs a shorter plan or a partner.
 // ============================================================================
 void redSoloAwp() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
@@ -206,6 +225,7 @@ void redSoloAwp() {
     scoreOnGoal(BLACK_GOAL_LEFT, LIFT_NEUTRAL_GOAL);
     backAway(8);  // 8 in back: a turn there clears the goal by 2.6 in and the wall by 1.9
     stopAndHold();
+    if (!timeForAnotherPiece(AWP_MIDFIELD_PIECE_S, "the Cup+Pin by the Midfield")) return;
     turnToFace(YELLOW_BY_MIDFIELD);
 
     // 4. Yellow Cup+Pin by the Midfield, picked up rolling, onto the bottom black goal from the west.
@@ -213,6 +233,10 @@ void redSoloAwp() {
     grabLoosePiece({-23.0, -23.1, "yellow Cup+Pin by the Midfield"}, LIFT_NEUTRAL_GOAL);
     scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL, {{-6, -44}, {10, -50.7}});
     backAway(4, {{9.1, -50.9}});   // ends where the run-in to the wall stack starts
+    if (!timeForAnotherPiece(AWP_LAST_STACK_AND_TOGGLE_S, "the last wall stack and the bottom toggle")) {
+        stopAndHold();
+        return;
+    }
 
     // 5. Wall stack by the bottom black goal. It backs out tail first along the wall, toward the toggle...
     grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_CUP_PIN, {}, BACK_OUT_ALONG_WALL);

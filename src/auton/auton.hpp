@@ -72,7 +72,8 @@ constexpr double OFF_WALL = 4;             // with its back on a wall, the robot
 // The claw is driven through claw.hpp: clawGrab() has to mean "rollers pulling in,
 // and holding what they have", clawRelease() "let go".
 constexpr int CLAW_PULL_IN_MS = 100;  // how long the rollers need to pull a piece in once they have it. TODO: practice
-constexpr int CLAW_LET_GO_MS = 150;   // how long a piece takes to leave the claw. TODO: practice
+constexpr int CLAW_LET_GO_MS = 110;   // how long a piece takes to leave the claw. TODO: practice
+constexpr double AUTON_SECONDS = 15;  // the autonomous period
 
 // ---- The field, red's side (official field CAD 276-9250-000) ---------------------------
 constexpr double WALL = 70.25;
@@ -128,6 +129,10 @@ constexpr double slowedLimit(double ms) { return ms / AUTON_SPEED; }
 
 // Sets where the robot is, grips the preload, flips the toggle and starts the lift up to `firstLift`.
 void startAtToggle(Pt robotCentre, double heading, double firstLift);
+double secondsLeftInAuton();              // of AUTON_SECONDS, counted from startAtToggle()
+// False (and says so) when less than `needs` seconds of the autonomous period are left: a piece started too late
+// is still in the claw when the period ends, and scores nothing. `what`: the piece, for the log.
+bool timeForAnotherPiece(double needs, const char* what);
 // Picks up a loose Cup+Pin without stopping, then starts the lift up to `nextLift`.
 void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {});
 // Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out
