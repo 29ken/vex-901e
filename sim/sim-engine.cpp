@@ -584,6 +584,8 @@ double motorPositionDeg(int32_t port) { MotorState& m = motors()[port]; return m
 void motorSetPositionDeg(int32_t port, double deg) { MotorState& m = motors()[port]; m.zero_deg = m.raw_deg - deg; }
 double motorRpm(int32_t port) { return motors()[port].rpm; }
 double motorFreeRpm(int32_t port) { return motors()[port].free_rpm; }
+double motorCurrentMa(int32_t port) { (void)port; return 500; }  // No loads here: the claw never feels a grip
+bool toggleFlipped() { return false; }  // No flaps here: flipToggle() just waits
 
 double imuRotationDeg(int32_t port) {
   ImuState& imu = imuAt(port);
@@ -620,6 +622,7 @@ void fieldPieceTaken(double x, double y) {
 }
 double distanceMm(int32_t port) { auto it = distances().find(port); return it == distances().end() ? 9999 : it->second.mm; }
 uint32_t distanceTimestamp(int32_t port) { auto it = distances().find(port); return it == distances().end() ? 0 : it->second.stamp; }
+void mclReading(int32_t port, int what) { (void)port; (void)what; }  // the 2D replay draws no beams
 
 bool competitionEnabled() { return comp_enabled; }
 bool competitionAutonomous() { return comp_auton; }

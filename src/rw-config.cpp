@@ -25,9 +25,9 @@ pros::Rotation horizontal_tracker(7);
 pros::Rotation vertical_tracker(6);
 
 // Distance reset sensors (give unused ones any free port)
-// There is no front sensor: the claw's sensor is off the robot. RW's
-// library won't build without the name, so it stays on a free port, unread.
-pros::Distance front_sensor(21);
+// The MCL reads the left, right and back ones (src/sub/mcl.cpp). The front one
+// looks out through the window in the claw's backstop: only the run log reads it.
+pros::Distance front_sensor(21);  // TODO: 21 is only a free port. Put the port it is really plugged into
 pros::Distance left_sensor(2);
 pros::Distance right_sensor(8);
 pros::Distance back_sensor(20);
@@ -72,12 +72,14 @@ double vertical_tracker_diameter = 2.125;
 // double front_sensor_offsetY = 6.5;
 // For the X offset, a negative value indicates that the sensor is located on the left side of the robot, while a positive value indicates that it is on the right side.
 
-// Given by the team (2026-12-10): from the robot's centre (the middle of
-// the four drive wheels, the point RW's odometry tracks) to each sensor.
-// X: + is right. Y: + is toward the claw end, - toward the toggle end.
-// Heights off the floor: right and left 4.20", back 8.95".
-double front_sensor_offsetX = 0.0;   // no front sensor: unused
-double front_sensor_offsetY = 4.28;
+// From the V4 CAD ("V4 Distance Sensors", 2026-12-19): from the robot's centre
+// (the middle of the four drive wheels, the point RW's odometry tracks) to the
+// middle of each sensor's face.
+// X: + is right, seen from behind the robot, looking toward the claw. Y: + is
+// toward the claw end, - toward the toggle end.
+// Heights off the floor: front 3.70", left and right 4.20", back 7.95".
+double front_sensor_offsetX = 0.0;
+double front_sensor_offsetY = 4.75;
 
 double left_sensor_offsetX = -3.96;
 double left_sensor_offsetY = -0.25;
@@ -85,7 +87,7 @@ double left_sensor_offsetY = -0.25;
 double right_sensor_offsetX = 3.96;
 double right_sensor_offsetY = -0.25;
 
-double back_sensor_offsetX = 2.50;
+double back_sensor_offsetX = -2.50;  // left of the centre. In the CAD, the robot's left is +x
 double back_sensor_offsetY = -1.91;
 
 // ============================================================================
@@ -161,7 +163,12 @@ double profile_max_accel = 150;        // Speed up / slow down rate (in/s^2): lo
 double profile_turn_speed = 360;       // turnProfiled top speed (degrees/s)
 double profile_turn_accel = 1200;      // turnProfiled acceleration (degrees/s^2)
 double path_lookahead = 12;            // Pure pursuit lookahead (inches): bigger = smoother, smaller = tighter
-double path_max_lateral_accel = 120;   // Slows down in curves so the robot doesn't slide (in/s^2)
+// Slows down in curves so the robot doesn't slide (in/s^2). Under what the omni
+// wheels hold sideways: past it the robot slides out of a curve, and nothing on
+// the robot can see that (no sideways tracking wheel). 55 is under the 3D
+// simulator's 0.2 g (77 in/s^2, not measured: TODO.md, section 2); at 120 every
+// route slid about 4 in in its first bend. TODO: practice, with the sideways pull test.
+double path_max_lateral_accel = 55;
 
 // Driver control feel, used by driverTank(), driverArcade() and driverHolonomic()
 double driver_curve = 0;     // 0 = linear, higher = finer control at low stick values (2-6 is typical)

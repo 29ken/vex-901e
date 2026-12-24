@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 . sim/find-compiler.sh
 mkdir -p sim/build sim/out/sdcard
 
-if [ -f project.pros ]; then
+if [ -f include/main.h ]; then
   # A PROS project: your src/ files and RW's code (sim/rw/, since firmware/RW-Template.a only runs on
   # the robot). Your include/ folder is copied to sim/build/include without PROS's own headers, and each
   # of those is replaced with one that includes the simulator's stand-in, sim/pros/pros-sim.h

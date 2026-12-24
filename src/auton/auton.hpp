@@ -21,7 +21,7 @@
 //   Blue Left    blue's side is red's turned half a turn about the field's centre: (-x, -y).
 //   Blue Right   both.
 //
-// To try a route in the simulator: sh sim/run-sim.sh "Red Left 4" --start -62.61,-6.78,90
+// To try a route in the simulator: sh sim/run-sim.sh "Red Left 4" --start -62.61,-4.86,90
 // (README.md has the start for each auton).
 #pragma once
 
@@ -72,7 +72,8 @@ constexpr double OFF_WALL = 4;             // with its back on a wall, the robot
 // The claw is driven through claw.hpp: clawGrab() has to mean "rollers pulling in,
 // and holding what they have", clawRelease() "let go".
 constexpr int CLAW_PULL_IN_MS = 100;  // how long the rollers need to pull a piece in once they have it. TODO: practice
-constexpr int CLAW_LET_GO_MS = 150;   // how long a piece takes to leave the claw. TODO: practice
+constexpr int CLAW_LET_GO_MS = 110;   // how long a piece takes to leave the claw. TODO: practice
+constexpr double AUTON_SECONDS = 15;  // the autonomous period
 
 // ---- The field, red's side (official field CAD 276-9250-000) ---------------------------
 constexpr double WALL = 70.25;
@@ -90,6 +91,7 @@ constexpr double STACK_FROM_WALL = 1.62;  // a stack's centre from the wall's fa
 constexpr Pt STACK_BY_RED_GOAL{-68.63, -23.55, "wall stack by the alliance goal"};
 constexpr Pt STACK_BY_BLACK_GOAL{-68.63, 23.55, "wall stack by the left black goal"};
 constexpr Pt STACK_BY_BLACK_GOAL_BOTTOM{23.55, -68.63, "wall stack by the bottom black goal"};
+constexpr Pt STACK_BY_RED_GOAL_BOTTOM{-23.55, -68.63, "wall stack by the bottom alliance goal"};  // STACK_BY_RED_GOAL's twin on the bottom wall
 
 // Loose Cup+Pins: a cup with a pin standing in it, 10 in tall.
 constexpr Pt YELLOW_BY_MIDFIELD{-23.55, -23.55, "yellow Cup+Pin by the Midfield"};
@@ -97,30 +99,55 @@ constexpr Pt YELLOW_BY_CORNER{-47.09, -47.09, "yellow Cup+Pin by the corner"};
 // The Cup+Pins on the Midfield's edges, at (-23.55, 0) and (0, -23.55), have
 // red and blue pins: on a goal the blue half scores for blue. No route takes them.
 
+// Red's corner loader (official field CAD: its clear tube is x -69.99 to -66.46, y -60.97 to -56.55, on a
+// bracket on the wall). For the robot to take a match load the loading team member slides the loader up its
+// bracket (game manual figure SG11-2), and the piece is left standing on the tiles where the tube was: against
+// the wall, between the bracket's two flanges (1.3 in out from the wall, 4.1 in apart). So the robot reaches
+// right in to the wall for it (901E, 2026-12-23: "the robot would have to go further"). TODO: practice: where
+// the piece really stands under a raised loader
+constexpr Pt LOADER_PIECE{-68.22, -58.76, "red's corner loader"};
+
 // The start: back against the wall at a toggle, on the half of the toggle toward
-// red's corner, with the drivetrain's outer side in line with the end of the
-// toggle's triangular bar. The bar reaches TOGGLE_BAR_END from the toggle's
-// middle (the middle of the wall), so the robot's centre is 6.78 in from it.
-// Why there (simulator and CAD, 2026-12-17): a line that is easy to see when
-// setting up; both halves of the flapper still land on the bar; the preload is
-// on its goal at 1.30 s, as early as any start that keeps the flapper on the bar.
-// A start further toward the corner swings the flapper's outer flap over the
-// toggle's mount (from 6.99 in), and lining the lift up with the bar's end
-// instead (9.87 in, 0.05 s quicker to the preload) leaves that whole half of the
-// flapper past the toggle.
-constexpr double TOGGLE_BAR_END = 12.92;  // official field CAD: the bar is 25.84 in long
-constexpr double START_ALONG_WALL = TOGGLE_BAR_END - ROBOT_HALF_WIDTH;  // 6.78
+// red's corner, with the drivetrain's outer side in line with the inner edge of
+// the mount under the toggle's bar. So the robot's centre is 4.86 in from the
+// toggle's middle (the middle of the wall).
+// Why there (simulator and CAD, 2026-12-22): a line that is easy to see when
+// setting up; both halves of the flapper land on the bar, with nothing but the
+// bar in their way. The mount's sloped shelf runs from 11.0 to 13.0 in from the
+// toggle's middle, and the flapper's rubber reaches 5.51 in to either side of
+// the robot's centre: from 5.49 in on, the outer flap has the shelf under it. In
+// the 3D simulator it jammed there from 5.6 in on, with the flapper sweeping
+// down (which way it sweeps on the robot isn't confirmed). The start was 6.78 in
+// before: the drivetrain's side in line with the end of the bar.
+constexpr double TOGGLE_MOUNT_INNER_EDGE = 11.0;  // official field CAD
+constexpr double START_ALONG_WALL = TOGGLE_MOUNT_INNER_EDGE - ROBOT_HALF_WIDTH;  // 4.86
 constexpr Pt START_LEFT_TOGGLE{-WALL + ROBOT_BACK, -START_ALONG_WALL};    // on the left wall, facing 90
 constexpr Pt START_BOTTOM_TOGGLE{-START_ALONG_WALL, -WALL + ROBOT_BACK};  // on the bottom wall, facing 0
-constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{6, -WALL + ROBOT_BACK};  // the other half of the bottom toggle (the partner starts on the left half)
+constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{START_ALONG_WALL, -WALL + ROBOT_BACK};  // the other half of the bottom toggle (the partner starts on the left half)
 
 // ---- moves.cpp: the moves of Red Left 4, Red Left 5 and Solo AWP -----------------------
 // The fastest a path is driven, in/s. RW's path follower needs the drive's
 // feedforward measured on the real robot ("Cal: feedforward") before this means anything.
 constexpr double TOP_SPEED = 57;
 
+// AUTON_SPEED (config.hpp) slows every drive in the routes through these two and followPathThrough().
+// Volts for an RW move: as asked, up to AUTON_SPEED of the full 12.
+constexpr double cappedVolts(double volts) { return std::min(volts, 12 * AUTON_SPEED); }
+// A move's time limit in ms, made longer to match, so a slowed move isn't cut off before it arrives.
+constexpr double slowedLimit(double ms) { return ms / AUTON_SPEED; }
+
 // Sets where the robot is, grips the preload, flips the toggle and starts the lift up to `firstLift`.
 void startAtToggle(Pt robotCentre, double heading, double firstLift);
+double secondsLeftInAuton();              // of AUTON_SECONDS, counted from startAtToggle()
+// False (and says so) when less than `needs` seconds of the autonomous period are left: a piece started too late
+// is still in the claw when the period ends, and scores nothing. `what`: the piece, for the log.
+bool timeForAnotherPiece(double needs, const char* what);
+void runFor(double seconds);              // after startAtToggle(): the run is this long (a skills run: 60), not AUTON_SECONDS
+// Takes the match load standing at a loader's mouth and backs straight out with it. `facingWall`: the heading
+// square at the loader's wall. The robot should be lined up on it already. False: nothing was gripped.
+// `approach`: points to drive through first, without stopping (the last should be on the line square to the
+// wall through the piece); the lift should be down, or on its way, already.
+bool grabFromLoader(Pt piece, double facingWall, double nextLift, std::vector<Waypoint> approach = {});
 // Picks up a loose Cup+Pin without stopping, then starts the lift up to `nextLift`.
 void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {});
 // Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out
@@ -128,13 +155,19 @@ void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {
 constexpr double BACK_OUT_TO_TURN = 125;     // room to turn on the spot there, and it is nearly facing the goal already
 constexpr double BACK_OUT_ALONG_WALL = 90;   // parallel to the wall: for backing on along it onto a toggle
 void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}, double backOutDeg = BACK_OUT_TO_TURN);
+void backOffRolling(double inches);  // straight back off a goal, still rolling, the lift starting down
+void backOntoWallStackRun(Pt stack);  // from a goal just scored on: straight back onto the line of the run at this wall stack, then faces down it
 // Curves into a goal, stops with the claw over it and lets go.
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
 // Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
+void backUpStraight(double inches);     // a short straight reverse by the wheels, then stopped
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
-void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading);
+constexpr bool LEAVE_EARLY = true;
+constexpr int LEAVE_WHEN_OVER = 2;
+void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, int leave = 0);  // LEAVE_EARLY: the flaps start as it arrives and it returns once the toggle is over; they park by themselves. LEAVE_WHEN_OVER: the same, but the flaps start once it is on the wall
 // Stops dead and holds still for a moment, before a turn in a tight spot.
+void slowTo(double inPerSec, int maxMs);  // brakes until the drive is under inPerSec, or maxMs
 void stopAndHold();
 // Turns on the spot to face a goal or a piece: RW's turnToPoint.
 void turnToFace(Pt routePoint);
@@ -155,10 +188,11 @@ int timeLimitMs(double inches);           // a safety time limit for driving tha
 double distanceTo(Pt fieldPoint);         // from the robot's centre, inches
 double degreesApart(double headingA, double headingB);  // 0 to 180
 double liftDegreesLeft(double target, double closeEnough);  // how far the lift is from being within closeEnough of target
+void turnToFaceSettled(Pt fieldPoint);    // turns on the spot to face a field point and stops there
 void waitForLift(double target, double closeEnough, int timeoutMs);
 constexpr double LIFT_SPEED_DPS = 1100;            // rough lift speed, degrees a second (1200 with no load). TODO: measure at practice
-constexpr double LIFT_CLOSE_ENOUGH_TO_SCORE = 40;  // degrees: within this the robot may drive onto the goal, the lift finishes on the way. TODO: practice
-constexpr double LIFT_CLOSE_ENOUGH_TO_GRAB = 10;   // degrees: grabbing needs the claw right down
+constexpr double LIFT_CLOSE_ENOUGH_TO_SCORE = 0.52 * LIFT_DEG_PER_IN;  // degrees: within this the robot may drive onto the goal, the lift finishes on the way. TODO: practice
+constexpr double LIFT_CLOSE_ENOUGH_TO_GRAB = 0.13 * LIFT_DEG_PER_IN;   // degrees: grabbing needs the claw right down
 
 // ---- moves_simple.cpp: the moves of Red Left 3, Red Right 2 and Skills -----------------
 void rollOffWall();                           // after startAtToggle(): drives OFF_WALL out and on into the next move

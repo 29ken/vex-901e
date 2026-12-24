@@ -65,7 +65,7 @@ static Pt clawStop(Pt target, double extra) {
 // After startAtToggle(): rolls off the wall into the next move (the toggle only
 // counts once no robot touches it).
 void rollOffWall() {
-    driveTo(OFF_WALL, timeLimitMs(OFF_WALL), false);
+    driveTo(OFF_WALL, timeLimitMs(OFF_WALL), false, cappedVolts(12));
     logStep("off the wall");
 }
 
@@ -87,7 +87,7 @@ static void aimIfNeeded(Pt t, double maxOff) {
         maxOff = std::min(maxOff, 3.0);
         turnOnSpotNext = false;
     }
-    if (degreesApart(bearingTo(t), getInertialHeading()) > maxOff) turnToPoint(t.x, t.y, 1, 800);
+    if (degreesApart(bearingTo(t), getInertialHeading()) > maxOff) turnToFaceSettled(t);
 }
 
 // If the straight line from the robot to `to` (field coordinates) passes too
@@ -130,7 +130,7 @@ static void aroundObstacles(Pt to) {
         Pt first;
         if (detour(via, first)) via = first;  // a point on the far side: the way there goes around too
         aimIfNeeded(via, TURN_FIRST);
-        moveToPoint(via.x, via.y, 1, timeLimitMs(distanceTo(via)), false);
+        moveToPoint(via.x, via.y, 1, timeLimitMs(distanceTo(via)), false, cappedVolts(12));
         logStep("around a goal");
     }
 }
@@ -147,7 +147,7 @@ static void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear) {
     bool flowing = liftDegreesLeft(liftTarget, liftNear) / LIFT_SPEED_DPS <= (std::max(d, 0.0) + 1.5) / DRIVE_IPS;
     if (d > 2) {
         Pt lineup = clawStop(t, FINAL_RUN);
-        moveToPoint(lineup.x, lineup.y, 1, timeLimitMs(d), !flowing);
+        moveToPoint(lineup.x, lineup.y, 1, timeLimitMs(d), !flowing, cappedVolts(12));
         logStep(flowing ? "drive" : "drive, then wait for the lift");
     }
     if (!flowing) {
@@ -161,7 +161,7 @@ static void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear) {
     // 15-20 degrees off, which put pieces 2.7-3.5 in beside the claw.
     aimIfNeeded(t, FINAL_AIM_DEG);
     Pt stop = clawStop(t, -EARLY_EXIT);
-    moveToPoint(stop.x, stop.y, 1, timeLimitMs(FINAL_RUN + 2), true, FINAL_VOLTS);
+    moveToPoint(stop.x, stop.y, 1, timeLimitMs(FINAL_RUN + 2), true, cappedVolts(FINAL_VOLTS));
     logStep("in");
 }
 
@@ -197,10 +197,10 @@ static void backOffToTurn(Pt goal) {
         if (room(b) > most) { most = room(b); best = b; }
     }
     if (most >= 1.5) {  // open field: the usual back-off is enough
-        driveTo(-BACK_OFF, timeLimitMs(BACK_OFF), true, BACK_OFF_VOLTS);
+        driveTo(-BACK_OFF, timeLimitMs(BACK_OFF), true, cappedVolts(BACK_OFF_VOLTS));
         return;
     }
-    driveTo(-best, timeLimitMs(best) + 300, true, GAP_VOLTS);
+    driveTo(-best, timeLimitMs(best) + slowedLimit(300), true, cappedVolts(GAP_VOLTS));
     stopAndHold();
     turnOnSpotNext = true;
     say("Back off %.2f in: %.2f in to spare when it turns\n", best, most);

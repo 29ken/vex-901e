@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <map>
 
 namespace rwsim {
   double nowMs();
@@ -24,6 +25,13 @@ namespace rwsim {
   void motorSetPositionDeg(int32_t port, double deg);
   double motorRpm(int32_t port);
   double motorFreeRpm(int32_t port);
+  double motorCurrentMa(int32_t port);  // What the motor draws (the 2D simulator always says 500)
+  bool toggleFlipped();                 // flipToggle() is starting: true if the simulator turns the flaps (the 3D one)
+
+  // Every motor the code has made, by port (from 0): whether it is reversed, and its cartridge's rpm (0: not said).
+  // The simulators take every motor as turning the right way; sim3d/tools/wire.py checks that against the CAD
+  struct MotorMade { bool reversed = false; double rpm = 0; };
+  inline std::map<int32_t, MotorMade>& motorsMade() { static std::map<int32_t, MotorMade> all; return all; }
 
   // Sensors
   double imuRotationDeg(int32_t port);
@@ -38,6 +46,9 @@ namespace rwsim {
   // A wall stack the robot has taken (field inches): the distance sensors stop seeing it.
   void fieldPieceTaken(double x, double y);
   uint32_t distanceTimestamp(int32_t port);
+  // What the MCL did with a distance sensor's reading, for the replay: 1 used it, 2 moved the position by it, 3 too
+  // steep to the wall, 4 something in the way, 5 out of range or turning too fast
+  void mclReading(int32_t port, int what);
 
   // Competition
   bool competitionEnabled();

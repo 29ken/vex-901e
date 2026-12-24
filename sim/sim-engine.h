@@ -33,6 +33,11 @@ namespace rwsim {
     bool drive_from_profile = false;  // false = estimate the default drive from the motors and wheels
   };
 
+  // How long a run lasts without --time (the 3D simulator makes it longer for slowed autons)
+  #ifndef SIM_SECONDS
+  #define SIM_SECONDS 15
+  #endif
+
   // The simulated field and how realistic the robot is
   struct WorldSetup {
     double start_x = -35, start_y = -60, start_heading_deg = 0; // Field-centered inches, compass heading
@@ -40,7 +45,7 @@ namespace rwsim {
     bool override_field = true; // Override goals, loaders and wall stacks (otherwise walls only)
     bool realistic = true;      // Wheel slip, IMU error, sensor noise and delay
     unsigned seed = 1;
-    double time_limit_s = 15;
+    double time_limit_s = SIM_SECONDS;
   };
 
   // Where to read what RW thinks (pointers to RW's own globals)

@@ -5,6 +5,7 @@
 #include "utils.h"
 #include "motor-control.h"
 #include "path-following.h"
+#include "plan.h"  // the simulators' drawing of the route as planned
 
 // ============================================================================
 // SETTINGS (DEFAULTS)
@@ -104,6 +105,7 @@ void driveWheelSpeeds(double left_speed, double right_speed, double left_accel, 
  * - max_speed: Top speed (in/s, 0 = profile_max_speed).
  */
 void driveProfiled(double distance_in, double time_limit_msec, bool exit, double max_speed) {
+  rwsim::planDrive(distance_in);
   beginMotion();
   resetWheelSpeeds();
   double speed = profileSpeed(max_speed);
@@ -154,6 +156,7 @@ void turnProfiled(double angle_deg, double time_limit_msec, bool exit, double ma
  * 180 degrees where the short way can go either way. Up to 5 degrees past the target, it still turns the short way.
  */
 void turnProfiled(double angle_deg, TurnDirection direction, double time_limit_msec, bool exit, double max_speed) {
+  rwsim::planTurn(angle_deg);
   beginMotion();
   resetWheelSpeeds();
   double target = turnTarget(angle_deg, getInertialHeading(), (int)direction);
@@ -209,6 +212,11 @@ bool atPathEnd(const Path& path, int closest) {
  * - lookahead: Lookahead distance (inches, 0 = path_lookahead).
  */
 void followPath(const Path& path, double time_limit_msec, bool reverse, bool exit, double max_speed, double lookahead) {
+  {
+    std::vector<double> xs, ys;
+    for (const PathSample& q : path.samples) { xs.push_back(q.x); ys.push_back(q.y); }
+    if (!path.samples.empty()) rwsim::planPath(xs, ys, path.samples.back().heading_deg + (reverse ? 180 : 0));
+  }
   beginMotion();
   int n = (int)path.samples.size();
   if (n < 2) {
@@ -278,6 +286,11 @@ void followPath(const Path& path, double time_limit_msec, bool reverse, bool exi
  * - max_speed: Top speed (in/s, 0 = profile_max_speed).
  */
 void followPathRamsete(const Path& path, double time_limit_msec, bool reverse, bool exit, double max_speed) {
+  {
+    std::vector<double> xs, ys;
+    for (const PathSample& q : path.samples) { xs.push_back(q.x); ys.push_back(q.y); }
+    if (!path.samples.empty()) rwsim::planPath(xs, ys, path.samples.back().heading_deg + (reverse ? 180 : 0));
+  }
   beginMotion();
   int n = (int)path.samples.size();
   if (n < 2) {

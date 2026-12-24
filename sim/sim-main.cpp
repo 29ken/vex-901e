@@ -64,6 +64,7 @@ struct Options {
   bool wall_stick = false;
   double u_half = 0, u_back = 0, u_seat = 0;
   bool list = false;
+  bool ports = false;
 };
 
 void usage() {
@@ -99,6 +100,7 @@ Options parse(int argc, char** argv) {
       return argv[++i];
     };
     if (arg == "--list") opt.list = true;
+    else if (arg == "--ports") opt.ports = true;
     else if (arg == "--start") { if (!parseStart(next("--start"), opt.world)) { std::fprintf(stderr, "--start needs X,Y,HEADING\n"); std::exit(1); } }
     else if (arg == "--time") opt.world.time_limit_s = std::atof(next("--time"));
     else if (arg == "--ideal") opt.world.realistic = false;
@@ -202,6 +204,38 @@ int main(int argc, char** argv) {
     rwsim::useStrafeWheel(hDriveMotor()->index(), strafe_ratio);
     drive_type = "H-drive";
   }
+
+#ifdef RW_SIM_PROS
+  // --ports: what the code says about the robot, for sim3d/tools/wire.py
+  if (opt.ports) {
+    std::printf("PORTS {\"motors\":[");
+    bool first = true;
+    for (auto& e : rwsim::motorsMade()) {
+      std::printf("%s{\"port\":%d,\"reversed\":%s,\"rpm\":%.0f}", first ? "" : ",", (int)e.first + 1, e.second.reversed ? "true" : "false", e.second.rpm);
+      first = false;
+    }
+    auto list = [](const char* name, const std::vector<int32_t>& ports) {
+      std::printf("],\"%s\":[", name);
+      for (size_t i = 0; i < ports.size(); i++) std::printf("%s%d", i ? "," : "", (int)ports[i] + 1);
+    };
+    list("left", robot.left_ports);
+    list("right", robot.right_ports);
+    std::printf("],\"sensors\":[");
+    for (size_t i = 0; i < robot.distance_sensors.size(); i++) {
+      const rwsim::DistanceMount& s = robot.distance_sensors[i];
+      std::printf("%s{\"port\":%d,\"x\":%.3f,\"y\":%.3f,\"angle\":%.0f}", i ? "," : "", (int)s.port + 1, s.x, s.y, s.angle_deg);
+    }
+    std::printf("],\"track\":%.4f,\"inches_per_turn\":%.5f,\"autons\":[", robot.track_width_in, robot.inches_per_motor_rev);
+    for (int i = 0; i < auton_count; i++) {
+      std::printf("%s\"", i ? "," : "");
+      for (const char* c = auton_names[i]; *c; c++) std::printf(*c == '"' || *c == '\\' ? "\\%c" : "%c", *c);
+      std::printf("\"");
+    }
+    std::printf("]}\n");
+    std::fflush(stdout);
+    std::_Exit(0);
+  }
+#endif
 
   if (opt.list || (auton_count == 0 && !opt.auton.empty())) {
     if (auton_count == 0) std::printf("No autons were added with addAuton(), so %s() decides what runs.\n", auton_function);

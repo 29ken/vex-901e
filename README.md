@@ -126,7 +126,7 @@ and field and writes an HTML replay to `sim/out/`:
 
 ```
 sh sim/run-sim.sh --list
-sh sim/run-sim.sh "Red Left 5" --start -62.61,-6.78,90 --frame 7.14,7.64,6.14 --goal-seat 3.0,3.2,6.0
+sh sim/run-sim.sh "Red Left 5" --start -62.61,-4.86,90 --frame 7.14,7.64,6.14 --goal-seat 3.0,3.2,6.0
 ```
 
 Always give `--start`, the auton's own starting position. Without it the
@@ -134,18 +134,32 @@ simulated walls are not where the code thinks they are.
 
 | Auton | `--start` |
 |---|---|
-| Red Left 3 / 4 / 5, Red Solo AWP, Skills (`--time 60`) | `-62.61,-6.78,90` |
-| Red Right 2 / 4 / 5, Red Right AWP | `-6.78,-62.61,0` |
-| Blue Left 3 / 4 / 5, Blue Solo AWP | `62.61,6.78,270` |
-| Blue Right 2 / 4 / 5, Blue Right AWP | `6.78,62.61,180` |
+| Red Left 3 / 4 / 5, Red Solo AWP, Skills (`--time 60`) | `-62.61,-4.86,90` |
+| Red Right 2 / 4 / 5, Red Right AWP | `-4.86,-62.61,0` |
+| Blue Left 3 / 4 / 5, Blue Solo AWP | `62.61,4.86,270` |
+| Blue Right 2 / 4 / 5, Blue Right AWP | `4.86,62.61,180` |
 
 The simulator's auton list holds 12, so it has the twelve roller-claw autons
 (Left and Right 4, 5 and Solo AWP, red and blue). For an older route (Left 3,
 Right 2, Skills) put `OLDER_ROUTES=1` in front:
-`OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-6.78,90`.
+`OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-4.86,90`.
 
 Other useful options: `--seed N` (a different random run), `--wall stick`
 (a wall that grips a corner instead of letting it slide), `--help`.
+
+**3D simulator** (its own repository:
+[vex-3d-simulator](https://github.com/29ken/vex-3d-simulator)). The same
+autons with real physics: the field's goals and all its Cups and Pins as solid
+bodies, the omni wheels' slide, the lift's height, and where each piece the claw
+lets go lands. That repository keeps its own copy of this code (`include/`,
+`src/`, `sim/`), so a change made here has to be copied there before it shows
+in a 3D run. Its unmeasured numbers, and what its runs showed, are in its
+`sim3d/README.md`. In that repository:
+
+```
+sh sim3d/setup.sh                                          # once (downloads MuJoCo)
+sh sim3d/run-sim3d.sh "Red Left 4" --start -62.61,-4.86,90
+```
 
 ## Settings: where each number lives
 
@@ -153,12 +167,13 @@ Other useful options: `--seed N` (a different random run), `--wall stick`
 |---|---|
 | Drive motor, IMU and distance sensor ports; wheel size; PID gains; feedforward; where each distance sensor sits on the robot | `src/rw-config.cpp` |
 | Lift, claw, ratchet motor ports; lift heights; driving feel; the test voltage cap (`TEST_VOLTAGE_MV`, **set to 0 before a match**) | `include/config.hpp` |
+| Slower autons for watching a route (`AUTON_SPEED`, **set to 1 before a match**) | `include/config.hpp` |
 | Lift tuning (gain, slowest speed, bottom limit) | `include/lift.hpp` |
 | How far a toggle flip turns the flaps | `flipToggle()` in `src/sub/toggle.cpp` |
-| Distance sensor scales (`SCALE_RIGHT` / `BACK` / `LEFT` / `FRONT`) | `include/mcl.hpp` |
+| Distance sensor scales (`SCALE_RIGHT` / `SCALE_BACK` / `SCALE_LEFT`) | `include/mcl.hpp` |
 | MCL tuning | top of `src/sub/mcl.cpp` |
 | Robot size, field positions | `src/auton/auton.hpp` |
-| Auton speeds, distances and waits | "NUMBERS TO TUNE AT PRACTICE" at the top of `src/auton/moves.cpp` |
+| Auton speeds, distances and waits | the block at the top of `src/auton/moves.cpp` |
 | The points a route drives through | `src/auton/routes.cpp` |
 
 ## Every file and function
@@ -252,8 +267,7 @@ See [How the robot knows where it is](#how-the-robot-knows-where-it-is).
 | `uniform()`, `gaussian(sigma)` | Internal. Random numbers. |
 | `spreadAround(x, y)` | Internal. Places all 150 guesses around a position. |
 | `wallDistance(...)` | Internal. How far along a sensor's beam the first wall is. |
-| `circleDistance(...)` | Internal. How far along a beam a goal is, or -1 if the beam misses it. |
-| `plan(...)` | Internal. Decides whether one reading can be used: is the beam near square to a wall or square on a goal, and is anything in the way. |
+| `plan(...)` | Internal. Decides whether one reading can be used: is the beam near square to a wall, and is anything in the way. |
 | `weigh(...)` | Internal. Makes each guess count for more the better it explains the reading. |
 | `resample()` | Internal. Replaces unlikely guesses with copies of likely ones. |
 | `movePosition(xAxis, by)` | Internal. Moves the robot's x or y. |
@@ -385,6 +399,11 @@ are, and the list of moves.
 
 ## The autons
 
+> The routes were re-tuned in the 3D simulator on 2026-12-22 and 23: Skills is
+> now a full 60 s run, the 5-pin routes place five, and Solo AWP earns the
+> ordinary win point. The table, the win-point table and "Known limits" below
+> were written before that. `src/auton/routes.cpp` is what each route does now.
+
 The number in a name is how many pins it puts on goals. Each has a Blue twin
 except Skills. Red Left 4, Red Left 5 and Red Solo AWP also have Right twins
 (Red Right 4, Red Right 5, Red Right AWP, and blue's): the same route mirrored,
@@ -403,6 +422,46 @@ ones (20 of 20 runs each, red and blue).
 | Skills | Left wall toggle | Red Left 3, then the bottom toggle. Only the start is planned. |
 | Cal: feedforward, Cal: drive log, Test: turn, Test: drive | Anywhere | Practice runs (above). |
 
+### What the pieces are worth (game manual v2.2, read 2026-12-17)
+
+A pin half counts when it can be seen: not down inside a goal, and not inside
+the gray half of a cup (<SC3>). So a goal shows one half for every pin on it.
+A red half is ours anywhere. A yellow half is ours only where that quadrant's
+toggle is red. A blue half scores for blue, whoever put it there, so no route
+takes the red-and-blue Cup+Pins on the Midfield's edges. Each black goal starts
+with a yellow pin on it.
+
+The win point (<SC8>): 6 halves and 2 goals with 2 or more at an ordinary
+event; 7 halves and 3 goals with 2 or more at an event that qualifies for
+Worlds (Signature events, region championships). Neither robot may end
+touching the wall, and a toggle a robot is touching doesn't count. Manual v2.0
+did not say that a half inside a goal is hidden, so read <SC3> again before a
+Signature event.
+
+| Auton on its own | Halves for us | Goals with 2+ | Win point |
+|---|---|---|---|
+| Left 4 | 5 | 2 | no |
+| Left 5 | 6 | 2 | ordinary events (partner only has to leave the wall) |
+| Solo AWP, partner only stays off the wall | 7 | 3 | Signature events |
+
+### Known limits of the routes
+
+- **Solo AWP has no spare piece** and 0.2 to 0.3 s of spare time. One missed
+  piece, or a toggle that doesn't flip, and it is not the win point.
+- **Solo AWP assumes the partner hasn't flipped the bottom toggle.** It always
+  flips it and can't see its colour, so a toggle that is already ours may be
+  turned back.
+- **Nothing feels the wall or the stack in a wall-stack grab.** It is by position
+  alone, too far off square for the distance sensors to help, with 0.2 to 1.5 in
+  of room. A missed one costs the rest of the route.
+- **The claw's opening has 0.19 in to spare each side of a goal.**
+- **The yellow Cup+Pin by the Midfield stands on the Midfield's corner**, so the
+  robot's nose is up to 4.7 in inside it for under a second. That is allowed, but
+  <SG8> gives no protection there if an opponent is doing the same.
+- **No tracking wheels:** the robot can't see itself slide sideways in a fast
+  bend. That is only put right on a goal, on a wall, or by the distance sensors.
+- **RW's curve follower is new** and, by RW's own notes, not tried on many robots.
+
 ## How the robot knows where it is
 
 1. **Odometry (RW).** The drive motors' encoders and the IMU track x, y and
@@ -414,16 +473,22 @@ ones (20 of 20 runs each, red and blue).
 3. **MCL.** Between those, the right, back and left distance sensors keep x
    and y from drifting. The heading is always the IMU's.
 
+> The MCL is now an EKF (`LOCALISER = 1` in `src/sub/mcl.cpp`): it measures
+> from the walls at any angle, and from goals, wall stacks and loose pieces
+> too. It is described at the top of `include/mcl.hpp`. What follows here, and
+> the "Internal" rows of the MCL table above, describe the particle filter it
+> replaced, which is still in the file (`LOCALISER = 0`).
+
 How the MCL works: 150 guesses of where the robot is move along with the
 odometry. Each new sensor reading makes the guesses that explain it count for
 more, and the robot's position is eased toward their average by at most 0.3 in
 per step, so a move in progress never sees a jump.
 
-- It measures from the four **walls** (only when the beam is within 12 degrees
-  of square to one) and the eight outer **goals**.
-- **Loaders, wall stacks, loose Cup+Pins, the centre goal and the toggles** are
-  in the way: a beam that would cross one is ignored until the robot has taken
-  that piece.
+- It measures from the four **walls** only, and only when the beam is within 12
+  degrees of square to one.
+- **Goals, loaders, wall stacks, loose Cup+Pins and the toggles** are in the
+  way: a beam that would cross one is ignored (a piece only until the robot has
+  taken it).
 - A reading that fits nothing (another robot in the beam) changes nothing.
 - If a wall reading says the position is 2 to 6 in out three readings in a
   row (wheels spinning against a wall), the position is moved in one go.

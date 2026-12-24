@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "motor-control.h"
+#include "plan.h"  // the simulators' drawing of the route as planned
 #include "mcl.h"
 
 // ============================================================================
@@ -184,6 +185,7 @@ void beginMotion() {
 }
 
 void endMotion() {
+  rwsim::planMoveEnded(false, getInertialHeading());
   motion_running = false;
   is_turning = false;
 }
@@ -308,6 +310,7 @@ void waitUntilNear(double x, double y, double radius_in) {
  * Call it from another thread or after a wait helper, e.g. to stop driving once a sensor sees an object.
  */
 void cancelMotion() {
+  rwsim::planMoveEnded(true, getInertialHeading());
   motion_cancel_requested = true;
 }
 
@@ -327,6 +330,7 @@ bool isMotionRunning() {
  * - heading_deg: Robot heading (in degrees, 0 faces +Y, clockwise positive).
  */
 void setPose(double x, double y, double heading_deg) {
+  rwsim::planSetPose(x, y, heading_deg);
   hw::setImuDegrees(heading_deg / imu_scale);
   x_pos = x;
   y_pos = y;
@@ -382,6 +386,7 @@ void turnToAngle(double turn_angle, double time_limit_msec, bool exit, double ma
  * - max_output: Maximum voltage output to motors.
  */
 void turnToAngle(double turn_angle, TurnDirection direction, double time_limit_msec, bool exit, double max_output) {
+  rwsim::planTurn(turn_angle);
   // Prepare for turn
   hw::stopDrive(hw::Stop::coast);
   beginMotion();
@@ -467,6 +472,7 @@ void turnToAngle(double turn_angle, TurnDirection direction, double time_limit_m
  * - max_output: Maximum voltage output to motors.
  */
 void driveTo(double distance_in, double time_limit_msec, bool exit, double max_output) {
+  rwsim::planDrive(distance_in);
   // Store initial encoder values
   double start_left = getLeftRotationDegree(), start_right = getRightRotationDegree();
   hw::stopDrive(hw::Stop::coast);
@@ -577,6 +583,7 @@ void driveTo(double distance_in, double time_limit_msec, bool exit, double max_o
  * - max_output: Maximum voltage output to motors.
  */
 void curveCircle(double result_angle_deg, double center_radius, double time_limit_msec, bool exit, double max_output) {
+  rwsim::planArc(result_angle_deg, center_radius, getInertialHeading());
   // Store initial encoder values for both sides
   double start_right = getRightRotationDegree(), start_left = getLeftRotationDegree();
   double in_arc, out_arc;
@@ -766,6 +773,10 @@ void curveCircle(double result_angle_deg, double center_radius, double time_limi
  * - max_output: Maximum voltage output to motors.
  */
 void swing(double swing_angle, double drive_direction, double time_limit_msec, bool exit, double max_output) {
+  {  // pivots on one side's wheels: the centre is on the side the robot turns toward going forward, the other backing
+    double turn = std::remainder(swing_angle - rwsim::plan().heading, 360.0);
+    rwsim::planArc(swing_angle, distance_between_wheels / 2 * (turn >= 0 ? 1 : -1) * (drive_direction >= 0 ? 1 : -1), getInertialHeading());
+  }
   hw::stopDrive(hw::Stop::coast); // Stop chassis before starting swing
   beginMotion();
   double threshold = 1;
@@ -1100,6 +1111,7 @@ void startOdometry() {
  * - time_limit_msec: Maximum time allowed for the turn (in milliseconds).
  */
 void turnToPoint(double x, double y, int direction, double time_limit_msec) {
+  rwsim::planTurnToPoint(x, y, direction);
   hw::stopDrive(hw::Stop::coast); // Stop chassis before turning
   beginMotion();
   double threshold = 1, add = 0;
@@ -1162,6 +1174,7 @@ void turnToPoint(double x, double y, int direction, double time_limit_msec) {
  * - overturn: If true, allows overturning for sharp turns.
  */
 void moveToPoint(double x, double y, int dir, double time_limit_msec, bool exit, double max_output, bool overturn) {
+  rwsim::planTo(x, y, dir);
   hw::stopDrive(hw::Stop::coast); // Stop chassis before moving
   beginMotion();
   double threshold = 0.5;
@@ -1302,6 +1315,7 @@ void moveToPoint(double x, double y, int dir, double time_limit_msec, bool exit,
  * - overturn: If true, allows overturning for sharp turns.
  */
 void boomerang(double x, double y, int dir, double a, double dlead, double time_limit_msec, bool exit, double max_output, bool overturn) {
+  rwsim::planToPose(x, y, a, dir);
   hw::stopDrive(hw::Stop::coast); // Stop chassis before moving
   beginMotion();
   double threshold = 0.5;
