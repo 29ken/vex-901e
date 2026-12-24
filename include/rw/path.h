@@ -2,7 +2,7 @@
 #include <vector>
 
 // Pure math for motion profiles, paths, pure pursuit and RAMSETE (no VEX calls, so it can be
-// tested on a computer). The robot side is in src/path-following.cpp.
+// tested on a computer). The robot side is in src/path-following.cpp (sim/rw/path-following.cpp on PROS).
 // Headings are compass style (degrees, 0 = +Y, clockwise positive), distances in inches.
 
 // ============================================================================

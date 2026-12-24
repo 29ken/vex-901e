@@ -1,9 +1,9 @@
 // RW-Template simulator engine: a cooperative scheduler on a simulated clock, drive physics (tank,
-// holonomic and H-drives), and simulated sensors. The stand-in VEX and PROS classes (vex/v5_vcs.h,
-// pros/pros-sim.h) call into this.
+// holonomic and H-drives), and simulated sensors. The stand-in PROS classes (pros/pros-sim.h) call
+// into this.
 //
-// Threads: every VEX thread is a real OS thread, but only one runs at a time, and it hands
-// off whenever it calls wait() (like VEXos's cooperative scheduler). When every thread is
+// Threads: every task is a real OS thread, but only one runs at a time, and it hands off whenever it
+// calls pros::delay() or Task::delay() (like VEXos's cooperative scheduler). When every thread is
 // waiting, the clock jumps to the earliest wake-up and the physics catches up in 1 msec steps.
 #include "sim-hooks.h"
 #include "sim-engine.h"
@@ -507,8 +507,8 @@ void watchdog() {
     stuck_seconds = now_progress == last ? stuck_seconds + 1 : 0;
     last = now_progress;
     if (stuck_seconds >= 8) {
-      std::fprintf(stderr, "\nThe simulation is stuck at %.2f s: some code is looping without calling wait().\n"
-                           "On the real robot this would freeze other tasks too. Add a wait(10, msec) inside the loop.\n",
+      std::fprintf(stderr, "\nThe simulation is stuck at %.2f s: some code is looping without calling pros::delay().\n"
+                           "On the real robot this would freeze other tasks too. Add a pros::delay(10) inside the loop.\n",
                    now_ms / 1000.0);
       std::_Exit(2);
     }
@@ -518,7 +518,7 @@ void watchdog() {
 }  // namespace
 
 // ============================================================================
-// ENGINE HOOKS USED BY THE FAKE VEX CLASSES
+// ENGINE HOOKS USED BY THE STAND-IN PROS CLASSES
 // ============================================================================
 double nowMs() { return now_ms; }
 

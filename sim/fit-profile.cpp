@@ -264,7 +264,7 @@ void printModel(const DriveModel& m) {
 
 // ============================================================================
 // SELF-TEST: make up a robot, record the calibration pattern on it, and fit it back
-// (the pattern matches calibrateDrive() in src/drive-log.cpp)
+// (the pattern matches calibrateDrive() in sim/rw/drive-log.cpp)
 // ============================================================================
 int selfTest() {
   struct Step { double seconds; int mode; double l0, r0, l1, r1; };
@@ -338,7 +338,7 @@ int main(int argc, char** argv) {
   if (argc >= 2 && std::string(argv[1]) == "--self-test") return selfTest();
   if (argc < 2 || std::string(argv[1]) == "--help") {
     std::printf("Usage: sh sim/fit-profile.sh rw_drive_log.csv [output]\n"
-                "Record the log on the robot with calibrateDrive() (the \"Drive Calibration\" auton).\n");
+                "Record the log on the robot with calibrateDrive() (the \"Cal: drive log\" auton).\n");
     return argc < 2;
   }
   DriveLog log;

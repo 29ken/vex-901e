@@ -1,7 +1,7 @@
 #ifndef __UTILS__
 #define __UTILS__
 
-//declarations for utilities such as graphing classes and math functions.
+//declarations for utilities such as math functions.
 
 #include <vector>
 #include <string>

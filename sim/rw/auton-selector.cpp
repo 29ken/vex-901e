@@ -25,7 +25,8 @@ int buttonY(int index) { return 50 + (index / 3) * 47; }
 /*
  * addAuton
  * Adds an autonomous routine to the selector. Call it once per routine in
- * runPreAutonomous(), before startAutonSelector(). Up to 12 routines, shown in order.
+ * runPreAutonomous() (initialize() on PROS), before startAutonSelector(). Up to 16 routines, shown in
+ * order (the Brain screen grid shows the first 12).
  * - name: Name shown on the Brain and controller screens (about 14 characters fit).
  * - routine: The autonomous function to run.
  */
@@ -156,8 +157,8 @@ void autonSelectorThread() {
 
 /*
  * startAutonSelector
- * Shows the selector on the Brain screen. Call it at the end of runPreAutonomous(),
- * after adding routines with addAuton().
+ * Shows the selector on the Brain screen. Call it at the end of runPreAutonomous() (initialize() on
+ * PROS), after adding routines with addAuton().
  */
 void startAutonSelector() {
   loadSelection();
@@ -167,7 +168,7 @@ void startAutonSelector() {
 
 /*
  * runSelectedAuton
- * Stops the selector and runs the chosen routine. Call it from runAutonomous().
+ * Stops the selector and runs the chosen routine. Call it from runAutonomous() (autonomous() on PROS).
  */
 void runSelectedAuton() {
   selector_running = false;

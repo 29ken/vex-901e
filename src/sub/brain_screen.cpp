@@ -124,7 +124,7 @@ static void draw() {
     printSide(3, "L", left_chassis);
     printSide(4, "R", right_chassis);
     
-    // Raise the lift by hand to a pin or cone and read this number for the lift heights in config.hpp.
+    // Raise the lift by hand until the claw lines up over a goal and read this number for the lift heights in config.hpp.
     double liftAt = liftPosition();
     char liftText[32];
     if (std::isfinite(liftAt)) {

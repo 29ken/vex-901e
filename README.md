@@ -27,12 +27,12 @@ PROS calls four functions in `src/main.cpp`:
 
 | When | Function | What it does |
 |---|---|---|
-| Power-on | `initialize()` | Sets the motor voltage cap, then starts every subsystem: drive, lift, claw, toggle, MCL, brain screen, controller screen. Each subsystem runs its own background task from then on. |
-| Autonomous | `autonomous()` | Turns the driver's automatic claw off and calls `runAuton()`, which runs the auton picked on the brain or controller. |
+| Power-on | `initialize()` | Sets the motor voltage cap, then starts every subsystem: drive, lift, claw, toggle, MCL, brain screen, controller screen. The lift, claw, MCL and both screens each run their own background task from then on; the toggle has none. |
+| Autonomous | `autonomous()` | Calls `runAuton()`, which runs the auton picked on the brain or controller. |
 | Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, R1/R2 and Down to the lift, L1 to the claw, L2 to the toggle flaps, B to the toggle defense's piston. |
 | Disabled | `disabled()`, `competition_initialize()` | Empty. |
 
-Background tasks, all started from `initialize()`:
+Background tasks, started from `initialize()` (the run log's by `runLogStart()`, when an auton starts):
 
 | Task | File | Job |
 |---|---|---|
@@ -52,7 +52,7 @@ Background tasks, all started from `initialize()`:
 | Left stick up/down | Drive forward/back |
 | Right stick left/right | Turn (`SPLIT_ARCADE` in `config.hpp`) |
 | R1 / R2 (held) | Lift up / down |
-| Down arrow | Lift back to 0 (the bottom) by itself; R1 or R2 takes over |
+| Down arrow | Lift back down by itself, stopping at `LIFT_BOTTOM` (3 degrees above 0); R1 or R2 takes over |
 | L1 (held) | Claw intake: the claw motor spins clockwise. When it grips a piece it drops to a light grip and the lift comes up a little. |
 | L1 (click) | The other way: opens the claw, then holds it open lightly |
 | L2 (held) | The toggle flaps spin for as long as it is held |
@@ -67,9 +67,10 @@ Background tasks, all started from `initialize()`:
 | A / Left | Change the item (A forward or start/confirm, Left back or cancel) |
 
 Menu items: **Auton** (pick the auton), **Brakes** (hold or coast in driver
-control), **Timer** (restart the match clock), **Cal dist** (push the robot
-24 in by hand, press A, paste the printed `wheel_distance_in`), **Cal turn**
-(spin it 360 degrees by hand, press A, paste the printed `imu_scale`).
+control), **Timer** (restart the match clock), **Cal dist** (press A, push
+the robot 24 in by hand, press A again, paste the printed `wheel_distance_in`),
+**Cal turn** (press A, spin it 360 degrees by hand, press A again, paste the
+printed `imu_scale`). Left cancels a calibration.
 Before a match (robot disabled) A and Left change the auton without opening
 the menu.
 
@@ -91,8 +92,8 @@ src/main.cpp            what runs at power-on, in autonomous and in driver contr
 src/rw-config.cpp       RW's settings: drive and sensor ports, wheel size, PID gains, sensor positions
 src/sub/                one file per subsystem (drive, lift, claw, toggle, MCL, screens, log, calibration)
 src/auton/              the autons: routes.cpp (the routes), moves.cpp (the moves they are built from,
-                        with the numbers to tune), moves_simple.cpp (the older moves of Red Left 3,
-                        Red Right 2 and Skills), auton.hpp (robot size and field positions),
+                        with the numbers to tune), moves_simple.cpp (the older moves of Red Left 3
+                        and Red Right 2), auton.hpp (robot size and field positions),
                         practice.cpp (calibration and test runs)
 include/                one header per subsystem, config.hpp (our ports and settings),
                         rw/ and pros/ (library headers, not ours)
@@ -127,7 +128,7 @@ and field and writes an HTML replay to `sim/out/`:
 
 ```
 sh sim/run-sim.sh --list
-sh sim/run-sim.sh "Red Left 5" --start -62.61,-4.86,90 --frame 7.14,7.64,6.14 --goal-seat 3.0,3.2,6.0
+sh sim/run-sim.sh "Red Left 5" --start -62.61,-4.86,90 --frame 7.14,7.64,6.14 --goal-seat 3.0,3.2,6.2
 ```
 
 Always give `--start`, the auton's own starting position. Without it the
@@ -140,9 +141,9 @@ simulated walls are not where the code thinks they are.
 | Blue Left 3 / 4 / 5, Blue Solo AWP | `62.61,4.86,270` |
 | Blue Right 2 / 4 / 5, Blue Right AWP | `4.86,62.61,180` |
 
-The simulator's auton list holds 12, so it has the twelve roller-claw autons
-(Left and Right 4, 5 and Solo AWP, red and blue). For an older route (Left 3,
-Right 2, Skills) put `OLDER_ROUTES=1` in front:
+The simulator's auton list has the twelve roller-claw autons (Left and Right
+4, 5 and Solo AWP, red and blue) and Skills. For an older route (Left 3,
+Right 2) put `OLDER_ROUTES=1` in front:
 `OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-4.86,90`.
 
 Other useful options: `--seed N` (a different random run), `--wall stick`
@@ -213,7 +214,7 @@ starts: that position is 0.
 |---|---|
 | `liftManual(power)` | Runs the two lift motors, + is up (R1/R2). 0 stops and holds. Anything but 0 takes over from a `liftTo()` move. |
 | `liftTo(position)` | Moves the lift to a point and returns at once, so the robot can drive while the lift moves. |
-| `liftHome()` | Brings the lift back to 0 (the Down arrow). |
+| `liftHome()` | Brings the lift back down (the Down arrow): toward 0, stopping at `LIFT_BOTTOM`. |
 | `liftPosition()` | Where the lift is now, from the motor encoders. |
 | `initLift()` | Set-up, once at power-on: zeroes the encoders and starts the lift's task. |
 | `powerNow(...)`, `loop()` | Internal. The task: every 10 ms works out the power (hand power, or proportional to the distance left to the point) and sends it. Never drives down below `LIFT_BOTTOM`; a move gives up after 3 s. |
@@ -226,11 +227,11 @@ the code reads the motor's current to know when it can't turn any further.
 
 | Function | What it does |
 |---|---|
-| `clawGrab()` | Intake: spins clockwise at full power until the current jumps past `CLAW_SPIKE_MA` (it has gripped), then holds at `CLAW_GRIP_POWER`. In driver control the lift then comes up by `CLAW_GRIP_LIFT`. |
+| `clawGrab()` | Intake: spins clockwise at full power until the current is past `CLAW_SPIKE_MA` and the rollers have all but stopped (under `CLAW_SQUEEZE_RPM`) for `CLAW_STALLED_MS` (it has gripped), then holds at `CLAW_GRIP_POWER`. In driver control the lift then comes up by `CLAW_GRIP_LIFT`. |
 | `clawRelease()` | Opens: spins counter-clockwise at full power until the motor has stopped turning for `CLAW_STOPPED_MS` (or `CLAW_OPEN_TIMEOUT_MS`), then holds open at `CLAW_OPEN_HOLD_POWER`, low enough not to burn the motor out. |
 | `clawRest()` | Stops an intake that hasn't gripped anything (L1 let go). A gripped piece stays gripped. |
 | `clawClosed()` | True from `clawGrab()` until `clawRelease()`. |
-| `autograbArmNear(x, y, radius, lift_after)` | For autons grabbing on the move: closes once the robot is within `radius` of a field point. Can start the lift as soon as the claw shuts. |
+| `autograbArmNear(x, y, radius, lift_after)` | For autons grabbing on the move: closes once the robot is within `radius` of a field point. Can start the lift once the rollers have gripped, or `CLAW_LIFT_WAIT_MS` after the claw shuts. |
 | `autograbArm(armed)` | Disarms (or arms with no position). |
 | `autograbHow()` / `autograbWhenMs()` | Whether the last armed grab fired (`'o'`) and when. |
 | `autograbWait(timeout_ms)` | Waits for an armed grab to fire, then disarms. True if it fired. |
@@ -261,14 +262,14 @@ See [How the robot knows where it is](#how-the-robot-knows-where-it-is).
 | Function | What it does |
 |---|---|
 | `initMcl()` | Starts the background task. |
-| `mclEnable(on)` | On at the start of an auton (puts every piece back on its map), off at the end (prints a one-line summary). |
+| `mclEnable(on)` | On at the start of an auton (puts every piece back on its map), off at the end (prints a summary). |
 | `mclTaken(x, y)` | Tells it the robot has taken the piece at that field point, so it no longer blocks a sensor. |
 | `distanceSensor(i)` | Sensor `i` (0 right, 1 back, 2 left): its name, where it sits on the robot, which way it faces, its scale. |
 | `sensorInches(sensor)` | A sensor's reading in inches, or -1 if it sees nothing or is unplugged. |
 | `uniform()`, `gaussian(sigma)` | Internal. Random numbers. |
 | `spreadAround(x, y)` | Internal. Places all 150 guesses around a position. |
 | `wallDistance(...)` | Internal. How far along a sensor's beam the first wall is. |
-| `plan(...)` | Internal. Decides whether one reading can be used: is the beam near square to a wall, and is anything in the way. |
+| `plan(...)` | Internal. Decides whether one reading can be used: is the beam within `MAX_INCIDENCE_DEG` of square to a wall, and is the reading off something in the way. |
 | `weigh(...)` | Internal. Makes each guess count for more the better it explains the reading. |
 | `resample()` | Internal. Replaces unlikely guesses with copies of likely ones. |
 | `movePosition(xAxis, by)` | Internal. Moves the robot's x or y. |
@@ -355,28 +356,28 @@ a line, and every point it drives through is written in the route.
 | `runAuton()` | Runs the picked auton, with the run log around it, and stops the drive at the end. |
 | `registerSimAutons()` | Simulator only. Gives the simulator the list of autons. |
 
-**`moves.cpp`: the moves of Red Left 4, Red Left 5 and Solo AWP.** Every number
+**`moves.cpp`: the moves of Red Left 4, Red Left 5, Solo AWP and Skills.** Every number
 to tune at practice is in one block at the top, with its unit.
 
 | Function | What it does |
 |---|---|
 | `startAtToggle(robotCentre, heading, firstLift)` | The start of every route: sets the position, turns the MCL on, grips the preload, flips the toggle, starts the lift. |
 | `grabLoosePiece(piece, nextLift, through)` | Picks up a loose Cup+Pin without stopping, then starts the lift. |
-| `grabWallStack(stack, nextLift, through, backOutDeg)` | Takes a stack off a wall: runs in at 60 degrees off square, swings to 22 degrees off square facing the stack, pushes straight in until the rollers have it, then backs out round the same circle, tail first along the wall, to `backOutDeg` off square: `BACK_OUT_TO_TURN` (125, room to turn and nearly facing the goal) unless told `BACK_OUT_ALONG_WALL` (90, when a toggle comes next). If the route has stopped the robot facing down the run-in (Left 4, Left 5), it drives the run-in straight and squares up after the swing; if not, it curves onto the run-in (Solo AWP). |
+| `grabWallStack(stack, nextLift, through, backOutDeg)` | Takes a stack off a wall: with the lift down and the rollers pulling, drives a path that ends in a short straight run at the stack, `WALL_GRAB_DEG` (28) degrees off square to the wall, then pushes on lightly while it waits for the rollers to stall on the stack. No grip: it backs out the way it came and stops. Gripped: the lift starts up and it backs out tail first along the wall (a pivot, a short straight, a second pivot) to `backOutDeg` off square: `BACK_OUT_TO_TURN` (125, room to turn and nearly facing the goal) unless told `BACK_OUT_ALONG_WALL` (90, when a toggle comes next). The route has to stop the robot near the run's line, facing roughly down it, first. |
 | `backOntoToggleAndFlip(robotCentreAtToggle, heading)` | A second toggle: backs straight, then round one arc that ends square to the wall, onto the wall, and flips. Sets the position from the wall. |
-| `scoreOnGoal(goal, liftHeight, through)` | Curves into a goal, lets go while pressing onto it, and sets the position from the goal. |
+| `scoreOnGoal(goal, liftHeight, through)` | Curves into a goal, presses onto it while the lift sets the piece down, lets go with the drive off, and sets the position from the goal. |
 | `backAway(inchesStraight, thenThrough)` | Backs straight off a goal, then a reverse path toward what comes next, lowering the lift once clear. |
 | `turnToFace(point)` | Turns on the spot to face a goal or piece: RW's `turnToAngle`, cut off 4 degrees early (`TURN_STOP_EARLY_DEG`) instead of RW slowing down and settling. |
 | `stopAndHold()` | Stops dead and holds for a moment. |
 | `followPathThrough(points, backwards, stopAtEnd, topSpeed)` | One smooth curve through the points (RW's `followPath`). |
 | `onField(point or heading)` | A route's point or heading, where it is on the field for the start that's running (`blue`, `rightSide`). |
 | `robotOnRoute()`, `distanceTo`, `degreesApart`, `timeLimitMs`, `logStep` | Small helpers: the robot's position in route coordinates, geometry, a safety time limit, the step timer. |
-| `liftDegreesLeft`, `waitForLift`, `topSpeedSoLiftIsReady` | Time the drive so the lift is ready on arrival. |
+| `liftDegreesLeft`, `waitForLift`, and `topSpeedSoLiftIsReady` (internal) | Time the drive so the lift is ready on arrival. |
 | `pointAhead`, `pointShortOf` | Internal. The point a distance ahead of another along a heading; the point a distance short of a target. |
-| `curveToHeading` | Internal. RW's `curveCircle`, cut off before a heading (the wall stack's swing and back-out, the arc onto a toggle). |
+| `curveToHeading` | Internal. RW's `curveCircle`, cut off before a heading (the arc onto a toggle). |
 
-**`moves_simple.cpp`: the older stop-turn-drive moves** of Red Left 3, Red Right 2
-and Skills. Written for the piston claw; not re-measured for the roller claw.
+**`moves_simple.cpp`: the older stop-turn-drive moves** of Red Left 3 and Red Right 2.
+Written for the piston claw; not re-measured for the roller claw.
 
 | Function | What it does |
 |---|---|
@@ -452,9 +453,10 @@ Signature event.
 - **Solo AWP assumes the partner hasn't flipped the bottom toggle.** It always
   flips it and can't see its colour, so a toggle that is already ours may be
   turned back.
-- **Nothing feels the wall or the stack in a wall-stack grab.** It is by position
+- **Nothing feels the wall in a wall-stack grab.** It is by position
   alone, too far off square for the distance sensors to help, with 0.2 to 1.5 in
-  of room. A missed one costs the rest of the route.
+  of room. (The rollers do feel the stack: with no grip the robot backs out the
+  way it came.) A missed one costs the rest of the route.
 - **The claw's opening has 0.19 in to spare each side of a goal.**
 - **The yellow Cup+Pin by the Midfield stands on the Midfield's corner**, so the
   robot's nose is up to 4.7 in inside it for under a second. That is allowed, but
@@ -485,16 +487,18 @@ odometry. Each new sensor reading makes the guesses that explain it count for
 more, and the robot's position is eased toward their average by at most 0.3 in
 per step, so a move in progress never sees a jump.
 
-- It measures from the four **walls** only, and only when the beam is within 12
-  degrees of square to one.
-- **Goals, loaders, wall stacks, loose Cup+Pins and the toggles** are in the
-  way: a beam that would cross one is ignored (a piece only until the robot has
-  taken it).
+- It measures from the four **walls** only, and only when the beam is within
+  `MAX_INCIDENCE_DEG` (60) degrees of square to one.
+- **Goals, loaders, wall stacks and the cups beside them, loose Cup+Pins and
+  the toggles** may be in the way: a reading that looks like one of them, not
+  the wall, is ignored (a piece only until the robot has taken it).
 - A reading that fits nothing (another robot in the beam) changes nothing.
-- If a wall reading says the position is 2 to 6 in out three readings in a
-  row (wheels spinning against a wall), the position is moved in one go.
+- If a wall reading says the position is more than 2 in out three readings in
+  a row (wheels spinning against a wall), and that is within 3 times how far out
+  the position may be by then (6 to 30 in; 6 for a reading shorter than the
+  wall), the position is moved in one go.
 
-Every auton ends with a line on the terminal such as
-`MCL: 116 readings used, moved the position +0.05 in in x and -0.41 in in y in all (0 in one go)`.
+Every auton ends with a line on the terminal that starts like
+`MCL: 116 readings used, moved the position +0.05 in in x and -0.41 in in y in all (0 in one go); ...`.
 Save those from practice runs. To switch the MCL off for a test, comment out
 `mclEnable(true)` in `startAtToggle()` in `src/auton/moves.cpp`.

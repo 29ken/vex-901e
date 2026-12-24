@@ -56,7 +56,7 @@ inline constexpr double LIFT_DEG_PER_IN = 1 / LIFT_INCHES_PER_DEGREE;
 // raise the lift with R1 until it lines up, then read "Lift" on the brain
 // screen. TODO: every one of these is a placeholder until practice.
 inline constexpr double LIFT_GRAB = 0;             // picking up from the floor or a wall stack
-inline constexpr double LIFT_CARRY = 1.57 * LIFT_DEG_PER_IN;          // holding something while driving
+inline constexpr double LIFT_CARRY = 1.57 * LIFT_DEG_PER_IN;          // holding something while driving. Not used at the moment
 inline constexpr double LIFT_ALLIANCE_GOAL = 3.93 * LIFT_DEG_PER_IN;  // claw over a red/blue goal (3.25 in tall)
 inline constexpr double LIFT_NEUTRAL_GOAL = 9.82 * LIFT_DEG_PER_IN;   // claw over a black goal and the pin it starts with (the pin's top is 9.1 in up; 5.9 in up the cup met the pin's side)
 inline constexpr double LIFT_PER_PIN = 3.27 * LIFT_DEG_PER_IN;       // extra over a goal that carries a pin of ours on its stake (the pin's top is 3.3 in above the stake's)

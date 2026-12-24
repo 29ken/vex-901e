@@ -122,7 +122,7 @@ picker.
 
 - [ ] **Lift heights:** raise by hand with R1 and read "Lift" on the brain
       screen. In `include/config.hpp` (all guesses now):
-      - `LIFT_GRAB`, `LIFT_CARRY`
+      - `LIFT_GRAB` (`LIFT_CARRY` is in the file too, but nothing uses it: skip it)
       - `LIFT_ALLIANCE_GOAL`: claw over an empty red goal
       - `LIFT_NEUTRAL_GOAL`: claw over a black goal with its starting yellow pin
       - `LIFT_PER_PIN`, `LIFT_PER_CUP_PIN`: how much higher for each pin or
@@ -133,9 +133,8 @@ picker.
         in the 3D simulator (`sim3d/README.md`).
 - [ ] **Does the lift hold?** With a Cup+Pin in the claw, raise it with R1 to the
       black-goal height and let go. If it sinks at all, the autons will drop
-      pieces short: `src/sub/lift.cpp` sends `lift.move(0)` once the lift is
-      there, and PROS's documentation says a voltage command doesn't use the
-      motors' HOLD brake mode. Then it needs `lift.brake()` when the power is 0.
+      pieces short. `src/sub/lift.cpp` already calls `lift.brake()` (HOLD)
+      whenever the lift's power is 0.
       In the 3D simulator the lift sinks 0.5 to 1.6 in during a route.
 - [ ] **Lift speed:** time it from the bottom to the third-piece height with a
       piece in the claw. Degrees per second into `LIFT_SPEED_DPS` in
@@ -146,7 +145,8 @@ picker.
       `src/auton/auton.hpp` (6.25). Every score is off by whatever this is off by.
 - [ ] **The claw running empty:** hold the claw's intake with nothing in it for
       2 s and read the claw motor's current (and speed). Over `CLAW_SPIKE_MA`
-      (900, `include/claw.hpp`) means the code says "gripped" on nothing and drops
+      (900, `include/claw.hpp`) while slower than `CLAW_SQUEEZE_RPM` (25) means
+      the code says "gripped" on nothing and drops
       the rollers to `CLAW_GRIP_POWER` before the piece arrives. The autons start
       the claw at the start of each approach, so this decides every grab after the
       preload. In the 3D simulator it reads about 680 mA (`sim3d/README.md`, "The
@@ -182,8 +182,9 @@ picker.
       "open" and the robot backed away with the piece.
 - [ ] **Lift heights over what is already on a goal:** a black goal starts with a
       yellow pin (its top 9.1 in up), and a Cup+Pin on a goal adds about 6.7 in.
-      `LIFT_NEUTRAL_GOAL` (450) is lower now than the alliance goal's second height
-      (550), and `LIFT_PER_PIECE` adds the same for a pin or a Cup+Pin.
+      `LIFT_NEUTRAL_GOAL` is 9.82 in. On top of a goal's height, `LIFT_PER_PIN`
+      (3.27 in) is added for a pin of ours on it, and `LIFT_PER_CUP_PIN` (6.74 in)
+      for each Cup+Pin.
 - [ ] **For the 3D simulator, three quick measurements** (`sim3d/README.md`,
       "Estimates"): the claw arm's drag (hold the claw motor still and pull an arm
       round on its shaft with the luggage scale at a known distance: force x
@@ -192,18 +193,17 @@ picker.
 - [ ] **Catch width:** how far off centre do the rollers still take a piece? The
       routes count on 1.2 in either side.
 - [ ] **Claw times:** how long it needs to pull a piece in (`CLAW_PULL_IN_MS`,
-      100) and to let go (`CLAW_LET_GO_MS`, 150), in `src/auton/auton.hpp`.
+      100) and to let go (`CLAW_LET_GO_MS`, 110), in `src/auton/auton.hpp`.
 - [ ] **Driving through a loose piece:** does it catch at 45 in/s? If not, lower
       `GRAB_SPEED` in `src/auton/moves.cpp`. 30 costs Solo AWP about 0.1 s.
-- [ ] **A wall stack by hand:** robot 22 degrees off square, the tip of the
+- [ ] **A wall stack by hand:** robot 28 degrees off square (`WALL_GRAB_DEG`), the tip of the
       brace nearest the wall touching it, the stack between the rollers. Do the
       rollers take it? Does the cup beside it get in the way? A bare cup touches
       each wall stack on both sides; in the 3D simulator the closed rollers hit
       them and the stack is never taken with them there.
-- [ ] **Into a wall stack's swing:** the robot brakes to 12 in/s
-      (`WALL_SWING_ENTRY_IPS`, `src/auton/moves.cpp`) before swinging onto the
-      stack. If it still slides along the wall in the swing, lower it; if it
-      never does, raise it toward 20 to save time.
+- [x] **Into a wall stack's swing:** no longer applies. The grab doesn't swing
+      onto the stack any more (it drives straight in, `src/auton/moves.cpp`), and
+      `WALL_SWING_ENTRY_IPS` is gone.
 - [ ] **Turning on a goal:** arriving at an angle, the robot can pivot on the
       goal instead of sitting in its notch; then the log says "Goal seat: still
       turning" and no reset is made. If the log says that while the claw is
@@ -326,14 +326,14 @@ What to watch, and what to change:
 | A loose piece missed the same way every time | That grab's aim point in `routes.cpp` |
 | Loose pieces missed at random | Lower the speed number on that path's points |
 | Wall stack off-centre the same way, Left 4 or 5 | The line-up point before it in `routes.cpp`, or the angle it turns to there (210 or 330) |
-| Wall stack off-centre the same way, Solo AWP | `WALL_CURVING_IN_ENDS_WIDE` |
-| Bumps the wall at a wall stack | Raise `WALL_PUSH_STOP_SHORT` |
-| The swing ends too near or too far from the stack | `WALL_SWING_RADIUS` |
+| Wall stack off-centre the same way, Solo AWP | The line-up before it in `routes.cpp`: the angle it turns to (210), or the point it drives through |
+| Bumps the wall at a wall stack | Raise `WALL_STOP_OFF_WALL` |
+| The drive in at a wall stack ends short of it | Lower `WALL_STOP_OFF_WALL` |
 | Touches the wall as it turns after a wall stack | Lower `BACK_OUT_TO_TURN` (125) toward 100 |
-| "Goal seat" lines, but the robot isn't really pressed on the goal | Measure the goal's centre ahead of the robot's when pressed on: `GOAL_FROM_CENTRE_WHEN_SEATED` (6.0) |
+| "Goal seat" lines, but the robot isn't really pressed on the goal | Measure the goal's centre ahead of the robot's when pressed on: `GOAL_FROM_CENTRE_WHEN_SEATED` (6.2) |
 | The last `MCL:` line has a handful of readings | The sensors are mostly being ignored: section 4 |
 | The last `MCL:` line moved the position several inches | The drive's distance, or a sensor's scale or offset, is off |
-| `MCL: ... readings running ... moved` away from the second toggle | The wheels slipped, or a robot was in the beam: tell Claude |
+| `MCL: ... readings running ... may be out by` away from the second toggle | The wheels slipped, or a robot was in the beam: tell Claude |
 
 `BACK_OUT_TO_TURN` is in `src/auton/auton.hpp`; the other names in capitals are
 at the top of `src/auton/moves.cpp`.
@@ -347,15 +347,15 @@ at the top of `src/auton/moves.cpp`.
 
 ## Later
 
-- [ ] **A grip test** to go with the drive log, which can't measure wheel slip
-      without tracking wheels. Not written yet.
-- [ ] **Use the claw's grip in autons:** end the wall-stack push when the motor
-      feels the piece, and skip the goal when the claw is empty. First see
+- [ ] **Use the claw's grip in autons:** skip the goal when the claw is empty
+      (now the rollers only stop before it, and the robot still drives in). The
+      wall-stack push already ends when the motor feels the piece. First see
       whether `Claw: gripped` can be trusted on the robot.
-- [ ] **The rest of Skills:** only the first 16 s of 60 are planned.
-- [ ] **The older routes** (Left 3, Right 2, Skills) stay on the picker for now,
+- [x] **The rest of Skills:** done: `skills()` in `routes.cpp` is a full 60 s run.
+- [ ] **The older routes** (Left 3, Right 2) stay on the picker for now,
       but were written for the old clamping claw: don't pick one at a match. Their
       `simpleGrab()` still waits 80 ms for a claw sensor that is gone.
-- [ ] **Distance sensor map:** add the bare cups and move the loose Cup+Pins to
-      the field CAD's positions. No difference in the simulator.
+- [x] **Distance sensor map:** done: the bare cups are on it, and the loose
+      Cup+Pins are at the field CAD's positions (`src/sub/mcl.cpp`). No difference
+      in the simulator.
 - [ ] **A brain-screen page** that lists what is plugged into each port.

@@ -13,7 +13,7 @@ namespace rwsim {
     double angle_deg;  // Direction it faces on the robot (0 = front, 90 = right)
   };
 
-  // The simulated robot, read from custom/src/robot-config.cpp
+  // The simulated robot, read from src/rw-config.cpp
   struct RobotSetup {
     std::vector<int32_t> left_ports, right_ports;
     double track_width_in = 12;
@@ -62,7 +62,7 @@ namespace rwsim {
   void adoptMainThread();
   void setup(const RobotSetup& robot, const WorldSetup& world, const BeliefSource& belief);
   // A holonomic drive's corner motors (left front, right front, left back, right back), or an H-drive's
-  // strafe motor. Set after runPreAutonomous(), where useHolonomicDrive() and useHDrive() run.
+  // strafe motor. Set after initialize(), where useHolonomicDrive() and useHDrive() run.
   // strafe_ratio = strafe_distance_in / wheel_distance_in
   void useHolonomicDrive(const std::vector<int32_t>& corner_ports, double strafe_ratio);
   void useStrafeWheel(int32_t port, double strafe_ratio);

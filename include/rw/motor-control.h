@@ -3,7 +3,8 @@
 #include <cmath>
 
 // Marks a setting's default value. Defining the same variable in custom/src/robot-config.cpp
-// replaces the default, and custom folders from older versions keep building without it.
+// (src/rw-config.cpp on PROS) replaces the default, and custom folders from older versions keep
+// building without it.
 #define RW_DEFAULT __attribute__((weak))
 
 // --- Global Variables (snake_case) ---
@@ -41,7 +42,7 @@ extern double min_output;
 extern double max_slew_accel_fwd, max_slew_decel_fwd, max_slew_accel_rev, max_slew_decel_rev;
 extern double chase_power;
 
-// Newer settings (defaults in motor-control.cpp, override in custom/src/robot-config.cpp)
+// Newer settings (defaults in motor-control.cpp, override in custom/src/robot-config.cpp, or src/rw-config.cpp on PROS)
 extern double imu_scale;
 extern double stall_exit_msec;
 extern double distance_reset_max_angle;
@@ -70,7 +71,7 @@ void driveTo(double distance_in, double time_limit_msec, bool exit = true, doubl
 void curveCircle(double result_angle_deg, double center_radius, double time_limit_msec, bool exit = true, double max_output = 12);
 void swing(double swing_angle, double drive_direction, double time_limit_msec, bool exit = true, double max_output = 12);
 
-// stopChassis() takes a VEXcode or PROS brake type, so it's declared in include/vex.h (pros/rw/api.h on PROS)
+// stopChassis() takes a VEXcode or PROS brake type, so it's declared in include/vex.h (include/rw/api.h on PROS)
 void resetChassis();
 double getLeftRotationDegree();
 double getRightRotationDegree();
@@ -85,8 +86,8 @@ void turnToPoint(double x, double y, int dir, double time_limit_msec);
 void moveToPoint(double x, double y, int dir, double time_limit_msec, bool exit = true, double max_output = 12, bool overturn = false);
 void boomerang(double x, double y, int dir, double a, double dlead, double time_limit_msec, bool exit = true, double max_output = 12, bool overturn = false);
 
-// Holonomic drives (X-drive, mecanum) and H-drives, in src/holonomic.cpp. Set one up with
-// useHolonomicDrive() or useHDrive() (include/vex.h, or rw/api.h on PROS)
+// Holonomic drives (X-drive, mecanum) and H-drives, in src/holonomic.cpp (sim/rw/holonomic.cpp on PROS).
+// Set one up with useHolonomicDrive() or useHDrive() (include/vex.h, or rw/api.h on PROS)
 extern double strafe_distance_in;
 void driveHolonomic(double forward_volts, double strafe_volts, double turn_volts);
 void strafeToPose(double x, double y, double heading_deg, double time_limit_msec, bool exit = true, double max_output = 12);

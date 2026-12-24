@@ -362,7 +362,7 @@ void stopChassis(pros::MotorBrake type) {
 /*
  * useHolonomicDrive
  * Sets up an X-drive or mecanum drive: the four corner motors, each reversed (negative port) so it drives
- * the robot forward at positive volts. Call it in runPreAutonomous() before startOdometry(). Every RW
+ * the robot forward at positive volts. Call it in initialize() before startOdometry(). Every RW
  * motion then works (driving like a tank drive), and strafeToPose(), strafe() and driverHolonomic() can strafe.
  */
 void useHolonomicDrive(pros::Motor& left_front_motor, pros::Motor& right_front_motor, pros::Motor& left_back_motor, pros::Motor& right_back_motor) {
@@ -376,7 +376,7 @@ void useHolonomicDrive(pros::Motor& left_front_motor, pros::Motor& right_front_m
 /*
  * useHDrive
  * Adds an H-drive's strafe wheel to the tank drive in left_chassis and right_chassis. Its motor should
- * move the robot right at positive volts. Call it in runPreAutonomous() before startOdometry().
+ * move the robot right at positive volts. Call it in initialize() before startOdometry().
  */
 void useHDrive(pros::Motor& motor) {
   h_drive_motor = &motor;

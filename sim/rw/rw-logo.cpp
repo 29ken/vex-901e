@@ -1,4 +1,5 @@
-// The RW-Template logo (assets/logo.svg) as a 36x36 PNG, drawn on the Brain screen by the auton selector.
+// The RW-Template logo as a 36x36 PNG, drawn on the Brain screen by the auton selector
+// on VEXcode. PROS can't draw the PNG, so there hw::screenLogo() draws the letters RW instead.
 // Made from the logo with a black background behind the rounded corners, to match the Brain screen.
 #include <stdint.h>
 #include "rw-logo.h"

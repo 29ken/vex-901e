@@ -1,5 +1,5 @@
-// The simulator engine's hooks (implemented in sim/sim-engine.cpp). The stand-in VEX and PROS APIs
-// (sim/vex/v5_vcs.h, sim/pros/pros-sim.h) talk to the simulated robot through these.
+// The simulator engine's hooks (implemented in sim/sim-engine.cpp). The stand-in PROS API
+// (sim/pros/pros-sim.h) talks to the simulated robot through these.
 #pragma once
 #include <cstdint>
 #include <functional>
@@ -29,7 +29,7 @@ namespace rwsim {
   bool toggleFlipped();                 // flipToggle() is starting: true if the simulator turns the flaps (the 3D one)
 
   // Every motor the code has made, by port (from 0): whether it is reversed, and its cartridge's rpm (0: not said).
-  // The simulators take every motor as turning the right way; sim3d/tools/wire.py checks that against the CAD
+  // The simulators take every motor as turning the right way; sim3d/tools/wire.py (in the 3D simulator's repo) checks that against the CAD
   struct MotorMade { bool reversed = false; double rpm = 0; };
   inline std::map<int32_t, MotorMade>& motorsMade() { static std::map<int32_t, MotorMade> all; return all; }
 

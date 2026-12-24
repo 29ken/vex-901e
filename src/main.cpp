@@ -73,7 +73,7 @@ void opcontrol() {
         } else {
             liftManual(0);
         }
-        // Down arrow: the lift goes back to 0 by itself. R1 or R2 takes over again.
+        // Down arrow: the lift goes back down by itself, as far as LIFT_BOTTOM. R1 or R2 takes over again.
         if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN)) {
             liftHome();
         }

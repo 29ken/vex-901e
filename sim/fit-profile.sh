@@ -1,5 +1,5 @@
 #!/bin/sh
-# Turns a drive log recorded on the robot (calibrateDrive, the "Drive Calibration" auton) into a
+# Turns a drive log recorded on the robot (calibrateDrive, the "Cal: drive log" auton) into a
 # robot profile, so the simulator drives like your robot. Optional: the simulator works without it.
 # Usage: sh sim/fit-profile.sh rw_drive_log.csv [output]     (or --self-test)
 set -e

@@ -39,7 +39,7 @@ void flipToggle();
 void flipToggleBegin();
 // One flip that returns as soon as the flaps are `degrees` round from where they started (the toggle is over by
 // about 130), and finishes in the background: the flaps go on to their rest angle and stop by themselves. For
-// a flip the robot drives away from at once. The lift must not move until flipToggleDone().
+// a flip the robot drives away from at once. liftTo() waits by itself until flipToggleDone(); R1/R2 don't.
 void flipTogglePast(double degrees);
 bool flipToggleDone();
 

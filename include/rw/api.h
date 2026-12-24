@@ -11,7 +11,7 @@
 #include "path.h"
 #include "utils.h"
 
-// RW functions that take PROS types (in rw/hardware.cpp; the VEXcode versions are in include/vex.h)
+// RW functions that take PROS types (in sim/rw/hardware.cpp; a VEXcode project has its own versions in include/vex.h)
 void stopChassis(pros::MotorBrake type = pros::MotorBrake::brake);
 bool resetPositionWithSensor(pros::Distance& sensor, double s_x, double s_y, double sensor_angle_offset, double field_half_size);
 void useHolonomicDrive(pros::Motor& left_front, pros::Motor& right_front, pros::Motor& left_back, pros::Motor& right_back);

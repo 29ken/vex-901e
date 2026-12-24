@@ -9,7 +9,7 @@
 
 // ============================================================================
 // SETTINGS (DEFAULTS)
-// To change one, define it again in custom/src/robot-config.cpp, e.g. "double drive_kV = 0.17;"
+// To change one, define it again in custom/src/robot-config.cpp (src/rw-config.cpp on PROS), e.g. "double drive_kV = 0.17;"
 // ============================================================================
 RW_DEFAULT double drive_kS = 0.5;               // Volts to get the drive moving
 RW_DEFAULT double drive_kV = 0;                 // Volts per in/s (0 = estimate from drive_motor_rpm and wheel_distance_in)
@@ -361,8 +361,8 @@ void followPathRamsete(const Path& path, double time_limit_msec, bool reverse, b
 /*
  * measureDriveFeedforward
  * Measures drive_kS, drive_kV and drive_kA for your drivetrain. Give the robot about 4 feet of
- * open space in front and behind, run it (e.g. from runDriver), and copy the numbers on the
- * Brain screen into custom/src/robot-config.cpp. Never returns.
+ * open space in front and behind, run it (e.g. from runDriver, or opcontrol() on PROS), and copy the
+ * numbers on the Brain screen into custom/src/robot-config.cpp (src/rw-config.cpp on PROS). Never returns.
  */
 void measureDriveFeedforward() {
   const double volts_steps[6] = {3, -3, 6, -6, 9, -9};

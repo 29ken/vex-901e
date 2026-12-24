@@ -7,8 +7,8 @@
 
 // ============================================================================
 // HOLONOMIC DRIVES (X-DRIVE, MECANUM) AND H-DRIVES
-// Set one up with useHolonomicDrive() or useHDrive() in runPreAutonomous(). Every other RW motion
-// works on them too, driving like a tank drive; the functions here can also strafe.
+// Set one up with useHolonomicDrive() or useHDrive() in runPreAutonomous() (initialize() on PROS).
+// Every other RW motion works on them too, driving like a tank drive; the functions here can also strafe.
 // ============================================================================
 
 // How far the robot moves sideways per revolution of a strafing motor (inches, 0 = the same as

@@ -1,6 +1,6 @@
 #pragma once
 
-// Driver control settings (defaults in driver-control.cpp, override in custom/src/robot-config.cpp)
+// Driver control settings (defaults in driver-control.cpp, override in custom/src/robot-config.cpp, or src/rw-config.cpp on PROS)
 extern double driver_curve;
 extern double driver_deadband;
 

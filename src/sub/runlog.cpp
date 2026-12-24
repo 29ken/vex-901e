@@ -20,7 +20,7 @@ std::atomic<bool> open{false};
 std::uint32_t startMs = 0;
 bool samplerStarted = false;
 
-// A line being built up by say(): the watch prints one line in several pieces.
+// A line being built up by say(), up to its newline.
 char pending[320];
 std::size_t pendingLen = 0;
 

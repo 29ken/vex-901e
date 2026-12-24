@@ -4,7 +4,7 @@
 // ============================================================================
 // HARDWARE LAYER
 // Everything RW asks of the robot goes through these functions, so the rest of RW is the same
-// on VEXcode and PROS. src/vexcode/hardware.cpp is the VEXcode version and pros/rw/hardware.cpp
+// on VEXcode and PROS. src/vexcode/hardware.cpp is the VEXcode version and sim/rw/hardware.cpp
 // the PROS one. Both use your devices by name (left_chassis, inertial_sensor, front_sensor, ...).
 // ============================================================================
 namespace hw {
@@ -48,7 +48,7 @@ enum DistanceSensor { front_distance, right_distance, back_distance, left_distan
 bool distanceInstalled(DistanceSensor sensor);
 bool distanceDetected(DistanceSensor sensor);       // false when the sensor sees nothing
 double distanceInches(DistanceSensor sensor);
-uint32_t distanceTimestamp(DistanceSensor sensor);  // changes when the sensor has a new reading
+uint32_t distanceTimestamp(DistanceSensor sensor);  // changes when the sensor has a new reading (on PROS, at every call)
 
 // --- Time, threads and competition ---
 double timeMsec();      // Time since the program started

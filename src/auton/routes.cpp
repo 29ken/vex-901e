@@ -18,7 +18,7 @@
 //
 // After a wall stack the robot can't turn on the spot between the wall and the
 // goal: there is 1.44 in to spare there in all. grabWallStack() ends with the
-// robot backed out along the wall to where it can (moves.cpp, "Backing out").
+// robot backed out along the wall to where it can (moves.cpp, swingOutFromWall()).
 #include "auton.hpp"
 #ifdef RW_SIM_PROS
 #include "rw/auton-selector.h"
@@ -72,10 +72,10 @@ void redLeft4() {
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL + LIFT_PER_PIN);
     backAway(8);                         // straight back, far enough off the goal to turn on the spot
     stopAndHold();
-    turnToFace({-47.6, 0.6});            // a point on the next wall stack's run-in line, 10 in before its line-up point
+    turnToFace({-47.6, 0.6});            // where the run at the next wall stack starts
     followPathThrough({{-47.6, 0.6}}, FORWARDS, STOP_AT_END);
     stopAndHold();
-    turnToAngle(onField(330), slowedLimit(900), true, cappedVolts(12));  // faces down the run-in: 20 in of straight line to settle on before the swing
+    turnToAngle(onField(330), slowedLimit(900), true, cappedVolts(12));  // faces down the run-in: 20 in of straight line to settle on before the 28-degree straight at the stack
 
     // 3. Wall stack by the black goal.
     grabWallStack(STACK_BY_BLACK_GOAL, LIFT_NEUTRAL_GOAL);
@@ -415,7 +415,7 @@ static void intoTheMidfield() {
 // The end of the skills run, from where the robot has backed off the bottom goal. Every goal starts a skills run
 // empty (game manual <RSC4>), and a Cup only counts on a pin (<SC2>), so the centre goal needs a bare pin first:
 //   8. match load 7, a bare pin, kept in the claw;
-//   9. the bottom toggle, round the south side of the bottom goal;
+//   9. the bottom toggle, tail first round the north side of the bottom goal;
 //  10. that pin into the centre goal;
 //  11. the two yellow Cup+Pins behind the Midfield onto it: three pins on the centre goal.
 // The yellow halves on the centre goal count only if the robot ends in the Midfield (<RSC3>), so each of the
@@ -432,9 +432,9 @@ static void skillsEnding(bool barePinIsNext) {
     }
 
     // 9. It backs in straight from wherever it stopped, square to the wall (backed in at a point 0.7 in to one
-    //    side it arrived 3.5 deg off square), and at the match start's place, 4.86 in from the toggle's middle:
-    //    there two rolls take it to red (3D sim, 60 match runs of 60). Within 2 in of the middle the bar rolled
-    //    on to a third face, back to yellow, 2 runs in 12.
+    //    side it arrived 3.5 deg off square), and 0.4 in nearer the toggle's middle than the match start's place
+    //    (4.86 in), where two rolls take it to red (3D sim, 60 match runs of 60). Within 2 in of the middle
+    //    the bar rolled on to a third face, back to yellow, 2 runs in 12.
     Pt inFront{START_BOTTOM_TOGGLE.x + SKILLS_TOGGLE_NEARER_IN, START_BOTTOM_TOGGLE.y + 11};
     if (holdingPin) {
         // From the loader, still facing it: tail first along the bottom wall, 11.5 in south of the bottom goal.
@@ -691,7 +691,7 @@ const Auton autons[] = {
     {"Blue Right 4", blueRight4},
     {"Blue Right 5", blueRight5},
     {"Blue Right AWP", blueRightSoloAwp},  // the controller's screen shows 13 letters of a name: "Blue Right AW"
-    // The older routes (moves_simple.cpp).
+    // The older routes (moves_simple.cpp), then Skills.
     {"Red Left 3", redLeft3},
     {"Red Right 2", redRight2},
     {"Blue Left 3", blueLeft3},
@@ -742,8 +742,8 @@ void runAuton() {
 // --start is where the simulated robot really is. Give the auton's own
 // setPose(), or the simulator treats the auton's coordinates as relative and
 // the walls won't be where it thinks. The replay is written to sim/out/.
-// RW's list holds 12, and there are 17 autons. It gets the twelve roller-claw
-// ones. To simulate an older route instead, set OLDER_ROUTES:
+// RW's list holds 16, and there are 17 autons. It gets the twelve roller-claw
+// match autons and Skills. To simulate an older route instead, set OLDER_ROUTES:
 //   OLDER_ROUTES=1 sh sim/run-sim.sh "Red Left 3" --start -62.61,-4.86,90
 // Wall stack bench (simulator only, WS_BENCH=1): the robot starts where --start puts it (give the same pose in
 // WS_POSE=x,y,heading), lift down and rollers pulling in, drives WS_IN inches straight ahead at WS_V volts, lifts and

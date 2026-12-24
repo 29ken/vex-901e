@@ -14,8 +14,8 @@ class PID {
   // Set maximum allowed integral.
   void setIntegralMax(double new_integral_max);
 
-  // Set the allowed proportional range, ignore the integal
-  // value if the proportional is out of this range.
+  // Set the integral range: the integral is cleared while
+  // |error| is at or over it.
   void setIntegralRange(double new_integral_range);
   
   // Set error and derivative tolerance.
@@ -70,8 +70,8 @@ class PID {
   // PID Coefficient. 
   double kp, ki, kd;
 
-  // Do not consider integral if the proportional value
-  // is out of this range. 
+  // The integral is cleared while |error| is at or over
+  // this range.
   double integral_range;
 
   // Max integral value allowed.

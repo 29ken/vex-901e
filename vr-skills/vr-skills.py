@@ -54,6 +54,8 @@ class GameElements:
 # to the console. At 58.3 s (brain timer) a background thread sets out_of_time.
 # From then on the driving, pickup, placing and toggle helpers return without
 # doing anything, except drive_to_waypoint and approach_point while parking.
+# grab_pin_at_height has no such check: it still moves the arm and closes the
+# claw (only its approach_point returns).
 # ------------------------------------------------------------------
 
 # Claw and placement

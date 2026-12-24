@@ -4,7 +4,7 @@
 
 // ============================================================================
 // DRIVER CONTROL SETTINGS (DEFAULTS)
-// To change one, define it again in custom/src/robot-config.cpp, e.g. "double driver_curve = 4;"
+// To change one, define it again in custom/src/robot-config.cpp (src/rw-config.cpp on PROS), e.g. "double driver_curve = 4;"
 // ============================================================================
 RW_DEFAULT double driver_curve = 0;     // 0 = linear, higher = finer control at low stick values (2-6 is typical)
 RW_DEFAULT double driver_deadband = 3;  // Stick values below this (percent) count as zero
@@ -30,7 +30,8 @@ double driverCurve(double stick) {
 /*
  * driverTank
  * Tank drive: one stick drives the left side, the other drives the right side.
- * - left_stick, right_stick: Joystick values (-100 to 100), e.g. controller_1.Axis3.position().
+ * - left_stick, right_stick: Joystick values (-100 to 100), e.g. controller_1.Axis3.position()
+ *   (on PROS, controller_1.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y) * 100 / 127, since it reads -127 to 127).
  */
 void driverTank(double left_stick, double right_stick) {
   driveChassis(driverCurve(left_stick) * 0.12, driverCurve(right_stick) * 0.12);
@@ -40,7 +41,7 @@ void driverTank(double left_stick, double right_stick) {
  * driverArcade
  * Arcade drive: one stick axis drives forward/backward, another turns.
  * If forward + turn adds up to more than full power, both sides scale down
- * together so the robot still turns at full speed.
+ * together so the robot keeps the same mix of driving and turning.
  * - throttle_stick: Forward/backward joystick value (-100 to 100).
  * - turn_stick: Turning joystick value (-100 to 100), positive turns right.
  */

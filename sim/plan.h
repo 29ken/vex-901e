@@ -16,7 +16,7 @@
 
 namespace rwsim {
 struct PlanPoint {
-  double t_ms, x, y;  // when the move that reaches here started, and the point (RW's coordinates)
+  double t_ms, x, y;  // when the move that reaches here started (an arc cut short: when cut), and the point (RW's coordinates)
   bool start;         // the first point of the plan
 };
 
@@ -94,7 +94,7 @@ inline void planDrive(double distance) {
 }
 // An arc about a centre `radius` to the robot's right (negative: its left), turning the robot to `heading` the
 // short way (RW's curveCircle(); swing() is one with the radius half the track). `imu_now`: the robot's heading as it
-// starts, for planCancel().
+// starts, for planMoveEnded().
 struct PlanArc {
   size_t from = 0;                    // its first point in the plan
   double cx, cy, rx, ry, turn, start_heading, imu_start;

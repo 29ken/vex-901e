@@ -1,6 +1,6 @@
-// The older stop-turn-drive moves. Only Red Left 3, Red Right 2 and Skills use
-// them: they were written for the piston claw and have not been re-measured for
-// the roller claw. Red Left 4, Red Left 5 and Solo AWP use moves.cpp.
+// The older stop-turn-drive moves. Only Red Left 3 and Red Right 2 use them:
+// they were written for the piston claw and have not been re-measured for the
+// roller claw. Red Left 4, Red Left 5, Solo AWP and Skills use moves.cpp.
 //
 // The robot turns to face where it is going, drives there with RW's moveToPoint
 // (around anything in the way), and stops to grab or let go.
@@ -155,7 +155,7 @@ static void clawTo(Pt t, bool armAutograb, double liftTarget, double liftNear) {
         logStep("lift");
         aimIfNeeded(t, 3);
     }
-    if (armAutograb) autograbArm(true);  // closes as soon as the sensor sees it
+    if (armAutograb) autograbArm(true);  // armed with no position: this closes nothing (simpleGrab() closes the claw)
     // The last stretch goes straight (moveToPoint stops steering 8 in out), so
     // face the target first: coming out of a chained move the robot can be
     // 15-20 degrees off, which put pieces 2.7-3.5 in beside the claw.
@@ -172,7 +172,7 @@ void simpleGrab(Pt piece, double nextLift) {
     liftTo(LIFT_GRAB);
     clawTo(onField(piece), true, LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB);  // the lift has to be down before the claw gets there
     bool seen = autograbWait(80);
-    clawGrab();  // close anyway: a cup's clear half can hide it from the sensor
+    clawGrab();  // the rollers pull in and grip: the armed grab above closes nothing
     pros::delay(CLAW_PULL_IN_MS);
     liftTo(nextLift);  // rises on the way to the goal
     say("Grab %s: %s\n", piece.name, seen ? "sensor saw it" : "closed without the sensor seeing it");

@@ -15,7 +15,7 @@ the pit table. The robot program in the folder above is untouched by it.
 
 ## Build and upload
 
-From this folder, in the PROS terminal:
+From the repo's top folder, in the PROS terminal:
 
 ```
 cd sign
@@ -24,8 +24,8 @@ pros upload        # upload to slot 2 as "901E Sign"
 ```
 
 The Build and Upload buttons of the PROS extension always use the robot
-program, so the sign has to be uploaded from the terminal. The slot, name and
-icon are set in `project.pros` (`upload_options`).
+program, so the sign has to be uploaded from the terminal. The slot and icon
+are set in `project.pros` (`upload_options`), the name in its `project_name`.
 
 The first upload sends about 2.7 MB (the graphics library and the two GIFs).
 After that only the parts that changed are sent.
@@ -33,7 +33,8 @@ After that only the parts that changed are sent.
 ## Changing the animation
 
 `assets/intro.gif` (plays once) and `assets/loop.gif` (repeats) are 480 x 240,
-on a black background, with every frame 50 ms. The loop looks the same at its
+on a black background, with every frame 50 ms, except four of the loop's that
+are held longer (1.45 s, 0.8 s, 0.7 s and 0.7 s). The loop looks the same at its
 start and at its end, and the intro ends on that same picture.
 
 A GIF saved from another tool can't be dropped straight into `assets/`. The
@@ -59,7 +60,7 @@ project.pros          tells PROS this is a program of its own: name, slot 2, ico
 ## If PROS's graphics library is upgraded
 
 The sign calls the brain's graphics library (LVGL 9.2.0, `../firmware/liblvgl.a`)
-directly. The project doesn't carry that library's 495 header files, so the 15
+directly. The project doesn't carry that library's 495 header files, so the 14
 functions the sign uses are declared by hand at the top of `src/main.cpp`,
 copied from the 9.2.0 headers. The compiler can't check that copy against the
 library.
