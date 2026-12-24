@@ -43,11 +43,12 @@ counts both from where they are when it starts.
       the V4 CAD's teeth give 2.)
 - [ ] **Flip a real toggle:** how many half turns of the flaps turn it red, and
       how many turn it blue? `TOGGLE_FLIPS_RED` and `TOGGLE_FLIPS_BLUE` in
-      `src/auton/moves.cpp` (both 1). Time one flip: `FLIP_MS` in
+      `src/auton/moves.cpp` (both 2). Time one flip: `FLIP_MS` in
       `src/sub/toggle.cpp` (500). Watch which way the flaps' tips behind the
-      robot move. The 3D simulator assumes down, which brings our colour up in
-      one flip; if they move up, the other alliance's colour comes up first and
-      ours takes two flips. Also see that the toggle ends seated on its mounts
+      robot move. The code and the 3D simulator assume up from below, so the
+      other alliance's colour comes up first and ours takes two flips; if one
+      sweep already shows our colour, set both to 1. Also see that the toggle
+      ends seated on its mounts
       (`sim3d/README.md`, "What the runs showed", point 5).
 - [ ] **Lift ends:** the string doesn't start winding the wrong way at the
       bottom. Nothing slows the lift at the top, so don't hold R1 into the stop.
@@ -119,10 +120,12 @@ picker.
       - `LIFT_GRAB`, `LIFT_CARRY`
       - `LIFT_ALLIANCE_GOAL`: claw over an empty red goal
       - `LIFT_NEUTRAL_GOAL`: claw over a black goal with its starting yellow pin
-      - `LIFT_PER_PIECE`: how much higher for each piece already stacked
-      - For the 3D simulator: the claw's height off the tiles at two "Lift"
-        readings far apart. Inches / degrees is `SIM3D_LIFT_IN_PER_DEG`
-        (`sim3d/README.md`; 0.0131 is a guess from the CAD).
+      - `LIFT_PER_PIN`, `LIFT_PER_CUP_PIN`: how much higher for each pin or
+        Cup+Pin already stacked
+      - The claw's height off the tiles at two "Lift" readings far apart.
+        Inches / degrees is `LIFT_INCHES_PER_DEGREE` (0.0272 now, an estimate:
+        every lift height is worked out from it), and `SIM3D_LIFT_IN_PER_DEG`
+        in the 3D simulator (`sim3d/README.md`).
 - [ ] **Does the lift hold?** With a Cup+Pin in the claw, raise it with R1 to the
       black-goal height and let go. If it sinks at all, the autons will drop
       pieces short: `src/sub/lift.cpp` sends `lift.move(0)` once the lift is
