@@ -15,13 +15,13 @@ constexpr double FINAL_VOLTS = 9;
 constexpr double FINAL_AIM_DEG = 3;  // re-aims before the last stretch when further off than this
 constexpr double EARLY_EXIT = 1;     // inches: moveToPoint stops about this far short, so it aims this far past
 constexpr double DRIVE_IPS = 35;     // rough average speed, to guess whether the lift will be up in time. TODO: practice
-// Backs away about this far after scoring: the front corners are 9.42 in from
+// Backs away about this far after scoring: the front corners are 9.25 in from
 // the centre, so 6.5 in back (12.75 in from the goal's centre) they clear the
-// goal by 0.5 in when turning. Between a goal and a wall see backOffToTurn().
+// goal by 0.7 in when turning. Between a goal and a wall see backOffToTurn().
 constexpr double BACK_OFF = 6.5;
 constexpr double BACK_OFF_VOLTS = 7;
 constexpr double GAP_VOLTS = 5;      // backing off between a goal and a wall: slowly
-constexpr double FRONT_CORNER = 9.42, BACK_CORNER = 9.8;  // the frame's corners from the robot's centre (CAD)
+constexpr double FRONT_CORNER = 9.25, BACK_CORNER = 8.52;  // the frame's corners from the robot's centre (V4 CAD; the back is chamfered)
 constexpr double GOAL_FLAT_RADIUS = 2.81;  // a goal's base, centre to its flats (these moves were worked out with this)
 
 // What the robot drives around: all nine goals, the eight wall stacks and the
@@ -93,12 +93,12 @@ static void aimIfNeeded(Pt t, double maxOff) {
 // If the straight line from the robot to `to` (field coordinates) passes too
 // close to anything in KEEPOUTS, gives a point beside it to drive through first.
 // A point to pass beside something is only good if the robot can turn there:
-// its corners reach 9.8 in, so 10.3 in from the walls, and clear of everything else.
+// its front corners reach furthest (FRONT_CORNER), so that and 0.5 in from the walls, and clear of everything else.
 static bool roomToTurn(Pt p, const Keepout* besides) {
-    if (WALL - std::fabs(p.x) < 10.3 || WALL - std::fabs(p.y) < 10.3) return false;
+    if (WALL - std::fabs(p.x) < FRONT_CORNER + 0.5 || WALL - std::fabs(p.y) < FRONT_CORNER + 0.5) return false;
     for (const Keepout& k : KEEPOUTS) {
         double size = k.clear - ROBOT_HALF_WIDTH - 1.5;  // the thing's own radius
-        if (&k != besides && std::hypot(p.x - k.c.x, p.y - k.c.y) < 9.8 + size + 0.5) return false;
+        if (&k != besides && std::hypot(p.x - k.c.x, p.y - k.c.y) < FRONT_CORNER + size + 0.5) return false;
     }
     return true;
 }
@@ -181,8 +181,9 @@ void simpleGrab(Pt piece, double nextLift) {
 // Backs straight away from the goal it just scored on (field coordinates) to
 // where it can turn: front corners clear of that goal, back corners clear of
 // the walls. In the open that's BACK_OFF. Between a goal and the wall there is
-// only ~1 in to spare in all (at 7 V it went 0.9 in too far and its corner hit
-// the wall on the next turn), so there it goes to the middle, slowly, and settles.
+// only about 2.6 in to spare in all, so there it goes to the middle, slowly, and
+// settles. (With a plain rectangle's corners, 9.42 and 9.8 in, it was 1.1 in: at
+// 7 V it went 0.9 in too far and its corner hit the wall on the next turn.)
 static void backOffToTurn(Pt goal) {
     double h = getInertialHeading() * M_PI / 180;
     Pt away{-std::sin(h), -std::cos(h)};
