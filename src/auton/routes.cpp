@@ -421,10 +421,60 @@ static void intoTheMidfield() {
 // The yellow halves on the centre goal count only if the robot ends in the Midfield (<RSC3>), so each of the
 // last steps starts only if the clock leaves time for all of it, and the run ends beside the centre goal.
 // `barePinIsNext`: the next match load is the seventh.
+static void skillsCentreYellows(double height);
+
+// An ending with a fourth piece on the centre goal: 16 pins, 168. OFF: it does not fit the minute. From the
+// loader, holding match load 7:
+//   9. the pin straight to the centre goal, up the field's diagonal between the two red goals;
+//  10. tail first back south, west of the Cup+Pin on the Midfield's edge, onto the bottom toggle's right half;
+//  11. from the toggle, the wall stack by the bottom black goal (Solo AWP's run at it, from the same half: from
+//      the left half the claw took the bare cup beside the stack, or nothing, 2 runs in 6), onto the centre goal;
+//  12. the two yellow Cup+Pins.
+// 3D sim, 2026-12-23, on a clock lengthened to 67 s: it is over 63.5 to 64.3 s after the start, 3.5 to 4.3 s
+// late; all 16 pins placed in 11 runs of 12, 168 scored in 10 (one lost the stack at the wall, one rolled the
+// toggle a face too far: its back was 0.1 in off the wall and 1.7 deg off square as the flaps started). The
+// toggle and the 16th pin cost 8.4 s together here, against 4.2 s for the toggle alone in the ending below; no
+// order of the same pieces came out under 63.5 s, and the drive has nothing left to give (sim3d/README.md).
+// Turned on with the real 60 s clock it scores less than the ending below: both yellow Cup+Pins are left out
+// by their own checks (4.3 to 5.1 s are left, the first needs 5.2), for 14 pins and 148 in 10 runs of 12.
+constexpr bool SKILLS_SIXTEEN = false;
+constexpr double SKILLS_16_PIN_AND_TOGGLE_S = 6.8;  // from the loader: the pin on the centre goal, the toggle flipped
+constexpr double SKILLS_16_STACK_S = 5.0;           // from the toggle: the wall stack on the centre goal
+static void skillsEndingSixteen() {
+    stopAndHold();
+    turnToFace(CENTRE_GOAL);
+    scoreOnGoal(CENTRE_GOAL, LIFT_CENTRE_GOAL);
+
+    Pt atToggle{BOTTOM_TOGGLE_RIGHT_HALF.x - SKILLS_TOGGLE_NEARER_IN, BOTTOM_TOGGLE_RIGHT_HALF.y};
+    Pt inFront{atToggle.x, atToggle.y + 11};
+    Pt last{-10, -37};
+    double leg = std::hypot(inFront.x - last.x, inFront.y - last.y), f = 1 - LINE_UP_OVERRUN_IN / leg;
+    Pt shortOf{last.x + (inFront.x - last.x) * f, last.y + (inFront.y - last.y) * f};
+    backAway(4, {{-11, -22, 0.7}, {last.x, last.y, 0.55}, {shortOf.x, shortOf.y, 0.3}});
+    stopAndHold();
+    turnToAngle(onField(0), slowedLimit(1000), true, cappedVolts(12));
+    waitForLift(LIFT_GRAB, LIFT_CLOSE_ENOUGH_TO_GRAB, 1000);
+    logStep("in front of the bottom toggle");
+    backOntoToggleAndFlip({std::clamp(robotOnRoute().x, inFront.x - 0.6, inFront.x + 0.6), atToggle.y}, 0, LEAVE_WHEN_OVER);
+
+    if (!timeForAnotherPiece(SKILLS_16_STACK_S, "the wall stack for the centre goal")) {
+        intoTheMidfield();
+        return;
+    }
+    grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_CENTRE_GOAL + LIFT_PER_PIN, {{9.5, -56, 0.5}});
+    turnToFace({-10, -38});
+    scoreOnGoal(CENTRE_GOAL, LIFT_CENTRE_GOAL + LIFT_PER_PIN, {{-10, -38, 0.7}, {-11, -22, 0.6}});
+    skillsCentreYellows(LIFT_CENTRE_GOAL + LIFT_PER_PIN + LIFT_PER_CUP_PIN);
+}
+
 static void skillsEnding(bool barePinIsNext) {
     stopAndHold();
     bool holdingPin = barePinIsNext && timeForAnotherPiece(SKILLS_LOAD_7_S + SKILLS_FINISH_S + SKILLS_CENTRE_PIN_S, "match load 7") &&
-                      fetchMatchLoad(LIFT_ALLIANCE_GOAL, {}, true);
+                      fetchMatchLoad(SKILLS_SIXTEEN ? LIFT_CENTRE_GOAL : LIFT_ALLIANCE_GOAL, {}, true);
+    if (SKILLS_SIXTEEN && holdingPin && timeForAnotherPiece(SKILLS_16_PIN_AND_TOGGLE_S, "the centre goal before the toggle")) {
+        skillsEndingSixteen();
+        return;
+    }
     if (!holdingPin) {
         stopAndHold();
         clawRest();
@@ -496,6 +546,12 @@ static void skillsEnding(bool barePinIsNext) {
     //     across its radius and that Cup+Pin starts 21 in out, so the robot has 2 to 3 in a side there. (Round
     //     the west and north sides, until 2026-12-23, was 10 in longer and 0.44 s slower.) The turn to start it
     //     swings the robot's tail away from the Cup+Pin on the south edge, 10 in behind it. TODO: practice.
+    skillsCentreYellows(LIFT_CENTRE_GOAL + LIFT_PER_PIN);
+}
+
+// The two yellow Cup+Pins behind the Midfield onto the centre goal, from where the robot has just let a piece go
+// on it from the south-south-west. `height`: the lift's height for the first of them.
+static void skillsCentreYellows(double height) {
     if (!timeForAnotherPiece(SKILLS_CENTRE_FIRST_S, "a yellow Cup+Pin for the centre goal")) {
         backAway(2);  // the open claw clear of the pin; still inside the Midfield
         return;
@@ -503,11 +559,11 @@ static void skillsEnding(bool barePinIsNext) {
     backAway(8);
     stopAndHold();
     turnToFace({6.5, -12.5});
-    grabLoosePiece(YELLOW_BEHIND_MIDFIELD, LIFT_CENTRE_GOAL + LIFT_PER_PIN,
+    grabLoosePiece(YELLOW_BEHIND_MIDFIELD, height,
                    {{6.5, -12.5, 0.5}, {12.3, -4, 0.45}, {13.8, 5, 0.45}});
     stopAndHold();
     turnToFace(CENTRE_GOAL);
-    scoreOnGoal(CENTRE_GOAL, LIFT_CENTRE_GOAL + LIFT_PER_PIN);
+    scoreOnGoal(CENTRE_GOAL, height);
     if (!timeForAnotherPiece(SKILLS_CENTRE_SECOND_S, "a second yellow Cup+Pin")) {
         backAway(2);
         return;
@@ -521,10 +577,10 @@ static void skillsEnding(bool barePinIsNext) {
     followPathThrough({{31, 31, 0.5}}, FORWARDS, STOP_AT_END);
     stopAndHold();
     turnToFace(YELLOW_BY_FAR_CORNER);
-    grabLoosePiece(YELLOW_BY_FAR_CORNER, LIFT_CENTRE_GOAL + LIFT_PER_PIN + LIFT_PER_CUP_PIN);
+    grabLoosePiece(YELLOW_BY_FAR_CORNER, height + LIFT_PER_CUP_PIN);
     stopAndHold();
     turnToFace(CENTRE_GOAL);
-    scoreOnGoal(CENTRE_GOAL, LIFT_CENTRE_GOAL + LIFT_PER_PIN + LIFT_PER_CUP_PIN);
+    scoreOnGoal(CENTRE_GOAL, height + LIFT_PER_CUP_PIN);
     backAway(2);  // the open claw clear of the piece it left; still inside the Midfield
 }
 
