@@ -154,14 +154,15 @@ void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {
 // round a tight circle, tail first along the wall, until it is `backOutDeg` off square to the wall.
 constexpr double BACK_OUT_TO_TURN = 125;     // room to turn on the spot there, and it is nearly facing the goal already
 constexpr double BACK_OUT_ALONG_WALL = 90;   // parallel to the wall: for backing on along it onto a toggle
-void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}, double backOutDeg = BACK_OUT_TO_TURN);
+bool grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}, double backOutDeg = BACK_OUT_TO_TURN);  // false: the rollers never stalled on a stack
 void backOffRolling(double inches);  // straight back off a goal, still rolling, the lift starting down
 void backOntoWallStackRun(Pt stack);  // from a goal just scored on: straight back onto the line of the run at this wall stack, then faces down it
 // Curves into a goal, stops with the claw over it and lets go.
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
 // Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.
-void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
+void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {}, double pathSpeed = 0);  // pathSpeed: the reverse path's top speed, in/s (0: BACK_AWAY_PATH_SPEED)
 void backUpStraight(double inches);     // a short straight reverse by the wheels, then stopped
+void quickHolds(bool on);  // the short waits at goals, stops and turns, for a route short of time (moves.cpp); startAtToggle() turns them off
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
 constexpr bool LEAVE_EARLY = true;
 constexpr int LEAVE_WHEN_OVER = 2;
