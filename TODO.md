@@ -50,6 +50,11 @@ counts both from where they are when it starts.
       sweep already shows our colour, set both to 1. Also see that the toggle
       ends seated on its mounts
       (`sim3d/README.md`, "What the runs showed", point 5).
+- [ ] **Toggle defense piston:** put the three-wire port its solenoid's cable is
+      in (A to H on the brain) in `DEFENSE_PISTON_PORT` (`include/config.hpp`;
+      'A' is only a placeholder). With air in the tank, press B: the frame folds
+      out. B again: it folds back in. If it is out as soon as the program
+      starts, swap the two tubes on the piston.
 - [ ] **Lift ends:** the string doesn't start winding the wrong way at the
       bottom. Nothing slows the lift at the top, so don't hold R1 into the stop.
 - [ ] **Open the claw with the lift down.** In the CAD the lowest wheels would
