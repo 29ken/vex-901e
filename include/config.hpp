@@ -37,6 +37,10 @@ inline constexpr std::int8_t RATCHET_MOTOR = 10;
 // cartridge here makes every flip stop in the wrong place. TODO: check
 inline constexpr int RATCHET_MOTOR_RPM = 200;
 
+// The toggle defense's piston: the brain's three-wire port ('A' to 'H') that
+// its solenoid's cable is plugged into. 'A' is only a placeholder. TODO: check
+inline constexpr char DEFENSE_PISTON_PORT = 'A';
+
 // How far the claw rises for one degree of the lift motors, inches. 901E, 2026-12-23: the real lift reaches its
 // top, about 36 in up (it stacks six high on an alliance goal), in about 1.3 s, and "should be even faster" than
 // the 3D simulator had it. At 0.0272 the simulated lift, a piece in the claw, climbs 25.7 in/s: 36 in in about

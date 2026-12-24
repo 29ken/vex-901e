@@ -29,7 +29,7 @@ PROS calls four functions in `src/main.cpp`:
 |---|---|---|
 | Power-on | `initialize()` | Sets the motor voltage cap, then starts every subsystem: drive, lift, claw, toggle, MCL, brain screen, controller screen. Each subsystem runs its own background task from then on. |
 | Autonomous | `autonomous()` | Turns the driver's automatic claw off and calls `runAuton()`, which runs the auton picked on the brain or controller. |
-| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, R1/R2 and Down to the lift, L1 to the claw, L2 to the toggle flaps. |
+| Driver control | `opcontrol()` | Loops every 10 ms: sticks to the drive, R1/R2 and Down to the lift, L1 to the claw, L2 to the toggle flaps, B to the toggle defense's piston. |
 | Disabled | `disabled()`, `competition_initialize()` | Empty. |
 
 Background tasks, all started from `initialize()`:
@@ -56,6 +56,7 @@ Background tasks, all started from `initialize()`:
 | L1 (held) | Claw intake: the claw motor spins clockwise. When it grips a piece it drops to a light grip and the lift comes up a little. |
 | L1 (click) | The other way: opens the claw, then holds it open lightly |
 | L2 (held) | The toggle flaps spin for as long as it is held |
+| B (press) | The toggle defense's piston goes the other way: out, and on the next press back in |
 
 **Controller, menu**
 
@@ -166,7 +167,7 @@ sh sim3d/run-sim3d.sh "Red Left 4" --start -62.61,-4.86,90
 | What | File |
 |---|---|
 | Drive motor, IMU and distance sensor ports; wheel size; PID gains; feedforward; where each distance sensor sits on the robot | `src/rw-config.cpp` |
-| Lift, claw, ratchet motor ports; lift heights; driving feel; the test voltage cap (`TEST_VOLTAGE_MV`, **set to 0 before a match**) | `include/config.hpp` |
+| Lift, claw, ratchet motor ports; the toggle defense piston's three-wire port (`DEFENSE_PISTON_PORT`); lift heights; driving feel; the test voltage cap (`TEST_VOLTAGE_MV`, **set to 0 before a match**) | `include/config.hpp` |
 | Slower autons for watching a route (`AUTON_SPEED`, **set to 1 before a match**) | `include/config.hpp` |
 | Lift tuning (gain, slowest speed, bottom limit) | `include/lift.hpp` |
 | How far a toggle flip turns the flaps | `flipToggle()` in `src/sub/toggle.cpp` |
