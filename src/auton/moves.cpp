@@ -60,6 +60,9 @@ constexpr int SEAT_SETTLE_MAX_MS = 250;               // still moving after the 
 constexpr double SEAT_GOOD_TO_IN = 1.0;               // how far out the position may be just after a reset from the goal, in. TODO: practice
 
 constexpr double BACK_AWAY_SPEED = 30;         // straight reverse off the goal, in/s; any faster and it runs past the end
+constexpr double BACK_UP_VOLTS = 7;            // backUpStraight(): a short straight reverse
+constexpr double BACK_UP_ROLLS_ON = 0.4;       // ...which runs on this far after the power is cut, in. TODO: practice
+constexpr int BACK_UP_MAX_MS = 600;
 constexpr double BACK_AWAY_PATH_SPEED = 42;    // reverse path after the straight, in/s
 constexpr double BACK_AWAY_PIVOTED_DEG = 6;    // a straight reverse off a goal that turned the robot more than this had a side held
 constexpr double BACK_AWAY_PIVOTED_MORE_IN = 4; // ...and reverses this much further. TODO: practice
@@ -624,6 +627,16 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
     }
     if (!thenThrough.empty()) followPathThrough(thenThrough, BACKWARDS, STOP_AT_END, BACK_AWAY_PATH_SPEED);
     logStep("back away");
+}
+
+// Straight back a few inches by the wheels, and stopped: for a small correction, where driveTo() takes half a
+// second to settle on any distance. It rolls on about BACK_UP_ROLLS_ON after the power is cut.
+void backUpStraight(double inches) {
+    auto wheels = [] { return (getLeftRotationDegree() + getRightRotationDegree()) / 2 / 360.0 * wheel_distance_in; };
+    double from = wheels();
+    driveChassis(-cappedVolts(BACK_UP_VOLTS), -cappedVolts(BACK_UP_VOLTS));
+    for (int waited = 0; waited < BACK_UP_MAX_MS && from - wheels() < inches - BACK_UP_ROLLS_ON; waited += 10) pros::delay(10);
+    stopAndHold();
 }
 
 // The first inches straight back off a goal, still rolling at the end, with the lift starting down once the claw

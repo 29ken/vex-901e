@@ -302,11 +302,13 @@ void redRight2() {
 // out from it is in sim3d/README.md). Theirs: left toggle, preload and five Cup+Pins on the left red goal (six
 // high), then a bare pin and four Cup+Pins from the loader on the bottom red goal, and into the Midfield: 118.
 // Ours keeps their plan and changes four things, for this robot:
-//   - The left goal stops at five high and the bottom goal goes six high, with its own wall stack on top (the
-//     robot's lift reaches a sixth piece: 901E, 2026-12-23). A sixth for the left goal has to come from a wall
-//     stack 51 in from it, about 5 s there and back, and the run has 2 to 3 s to spare: it is not in the route.
-//   - The wall stack comes second, while the goal is still low (Red Left 5's start, which the match routes have
-//     proven); then the yellow Cup+Pin by the Midfield, the nearest, and the one by the corner after it.
+//   - Both red goals go six high (the robot's lift reaches a sixth piece: 901E, 2026-12-23): the bottom goal
+//     with its own wall stack on top, the left goal with the wall stack by the left black goal, 51 in from it
+//     (4.1 s there and back). The time for that one came from the loader: from the left goal the robot now
+//     reverses straight down to the loader's line and turns once (fetchMatchLoadTailFirst()).
+//   - The wall stacks come second and third, while the goal is still low (Red Left 5's start and Solo AWP's
+//     second stack, which the match routes have proven); then the yellow Cup+Pin by the Midfield, the nearest,
+//     and the one by the corner after it.
 //   - It flips the bottom toggle before the end. Theirs stayed neutral, so the yellow halves on the bottom goal
 //     scored nothing: 10 a half left on the table.
 //   - It ends with three pins on the centre goal: the seventh match load as the pin every empty goal needs first
@@ -314,9 +316,10 @@ void redRight2() {
 //     Cup+Pins behind the Midfield.
 //   1. left toggle, preload                    -> left red goal
 //   2. wall stack by the red goal              -> left red goal
+//   2b. wall stack by the left black goal      -> left red goal
 //   3. yellow Cup+Pin by the Midfield          -> left red goal
 //   4. yellow Cup+Pin by the corner            -> left red goal
-//   5. match load 1 (Cup + red/yellow pin)     -> left red goal (five high)
+//   5. match load 1 (Cup + red/yellow pin)     -> left red goal (six high)
 //   6. match load 2 (a bare blue/yellow pin)   -> bottom red goal
 //   7. match loads 3 to 6 (Cup + pin)          -> bottom red goal (five high)
 //   7b. the wall stack by the bottom red goal  -> bottom red goal (six high)
@@ -324,7 +327,7 @@ void redRight2() {
 //   9. bottom toggle (tail first round the north side of the bottom goal)
 //  10. that pin                                -> centre goal
 //  11. the two yellow Cup+Pins behind the Midfield -> centre goal (three high), ending beside it in the Midfield
-// Fourteen pins, 148 points. Each step from 6 on only starts while the clock leaves time for it and for ending
+// Fifteen pins, 158 points. Each step from 6 on only starts while the clock leaves time for it and for ending
 // in the Midfield (SKILLS_*_S below).
 //
 // The score (game manual v2.2 <RSC3>, <SC3>): only the pin halves that show count, 10 a yellow half where it is
@@ -344,6 +347,10 @@ void redRight2() {
 // ============================================================================
 constexpr double SKILLS_SECONDS = 60;
 constexpr bool SKILLS_BOTTOM_WALL_STACK = true;  // the bottom red goal six high: its wall stack goes on last
+constexpr bool SKILLS_LEFT_WALL_STACK = true;    // the left red goal six high too: the wall stack by the left black goal, 51 in from it, goes on third (false: five high, 148 at most)
+constexpr double SKILLS_WALL_RUN_NORTH_MIN = 15.4;   // the run at the bottom goal's wall stack starts at least this far north of the stack, in (see 7b)...
+constexpr double SKILLS_WALL_RUN_NORTH_MORE = 0.4;   // ...and a start nearer the wall than that is moved this much past it
+constexpr double SKILLS_TOGGLE_NEARER_IN = 0.4;      // the bottom toggle is backed onto this much nearer its middle than at a match start (see 9)
 constexpr double SKILLS_WALL_STACK_S = 4.2;      // that wall stack, from the bottom goal and back onto it (3D sim: 3.6 s). TODO: practice
 constexpr Pt SKILLS_AFTER_WALL_STACK{-42.5, -55.5, "clear of the Cup the wall-stack grab knocked over"};
 constexpr double SKILLS_LOAD_S = 6.0;    // one match load, from leaving a goal to having placed it (3D sim: 4.1 to 5.3 s). TODO: practice, with a stopwatch
@@ -351,7 +358,7 @@ constexpr double SKILLS_FINISH_S = 6.5;  // the bottom toggle and the drive into
 constexpr double SKILLS_LOAD_7_S = 3.5;          // match load 7, from leaving the bottom goal to holding it (3D sim: 2.8 s). TODO: practice
 constexpr double SKILLS_CENTRE_PIN_S = 2.6;      // from the bottom toggle: that pin into the centre goal (3D sim: 1.9 s). TODO: practice
 constexpr double SKILLS_CENTRE_FIRST_S = 5.2;    // from the centre goal: the yellow Cup+Pin behind the Midfield, fetched and placed (3D sim: 4.7 s). TODO: practice
-constexpr double SKILLS_CENTRE_SECOND_S = 5.3;   // from the centre goal: the one by the far corner, fetched and placed (3D sim: 4.8 s). TODO: practice
+constexpr double SKILLS_CENTRE_SECOND_S = 4.6;   // from the centre goal: the one by the far corner, fetched and placed (3D sim: 4.5 to 4.63 s). No margin on purpose: late by a tenth, the robot is at the goal with the piece still in the claw, inside the Midfield, and nothing is lost. TODO: practice
 constexpr Pt CENTRE_GOAL{0, 0, "centre goal"};  // in the Midfield; its top is 5.5 in higher than an alliance goal's (field CAD)
 constexpr Pt YELLOW_BEHIND_MIDFIELD{23.55, 23.55, "yellow Cup+Pin behind the Midfield"};
 constexpr Pt YELLOW_BY_FAR_CORNER{47.09, 47.09, "yellow Cup+Pin by the far corner"};
@@ -386,6 +393,18 @@ static bool fetchMatchLoad(double nextLift, std::vector<Waypoint> through = {}, 
     return grabFromLoader(LOADER_PIECE, 270, nextLift);
 }
 
+// From the south side of the left red goal: tail first, straight back down to the loader's line, one turn to the
+// wall there, and in. (By the line-up point, nose first, it was a turn, a drive, a stop, a second turn and the
+// drive in: 0.6 s more, 3D sim.) The reverse ends an inch north of the line: it runs on about that far.
+constexpr bool SKILLS_TAIL_FIRST_TO_LOADER = true;
+static bool fetchMatchLoadTailFirst(double nextLift) {
+    backAway(4, {{LOADER_LINE_UP.x, LOADER_LINE_UP.y + 1.0, 0.5}});
+    stopAndHold();
+    turnToAngle(onField(270), slowedLimit(900), true, cappedVolts(12));
+    logStep("lined up on the loader");
+    return grabFromLoader(LOADER_PIECE, 270, nextLift);
+}
+
 // North from the bottom toggle into the Midfield, to the left of the red/blue Cup+Pin on its edge.
 static void intoTheMidfield() {
     followPathThrough({{-11, -44}, {-11, -15, 0.4}}, FORWARDS, STOP_AT_END);
@@ -405,7 +424,7 @@ static void intoTheMidfield() {
 static void skillsEnding(bool barePinIsNext) {
     stopAndHold();
     bool holdingPin = barePinIsNext && timeForAnotherPiece(SKILLS_LOAD_7_S + SKILLS_FINISH_S + SKILLS_CENTRE_PIN_S, "match load 7") &&
-                      fetchMatchLoad(LIFT_ALLIANCE_GOAL);
+                      fetchMatchLoad(LIFT_ALLIANCE_GOAL, {}, true);
     if (!holdingPin) {
         stopAndHold();
         clawRest();
@@ -416,7 +435,7 @@ static void skillsEnding(bool barePinIsNext) {
     //    side it arrived 3.5 deg off square), and at the match start's place, 4.86 in from the toggle's middle:
     //    there two rolls take it to red (3D sim, 60 match runs of 60). Within 2 in of the middle the bar rolled
     //    on to a third face, back to yellow, 2 runs in 12.
-    Pt inFront{START_BOTTOM_TOGGLE.x, START_BOTTOM_TOGGLE.y + 11};
+    Pt inFront{START_BOTTOM_TOGGLE.x + SKILLS_TOGGLE_NEARER_IN, START_BOTTOM_TOGGLE.y + 11};
     if (holdingPin) {
         // From the loader, still facing it: tail first along the bottom wall, 11.5 in south of the bottom goal.
         // Turned round at the loader instead, its rear corner has 1.1 in to the wall, and 1 run in 12 it struck
@@ -458,7 +477,10 @@ static void skillsEnding(bool barePinIsNext) {
     // Off the wall as soon as the toggle is over: pressed on it through the whole flip, the flaps rolled the
     // toggle a third face, back to yellow, 1 run in 18. The flaps start once it is on the wall: started as it
     // arrives (LEAVE_EARLY), the first flap was past the toggle before the robot was there, 7 runs in 12 (3D sim).
-    backOntoToggleAndFlip({std::clamp(robotOnRoute().x, START_BOTTOM_TOGGLE.x - 0.6, START_BOTTOM_TOGGLE.x + 0.6), START_BOTTOM_TOGGLE.y}, 0, LEAVE_WHEN_OVER);
+    // 0.4 in nearer the toggle's middle than the match start's place: there the robot's side is flush with the
+    // toggle mount, and backed on 0.77 in further out (0.35 it knew of, 0.42 it did not) a flap jammed and the
+    // toggle stayed yellow, 1 run in 24: 60 points (3D sim). The other way there are 2 in to spare.
+    backOntoToggleAndFlip({std::clamp(robotOnRoute().x, inFront.x - 0.6, inFront.x + 0.6), START_BOTTOM_TOGGLE.y}, 0, LEAVE_WHEN_OVER);
 
     // 10. North up the west side of the Cup+Pin on the Midfield's south edge, and at the centre goal from the
     //     south-south-west.
@@ -468,20 +490,21 @@ static void skillsEnding(bool barePinIsNext) {
     }
     scoreOnGoal(CENTRE_GOAL, LIFT_CENTRE_GOAL, {{-11, -44}, {-11, -22, 0.6}});
 
-    // 11. Round the centre goal's west and north sides to the first yellow Cup+Pin, from the south-west; the
-    //     second lies straight on, 33 in further out. Each is scored from the north-east. The way round is an
-    //     arc 12.6 in from the goal's middle: the goal is 3.2 in across its radius and the Cup+Pins on the
-    //     Midfield's edges start 22 in out, so that leaves the robot under 2 in a side at the two narrowest
-    //     points. TODO: practice.
+    // 11. Round the centre goal's east side to the first yellow Cup+Pin, from the south-south-west; the second
+    //     lies 33 in further out. Each is scored from the north-east. The way round passes 12.3 in from the
+    //     goal's middle, between it and the red/blue Cup+Pin on the Midfield's east edge: the goal is 3.2 in
+    //     across its radius and that Cup+Pin starts 21 in out, so the robot has 2 to 3 in a side there. (Round
+    //     the west and north sides, until 2026-12-23, was 10 in longer and 0.44 s slower.) The turn to start it
+    //     swings the robot's tail away from the Cup+Pin on the south edge, 10 in behind it. TODO: practice.
     if (!timeForAnotherPiece(SKILLS_CENTRE_FIRST_S, "a yellow Cup+Pin for the centre goal")) {
         backAway(2);  // the open claw clear of the pin; still inside the Midfield
         return;
     }
     backAway(8);
     stopAndHold();
-    turnToFace({-12.6, -2});
+    turnToFace({6.5, -12.5});
     grabLoosePiece(YELLOW_BEHIND_MIDFIELD, LIFT_CENTRE_GOAL + LIFT_PER_PIN,
-                   {{-12.6, -2, 0.5}, {-8.9, 8.9, 0.45}, {0, 12.6, 0.45}, {10, 14, 0.5}});
+                   {{6.5, -12.5, 0.5}, {12.3, -4, 0.45}, {13.8, 5, 0.45}});
     stopAndHold();
     turnToFace(CENTRE_GOAL);
     scoreOnGoal(CENTRE_GOAL, LIFT_CENTRE_GOAL + LIFT_PER_PIN);
@@ -518,35 +541,52 @@ void skills() {
     grabWallStack(STACK_BY_RED_GOAL, onPin);
     turnToFace(RED_GOAL_LEFT);
     scoreOnGoal(RED_GOAL_LEFT, onPin);
+    int onLeftGoal = 1;  // Cup+Pins on the left red goal's first pin
+
+    // 2b. The wall stack by the left black goal, onto the left red goal too: Solo AWP's run at it, from the same
+    //     place, and then 45 in back south to the red goal.
+    if (SKILLS_LEFT_WALL_STACK) {
+        backAway(6.5);
+        stopAndHold();
+        turnToFace({-50.1, 3.8});
+        grabWallStack(STACK_BY_BLACK_GOAL, onPin + onLeftGoal * LIFT_PER_CUP_PIN, {{-50.1, 3.8}});
+        turnToFace(RED_GOAL_LEFT);
+        scoreOnGoal(RED_GOAL_LEFT, onPin + onLeftGoal * LIFT_PER_CUP_PIN);
+        onLeftGoal++;
+    }
     backAway(8);
     stopAndHold();
     turnToFace({-42, -12});
 
     // 3. Yellow Cup+Pin by the Midfield, the nearest: east past the goal's north side and straight at it, then
     //    west onto the red goal. (It used to go round the goal to the one by the corner first.)
-    grabLoosePiece(YELLOW_BY_MIDFIELD, onPin + LIFT_PER_CUP_PIN, {{-42, -12}});
+    grabLoosePiece(YELLOW_BY_MIDFIELD, onPin + onLeftGoal * LIFT_PER_CUP_PIN, {{-42, -12}});
     stopAndHold();
     turnToFace(RED_GOAL_LEFT);
-    scoreOnGoal(RED_GOAL_LEFT, onPin + LIFT_PER_CUP_PIN);
+    scoreOnGoal(RED_GOAL_LEFT, onPin + onLeftGoal * LIFT_PER_CUP_PIN);
+    onLeftGoal++;
 
     // 4. Yellow Cup+Pin by the corner, in one straight line from 12 in east of the goal (from 8 in the frame
     //    would pass the goal under 2 in off); then north onto the red goal.
     backAway(12);
     stopAndHold();
     turnToFace(YELLOW_BY_CORNER);
-    grabLoosePiece(YELLOW_BY_CORNER, onPin + 2 * LIFT_PER_CUP_PIN);
+    grabLoosePiece(YELLOW_BY_CORNER, onPin + onLeftGoal * LIFT_PER_CUP_PIN);
     stopAndHold();
     turnToFace(RED_GOAL_LEFT);
-    scoreOnGoal(RED_GOAL_LEFT, onPin + 2 * LIFT_PER_CUP_PIN);
-    backAway(8);
+    scoreOnGoal(RED_GOAL_LEFT, onPin + onLeftGoal * LIFT_PER_CUP_PIN);
+    onLeftGoal++;
+    bool atLeftGoal = SKILLS_TAIL_FIRST_TO_LOADER;  // still against the left goal: the next match load is fetched tail first
+    if (!atLeftGoal) backAway(8);
 
-    // 5. Match load 1 onto the left red goal, from the south: five high, the top of the lift. It goes to the
-    //    loader by a point south-east of the line-up, to come in from the east as it does from the bottom goal:
-    //    an overrun then lies along the line to the loader, not toward the wall.
-    if (fetchMatchLoad(onPin + 3 * LIFT_PER_CUP_PIN)) {
+    // 5. Match load 1 onto the left red goal, from the south: six high, the top of the lift. It goes to the
+    //    loader tail first, straight back from the goal (fetchMatchLoadTailFirst()), and so does the next one.
+    if (atLeftGoal ? fetchMatchLoadTailFirst(onPin + onLeftGoal * LIFT_PER_CUP_PIN) : fetchMatchLoad(onPin + onLeftGoal * LIFT_PER_CUP_PIN)) {
         turnToFace(RED_GOAL_LEFT);
-        scoreOnGoal(RED_GOAL_LEFT, onPin + 3 * LIFT_PER_CUP_PIN);
-        backAway(8);
+        scoreOnGoal(RED_GOAL_LEFT, onPin + onLeftGoal * LIFT_PER_CUP_PIN);
+        if (!atLeftGoal) backAway(8);
+    } else {
+        atLeftGoal = false;  // at the loader, which was empty
     }
 
     // 6 and 7. Match loads 2 to 6 onto the bottom red goal: the bare pin first, into the empty goal.
@@ -554,14 +594,18 @@ void skills() {
     int load = 2;
     for (; load <= 6; load++) {
         if (!timeForAnotherPiece(SKILLS_LOAD_S + SKILLS_FINISH_S, "another match load")) break;
+        bool tailFirst = atLeftGoal;
+        atLeftGoal = false;
         double height = onBottomGoal == 0 ? LIFT_ALLIANCE_GOAL : onPin + (onBottomGoal - 1) * LIFT_PER_CUP_PIN;
-        if (!fetchMatchLoad(height, {}, onBottomGoal > 0)) break;  // the loader was empty: nothing more to wait for. (In one drive only from the bottom goal: from the left goal the run-up would be an 80 deg bend)
+        if (!(tailFirst ? fetchMatchLoadTailFirst(height) : fetchMatchLoad(height, {}, onBottomGoal > 0))) break;  // the loader was empty: nothing more to wait for. (In one drive only from the bottom goal: from the left goal the run-up would be an 80 deg bend)
         turnToFace(RED_GOAL_BOTTOM);
         scoreOnGoal(RED_GOAL_BOTTOM, height);
         onBottomGoal++;
         if (SKILLS_BOTTOM_WALL_STACK && onBottomGoal == 5) backAway(4, {{STACK_BY_RED_GOAL_BOTTOM.x - 13.85, STACK_BY_RED_GOAL_BOTTOM.y + 17.1}});  // to where the run at the wall stack starts (7b), short of it: the robot runs on 1 in or so
         else backAway(8);
     }
+
+    if (atLeftGoal) backAway(8);  // no time for a match load: off the left goal before anything else
 
     // 7b. The wall stack 21 in south of this goal on top: the sixth piece of its stack (901E, 2026-12-23: the lift
     //     reaches one higher than five). Red Left 5's run at the wall stack by the left red goal, turned to this
@@ -576,6 +620,19 @@ void skills() {
         timeForAnotherPiece(SKILLS_WALL_STACK_S + SKILLS_LOAD_7_S + SKILLS_FINISH_S + SKILLS_CENTRE_PIN_S, "the bottom goal's wall stack")) {
         stopAndHold();
         turnToAngle(onField(120), slowedLimit(900), true, cappedVolts(12));
+        // The reverse off the goal is straight back along the heading the robot sat at, which varies by some
+        // degrees, so it ends 13.5 to 16.2 in north of the stack (wanted: 15.75), and aiming it 0.7 in further
+        // north changed nothing. Started under 15.0 the run stalled on the bare cup for up to 2 s, 4 runs in 4,
+        // and from 15.0 to 15.4 in 3 runs of 7, one of which then let the stack go 1.3 in off the goal (3D sim,
+        // 48 runs). So from under 15.4 it backs up along the heading it now faces, which takes it north half as
+        // fast as west, to 15.8: no stall in 24 runs.
+        double tooFarSouth = (STACK_BY_RED_GOAL_BOTTOM.y + SKILLS_WALL_RUN_NORTH_MIN) - robotOnRoute().y;
+        if (tooFarSouth > 0) {
+            double back = 2 * (tooFarSouth + SKILLS_WALL_RUN_NORTH_MORE);
+            say("Wall stack: the run would start %.2f in too near the wall; %.1f in back first\n", tooFarSouth, back);
+            backUpStraight(back);
+            logStep("back to the run's start");
+        }
         grabWallStack(STACK_BY_RED_GOAL_BOTTOM, onPin + 4 * LIFT_PER_CUP_PIN);
         turnToFace(RED_GOAL_BOTTOM);
         scoreOnGoal(RED_GOAL_BOTTOM, onPin + 4 * LIFT_PER_CUP_PIN);

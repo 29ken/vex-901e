@@ -161,6 +161,7 @@ void backOntoWallStackRun(Pt stack);  // from a goal just scored on: straight ba
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
 // Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {});
+void backUpStraight(double inches);     // a short straight reverse by the wheels, then stopped
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
 constexpr bool LEAVE_EARLY = true;
 constexpr int LEAVE_WHEN_OVER = 2;
