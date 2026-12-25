@@ -60,6 +60,8 @@ constexpr int SEAT_SETTLE_MAX_MS = 250;               // still moving after the 
 constexpr double SEAT_GOOD_TO_IN = 1.0;               // how far out the position may be just after a reset from the goal, in. TODO: practice
 
 constexpr double BACK_AWAY_SPEED = 30;         // straight reverse off the goal, in/s; any faster and it runs past the end
+constexpr double BACK_AWAY_HIGH_LIFT_IN = 20;     // quickHolds(): with the lift this far up or more as it starts...
+constexpr double BACK_AWAY_HIGH_LIFT_SPEED = 20;  // ...a reverse that ends in a stop is no faster than this, in/s (see backAway())
 constexpr double BACK_UP_VOLTS = 7;            // backUpStraight(): a short straight reverse
 constexpr double BACK_UP_ROLLS_ON = 0.4;       // ...which runs on this far after the power is cut, in. TODO: practice
 constexpr int BACK_UP_MAX_MS = 600;
@@ -133,6 +135,14 @@ constexpr double FIXED_SPREAD_ON_WALL_IN = 0.5;  // how far out the distance fro
 
 constexpr double TURN_STOP_EARLY_DEG = 4;  // turnToFace() is cut off this far before its heading
 constexpr int HOLD_STILL_MS = 100;         // stopAndHold()'s hold
+// quickHolds(): the same waits cut to what the 3D sim showed they need, for a route that is short of time
+// (Skills, 16 pins in the minute). Each was tried alone on 12 runs and kept only if every piece was still let go
+// within 0.6 in of its goal. TODO: practice, one at a time, on the robot.
+constexpr double TURN_STOP_EARLY_QUICK_DEG = 8;  // turnToFace() cut off this early (9 and 10: a run in 48 fell apart; 12: pieces lost, 4 runs in 12)
+constexpr double HOLD_STILL_IN_S = 2;            // stopAndHold() ends once both sides' wheels are under this, in/s (5: the toggle missed)
+constexpr int SCORE_EASE_STOPPED_QUICK_MS = 20;  // stopped against the goal: slower than 2 in/s for this long
+constexpr int SCORE_SET_DOWN_QUICK_MS = 70;      // the set-down
+constexpr int CLAW_LET_GO_QUICK_MS = 60;         // the claw letting go
 constexpr double SLOW_ONLY_NEAR = 10;      // followPathThrough(): a slow point only slows the robot from this far before it, in
 constexpr double CURVE_AIM_PAST_DEG = 40;  // a curve that must not slow down asks RW for a heading this much further on
 
@@ -262,6 +272,7 @@ void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool
     followPath(path, timeLimit, backwards, stopAtEnd, std::min(topSpeed, TOP_SPEED * AUTON_SPEED));
 }
 
+static bool holdOnlyUntilStill = false;  // quickHolds()
 static std::vector<Waypoint> pathInBackground;  // scoreOnGoal()'s path in (runAsync() takes no inputs)
 static double pathInBackgroundSpeed = 0;
 static Pt toggleIntoWall;                                          // backOntoToggleAndFlip()'s last reverse (runAsync() takes no inputs)
@@ -276,7 +287,7 @@ void turnToFace(Pt routePoint) {
     turnHeading = std::atan2(p.x - x_pos, p.y - y_pos) * 180 / M_PI;
     double toTurn = degreesApart(getInertialHeading(), turnHeading);
     runAsync([] { turnToAngle(turnHeading, slowedLimit(900), true, cappedVolts(12)); });
-    waitUntilTurned(toTurn - TURN_STOP_EARLY_DEG);
+    waitUntilTurned(toTurn - (holdOnlyUntilStill ? TURN_STOP_EARLY_QUICK_DEG : TURN_STOP_EARLY_DEG));
     cancelMotion();
     logStep("turned");
 }
@@ -329,12 +340,26 @@ void slowTo(double inPerSec, int maxMs) {
     }
 }
 
+// Turns the short waits on (or off) for the rest of the route: see the QUICK constants. startAtToggle() turns
+// them off, so a route has them only if it asks after starting.
+void quickHolds(bool on) { holdOnlyUntilStill = on; }
+
 // Stops the drive dead and holds still for HOLD_STILL_MS, for use before a turn. Every RW move starts by letting
 // the motors coast, so a robot still rolling when a turn starts carries on about 1 in into the turn.
 void stopAndHold() {
     driveChassis(0, 0);
     stopChassis(pros::MotorBrake::hold);
-    pros::delay(HOLD_STILL_MS);
+    if (!holdOnlyUntilStill) {
+        pros::delay(HOLD_STILL_MS);
+        return;
+    }
+    // quickHolds(): only until both sides' wheels are under HOLD_STILL_IN_S (each look takes 20 ms)
+    for (int waited = 0; waited < HOLD_STILL_MS; waited += 20) {
+        double left = getLeftRotationDegree(), right = getRightRotationDegree();
+        pros::delay(20);
+        double perDeg = wheel_distance_in / 360.0 / 0.02;
+        if (std::fabs(getLeftRotationDegree() - left) * perDeg <= HOLD_STILL_IN_S && std::fabs(getRightRotationDegree() - right) * perDeg <= HOLD_STILL_IN_S) break;
+    }
 }
 
 // Starts an auton with the robot's back against the wall at a toggle, holding the preload: sets the robot's pose
@@ -354,6 +379,7 @@ void startAtToggle(Pt robotCentre, double heading, double firstLift) {
     stepStartedMs = pros::millis();
     autonStartedMs = stepStartedMs;
     periodSeconds = AUTON_SECONDS;  // (skills() makes it a minute with runFor())
+    holdOnlyUntilStill = false;     // (skills() turns it on with quickHolds())
     clawGrab();
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
     flipToggleToOurColour(LEAVE_EARLY);  // off the wall once the toggle is over; the lift waits for the flaps to park (lift.cpp)
@@ -519,7 +545,7 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
                     }
                 }
                 stopped = waited >= 60 && std::fabs(speed) < 2 ? stopped + 10 : 0;
-                if (stopped >= SCORE_EASE_STOPPED_MS) break;
+                if (stopped >= (holdOnlyUntilStill ? SCORE_EASE_STOPPED_QUICK_MS : SCORE_EASE_STOPPED_MS)) break;
             }
             double shortBy = distanceTo(goalAt) - CLAW_REACH;
             if (shortBy > SCORE_SHOVE_IF_SHORT) {
@@ -559,7 +585,7 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     // 1 run in 6 (3D sim).
     bool veryTall = liftHeight > SCORE_VERY_TALL_LIFT_DEG;
     liftTo(liftHeight - setDown - (veryTall ? SCORE_VERY_TALL_DOWN_MORE_DEG : 0));
-    for (int waited = 0; waited < SCORE_SET_DOWN_MS + (veryTall ? SCORE_VERY_TALL_HOLD_MS : 0); waited += 10) {
+    for (int waited = 0; waited < (holdOnlyUntilStill ? SCORE_SET_DOWN_QUICK_MS : SCORE_SET_DOWN_MS) + (veryTall ? SCORE_VERY_TALL_HOLD_MS : 0); waited += 10) {
         if (distanceTo(goalAt) <= CLAW_REACH + SCORE_REACHED_WITHIN) driveChassis(0, 0);
         pros::delay(10);
     }
@@ -568,7 +594,7 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     Pt claw = pointAhead({x_pos, y_pos}, getInertialHeading(), CLAW_REACH);  // where RW has the claw
     Pt goalOnField = onField(goal);
     double clawMissOnArrival = std::hypot(claw.x - goalOnField.x, claw.y - goalOnField.y);
-    pros::delay(CLAW_LET_GO_MS - SEATED_CHECK_MS);
+    pros::delay((holdOnlyUntilStill ? CLAW_LET_GO_QUICK_MS : CLAW_LET_GO_MS) - SEATED_CHECK_MS);
     double nearEnd = wheelsInches();
     double headingNearEnd = getInertialHeading();
     pros::delay(SEATED_CHECK_MS);
@@ -606,14 +632,21 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
 // are around the goal), bringing the lift down to LIFT_GRAB once it has backed LIFT_DOWN_AFTER_BACKING; then, with
 // `thenThrough`, a reverse path through those points that swings the nose toward what comes next. It stops at
 // the end.
-void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
+void backAway(double inchesStraight, std::vector<Waypoint> thenThrough, double pathSpeed) {
     double heading = getInertialHeading();
+    // quickHolds(), and a stop at the end of the straight: slower when the lift starts high. The straight ends in
+    // locked wheels at about 20 in/s, the lift still 23 in up after a sixth piece, and the robot rocked 5 to 6 deg
+    // on its back wheels just as the turn that follows began: 1 run in 48 it went over (3D sim). At 20 in/s it
+    // rocks 3 deg, for 0.08 s a time.
+    double liftAt = liftPosition();
+    bool liftHigh = holdOnlyUntilStill && thenThrough.empty() && std::isfinite(liftAt) && liftAt - LIFT_GRAB > BACK_AWAY_HIGH_LIFT_IN * LIFT_DEG_PER_IN;
+    double backSpeed = liftHigh ? BACK_AWAY_HIGH_LIFT_SPEED : BACK_AWAY_SPEED;
     Pt clawClear = onField(pointAhead({x_pos, y_pos}, heading, -std::min(LIFT_DOWN_AFTER_BACKING, inchesStraight)));  // lift comes down here (route coordinates)
     Pt straightEnd = onField(pointAhead({x_pos, y_pos}, heading, -inchesStraight));  // end of the straight (route coordinates)
 
-    followPathThrough({{clawClear.x, clawClear.y}}, BACKWARDS, KEEP_ROLLING, BACK_AWAY_SPEED);
+    followPathThrough({{clawClear.x, clawClear.y}}, BACKWARDS, KEEP_ROLLING, backSpeed);
     liftTo(LIFT_GRAB);
-    followPathThrough({{straightEnd.x, straightEnd.y}}, BACKWARDS, thenThrough.empty() ? STOP_AT_END : KEEP_ROLLING, BACK_AWAY_SPEED);
+    followPathThrough({{straightEnd.x, straightEnd.y}}, BACKWARDS, thenThrough.empty() ? STOP_AT_END : KEEP_ROLLING, backSpeed);
     // A straight reverse that turned the robot: one side was held (in the 3D sim, an aligner up on the goal's
     // base, that side's wheels off the tiles and spinning). The wheels then counted inches the robot never
     // went, so it is nearer the goal than RW thinks (3.4 in nearer, in one run, and the turn that followed swept
@@ -624,7 +657,7 @@ void backAway(double inchesStraight, std::vector<Waypoint> thenThrough) {
         Pt further = onField(pointAhead({x_pos, y_pos}, getInertialHeading(), -BACK_AWAY_PIVOTED_MORE_IN));
         followPathThrough({{further.x, further.y}}, BACKWARDS, thenThrough.empty() ? STOP_AT_END : KEEP_ROLLING, BACK_AWAY_SPEED);
     }
-    if (!thenThrough.empty()) followPathThrough(thenThrough, BACKWARDS, STOP_AT_END, BACK_AWAY_PATH_SPEED);
+    if (!thenThrough.empty()) followPathThrough(thenThrough, BACKWARDS, STOP_AT_END, pathSpeed > 0 ? pathSpeed : BACK_AWAY_PATH_SPEED);
     logStep("back away");
 }
 
@@ -809,7 +842,7 @@ static void swingOutFromWall(double routeHeading, double stopEarlyDeg) {
     correct_angle = now + std::remainder(heading - now, 360.0);
 }
 
-void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, double backOutDeg) {
+bool grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, double backOutDeg) {
     Pt comingFrom = through.empty() ? robotOnRoute() : Pt{through.back().x, through.back().y};  // where the robot comes from
     WallRun run = wallRunAt(stack, comingFrom);
     double facingWall = run.facingWall;
@@ -858,7 +891,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
         followPathThrough({{straightFrom.x, straightFrom.y}, {comingFrom.x, comingFrom.y}}, BACKWARDS, STOP_AT_END, WALL_RUN_SPEED);
         logStep("wall stack");
         say("Grab %s: no grip felt; backed out the way it came\n", stack.name);
-        return;
+        return false;
     }
     mclTaken(onField(stack).x, onField(stack).y, WALL_NEIGHBOURS_WITHIN);  // the cups beside it tip over as it comes out
     liftTo(nextLift);
@@ -867,6 +900,7 @@ void grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     swingOutFromWall(backOutHeading, backOutDeg > BACK_OUT_ALONG_WALL ? 0 : WALL_BACK_OUT_STOP_EARLY_DEG);
     logStep("wall stack");
     say("Grab %s: gripped\n", stack.name);
+    return true;
 }
 
 // Backs onto a second toggle from wherever the robot is and flips it to our colour. `robotCentreAtToggle` and
