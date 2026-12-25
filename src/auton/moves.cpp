@@ -32,6 +32,7 @@ constexpr double SCORE_SLOW_TALL_FRACTION = 0.45;     // ...this fraction of TOP
 constexpr double SCORE_EMPTY_CHECK_AT = 8;             // the claw is checked for a piece this far before it is over the goal, in
 constexpr double SCORE_STOPPED_NEAR = 2.5;            // the drive in may end early within this of its end, in...
 constexpr double SCORE_STOPPED_IN = 0.02;             // ...once the wheels turn less than this in 10 ms (2 in/s)...
+constexpr int SCORE_BUZZER_OPEN_MS = 60;              // raceTheBuzzer(): the claw is opened this long before the buzzer at the latest, set down or not (3D sim: a piece leaves the claw 40 ms after it is told to open)
 constexpr int SCORE_STOPPED_MS = 80;                  // ...for this long: the goal has stopped the robot
 constexpr double SCORE_EASE_FROM = 3;                 // the last inches before the goal are driven by speed, not by the path, from here, in
 constexpr double SCORE_EASE_IN_S = 14;                // ...braking to this speed and holding it until the goal stops the robot, in/s. TODO: practice
@@ -81,6 +82,9 @@ constexpr double WALL_PUSH_VOLTS = 2.5;             // light push on toward the 
 constexpr int WALL_PUSH_MS = 150;                   // ...for this long at most
 constexpr int WALL_GRIP_WAIT_MS = 500;              // waits this long at most for the rollers to stall on the stack
 constexpr int WALL_GRIP_STEADY_MS = 80;             // ...stalled this long in a row counts (40 lifted a cup still 0.5 in short of its seat: it hung 3.3 in low)
+constexpr double WALL_STOPPED_NEAR = 2.5;          // raceTheBuzzer(): the drive in may end early within this of its end, in...
+constexpr double WALL_STOPPED_IN = 0.04;           // ...once the wheels turn less than this in 10 ms (4 in/s)...
+constexpr int WALL_STOPPED_MS = 30;                // ...for this long: the stack and the wall have stopped the robot
 constexpr int WALL_RUN_MAX_MS = 3000;              // the longest drive in at a wall stack: the rollers pull at full power all through it
 constexpr int WALL_PULL_MS = 800;                   // rollers at full power this long from the push on, stalled or not (TODO: practice)
 // A match load at a loader (skills). TODO: practice, all of these: no real loader has been driven at
@@ -273,6 +277,7 @@ void followPathThrough(const std::vector<Waypoint>& points, bool backwards, bool
 }
 
 static bool holdOnlyUntilStill = false;  // quickHolds()
+static bool racingTheBuzzer = false;     // raceTheBuzzer()
 static std::vector<Waypoint> pathInBackground;  // scoreOnGoal()'s path in (runAsync() takes no inputs)
 static double pathInBackgroundSpeed = 0;
 static Pt toggleIntoWall;                                          // backOntoToggleAndFlip()'s last reverse (runAsync() takes no inputs)
@@ -343,6 +348,7 @@ void slowTo(double inPerSec, int maxMs) {
 // Turns the short waits on (or off) for the rest of the route: see the QUICK constants. startAtToggle() turns
 // them off, so a route has them only if it asks after starting.
 void quickHolds(bool on) { holdOnlyUntilStill = on; }
+void raceTheBuzzer(bool on) { racingTheBuzzer = on; }
 
 // Stops the drive dead and holds still for HOLD_STILL_MS, for use before a turn. Every RW move starts by letting
 // the motors coast, so a robot still rolling when a turn starts carries on about 1 in into the turn.
@@ -380,6 +386,7 @@ void startAtToggle(Pt robotCentre, double heading, double firstLift) {
     autonStartedMs = stepStartedMs;
     periodSeconds = AUTON_SECONDS;  // (skills() makes it a minute with runFor())
     holdOnlyUntilStill = false;     // (skills() turns it on with quickHolds())
+    racingTheBuzzer = false;        // (Solo AWP turns it on with raceTheBuzzer())
     clawGrab();
     driveChassis(-TOGGLE_PRESS_VOLTS, -TOGGLE_PRESS_VOLTS);
     flipToggleToOurColour(LEAVE_EARLY);  // off the wall once the toggle is over; the lift waits for the flaps to park (lift.cpp)
@@ -585,8 +592,15 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through) {
     // 1 run in 6 (3D sim).
     bool veryTall = liftHeight > SCORE_VERY_TALL_LIFT_DEG;
     liftTo(liftHeight - setDown - (veryTall ? SCORE_VERY_TALL_DOWN_MORE_DEG : 0));
-    for (int waited = 0; waited < (holdOnlyUntilStill ? SCORE_SET_DOWN_QUICK_MS : SCORE_SET_DOWN_MS) + (veryTall ? SCORE_VERY_TALL_HOLD_MS : 0); waited += 10) {
+    int setDownMs = (holdOnlyUntilStill ? SCORE_SET_DOWN_QUICK_MS : SCORE_SET_DOWN_MS) + (veryTall ? SCORE_VERY_TALL_HOLD_MS : 0);
+    for (int waited = 0; waited < setDownMs; waited += 10) {
         if (distanceTo(goalAt) <= CLAW_REACH + SCORE_REACHED_WITHIN) driveChassis(0, 0);
+        // The buzzer: with less time left than the rest of the set-down and the claw's opening take, it opens
+        // now. The piece is over the goal already; held through the buzzer it scores nothing.
+        if (racingTheBuzzer && secondsLeftInAuton() * 1000 < setDownMs - waited + SCORE_BUZZER_OPEN_MS) {
+            say("Score on %s: %.2f s left: let go without the rest of the set-down\n", goal.name, secondsLeftInAuton());
+            break;
+        }
         pros::delay(10);
     }
     driveChassis(0, 0);
@@ -865,7 +879,30 @@ bool grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through, dou
     through.push_back({straightFrom.x, straightFrom.y, WALL_STRAIGHT_FRACTION});
     through.push_back({grabAt.x, grabAt.y, WALL_ARRIVE_FRACTION});
     clawPullIn(WALL_PULL_MS + WALL_RUN_MAX_MS);  // the side cups stall the rollers; keep pulling instead of dropping to a light hold
-    followPathThrough(through, FORWARDS, STOP_AT_END, WALL_RUN_SPEED);
+    if (racingTheBuzzer) {
+        // raceTheBuzzer(): the drive in ends once the stack and the wall have stopped the robot. RW's follower only
+        // ends at the path's end, and a robot an inch to one side of its line never gets there: it sat against
+        // the stack for 0.2 to 0.35 s more (3D sim, Solo AWP's second wall stack, 21 runs in 48).
+        pathInBackground = through;
+        pathInBackgroundSpeed = WALL_RUN_SPEED;
+        Pt grabAtOnField = onField(grabAt);
+        auto wheelsInches = [] { return (getLeftRotationDegree() + getRightRotationDegree()) / 2 / 360.0 * wheel_distance_in; };
+        runAsync([] { followPathThrough(pathInBackground, FORWARDS, STOP_AT_END, pathInBackgroundSpeed); });
+        pros::delay(30);
+        for (int stopped = 0; isMotionRunning();) {
+            double before = wheelsInches();
+            pros::delay(10);
+            bool atStack = distanceTo(grabAtOnField) < WALL_STOPPED_NEAR;
+            stopped = atStack && std::fabs(wheelsInches() - before) < WALL_STOPPED_IN ? stopped + 10 : 0;
+            if (stopped >= WALL_STOPPED_MS) {
+                cancelMotion();
+                say("Wall stack: stopped against it %.1f in before the path's end\n", distanceTo(grabAtOnField));
+                break;
+            }
+        }
+    } else {
+        followPathThrough(through, FORWARDS, STOP_AT_END, WALL_RUN_SPEED);
+    }
     driveChassis(0, 0);
     logStep("to the wall stack");
     clawPullIn(WALL_PULL_MS);  // from here on: this long more

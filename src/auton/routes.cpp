@@ -36,7 +36,8 @@ namespace auton {
 constexpr double LAST_PIECE_S = 3.1;
 constexpr double AWP_MIDFIELD_PIECE_S = 4.5;          // Solo AWP: the Midfield piece to the bottom black goal (3D sim: 4.2 to 4.7 s)
 constexpr double AWP_TOGGLE_S = 1.6;                  // Solo AWP: from the bottom black goal onto the bottom toggle, flipped (3D sim: 1.3 s)
-constexpr double AWP_LAST_STACK_S = 3.3;              // Solo AWP: from the bottom toggle, the last wall stack placed and the claw clear of it (3D sim: 3.1 to 3.2 s)
+constexpr double AWP_LAST_STACK_S = 2.25;             // Solo AWP: from the bottom toggle to the last wall stack let go on the goal, at the least (3D sim: 2.25 to 2.6 s; the robot is off the wall again after 1.6 to 1.9, so a try that runs out of time costs nothing)
+constexpr double AWP_TOGGLE_OUT_IN = 0.7;             // Solo AWP: the bottom toggle is backed onto this much further from its middle than the start is, in (3D sim: the robot ends 0.6 in either side of its aim, and under 5.0 in from the middle the second flap rolled the toggle on past red to yellow, 5 runs in 19; from 5.0 to 7.7 in, never in over 200)
 constexpr double AWP_OFF_THE_WALL_IN = 5;             // Solo AWP ending at the bottom toggle: this far forward off the wall
 
 void none() {}
@@ -194,8 +195,9 @@ void redLeft5() {
 //   4. yellow Cup+Pin by the Midfield        -> bottom black goal
 //   5. the bottom toggle (11111Y's robot flips it last; here it comes before the
 //      fifth piece, because without it nothing on the bottom black goal counts)
-//   6. wall stack by the bottom black goal   -> bottom black goal, only if the
-//      clock still leaves time for it; otherwise 5 in out from the wall, and stop
+//   6. wall stack by the bottom black goal   -> bottom black goal: the 7th half.
+//      Only if the clock still leaves time for it (AWP_LAST_STACK_S); otherwise
+//      5 in out from the wall, and stop
 //
 // What counts (game manual v2.2, <SC3> and <SC8>): the pin halves that show (not
 // down in a goal, not in a Cup's gray half), ours if red, or yellow with that
@@ -209,14 +211,17 @@ void redLeft5() {
 // The partner only has to end off the wall, and keep out of the right half of the
 // bottom quadrant from about 9 s on.
 //
-// In the 3D simulator (2026-12-23, 12 runs each of Red Solo, Red Right, Blue Solo and Blue Right AWP): steps 1 to
-// 5 in every run, done 13.1 to 13.7 s into the 15: the ordinary event's win point (6 halves on 3 goals, both
-// toggles, off the wall). Step 6 is left out by the clock in every run: after the toggle it needs 3.3 s and about
-// 1.5 are left, so the Signature count (7 halves) is out of this robot's reach alone. The whole plan takes about
-// 16 s at its speeds; what holds it is the lift, 1.3 s from a wall stack's grip to the height of a third piece.
+// In the 3D simulator (2026-12-25, 48 runs each of Red Solo, Red Right, Blue Solo and Blue Right AWP, the real
+// 15 s clock): all six steps, the last piece let go before the buzzer, in 183 runs of 192 (47, 45, 45 and 46 of
+// 48): 7 halves on 3 goals, the Signature event's count. In the other 9 the win point stands at 6 halves on 3
+// goals: 6 are still holding the last piece over the goal at the buzzer, 3 leave step 6 out by the clock.
+// Both toggles and off the wall in all 192. The last piece is let go 14.63 to 14.98 s in (14.8 on average), so
+// the margin is tenths: see the README ("Solo AWP's 7th half") for where the time came from.
 // ============================================================================
 void redSoloAwp() {
     startAtToggle(START_LEFT_TOGGLE, 90, LIFT_ALLIANCE_GOAL);
+    quickHolds(true);  // the short waits, as Skills: about 0.5 s over the route, and what lets step 6 in
+    raceTheBuzzer(true);
 
     // 1. Preload onto the red goal.
     scoreOnGoal(RED_GOAL_LEFT, LIFT_ALLIANCE_GOAL, {{-55.8, -9}});
@@ -253,7 +258,7 @@ void redSoloAwp() {
     // 5. Straight from the goal back onto the bottom toggle, on one reverse arc, and flip it. That is the
     //    ordinary event's win point: 6 halves on 3 goals. The robot leaves as soon as the toggle is over.
     backOffRolling(2.5);
-    const Pt lastToggle = BOTTOM_TOGGLE_RIGHT_HALF;
+    const Pt lastToggle = {BOTTOM_TOGGLE_RIGHT_HALF.x + AWP_TOGGLE_OUT_IN, BOTTOM_TOGGLE_RIGHT_HALF.y};
     backOntoToggleAndFlip(lastToggle, 0, LEAVE_EARLY);
     if (!timeForAnotherPiece(AWP_LAST_STACK_S, "the last wall stack")) {
         followPathThrough({{lastToggle.x, lastToggle.y + AWP_OFF_THE_WALL_IN}}, FORWARDS, STOP_AT_END, 30);  // a toggle a robot touches doesn't count, and no robot may end on the wall
@@ -262,8 +267,11 @@ void redSoloAwp() {
     }
 
     // 6. Off the wall and round to the wall stack by the bottom black goal, onto the same goal: the 7th half.
+    //    No turn to face the goal after the back-out, as steps 2 and 3 have: the drive in steers there by itself,
+    //    0.1 s sooner, and it places this piece better (3D sim, 96 runs each way: 92 placed and 0 off the goal
+    //    without the turn, 84 and 5 with it). Left out at steps 2 and 3 as well, one of their pieces missed its
+    //    goal, 1 run in 96.
     grabWallStack(STACK_BY_BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_CUP_PIN, {{9.5, -56, 0.5}});
-    turnToFace(BLACK_GOAL_BOTTOM);
     scoreOnGoal(BLACK_GOAL_BOTTOM, LIFT_NEUTRAL_GOAL + LIFT_PER_CUP_PIN);
     backAway(2);  // the open claw clear of the piece it left
 }

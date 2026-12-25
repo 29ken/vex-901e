@@ -164,6 +164,7 @@ void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {})
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {}, double pathSpeed = 0);  // pathSpeed: the reverse path's top speed, in/s (0: BACK_AWAY_PATH_SPEED)
 void backUpStraight(double inches);     // a short straight reverse by the wheels, then stopped
 void quickHolds(bool on);  // the short waits at goals, stops and turns, for a route short of time (moves.cpp); startAtToggle() turns them off
+void raceTheBuzzer(bool on);  // for a route whose last piece goes on in the last tenths: a drive in at a wall stack ends once the robot has stopped against it, and a piece over a goal is let go before the buzzer, set down or not. Off again at every startAtToggle()
 // Backs onto a second toggle, square to the wall, and flips it. Works from wherever the robot is.
 constexpr bool LEAVE_EARLY = true;
 constexpr int LEAVE_WHEN_OVER = 2;
