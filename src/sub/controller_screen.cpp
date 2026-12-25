@@ -18,7 +18,7 @@ static constexpr std::uint32_t SPLASH_MS = 1200;
 static constexpr std::uint32_t MENU_TIMEOUT_MS = 5000;
 
 // The only buttons the menu touches. Everything else is free for mechanisms.
-// The driver loop uses none of these (the claw is on B).
+// The driver loop uses none of these (the claw is on L1, the defense piston on B).
 static constexpr auto BTN_MENU  = pros::E_CONTROLLER_DIGITAL_X;
 static constexpr auto BTN_NEXT  = pros::E_CONTROLLER_DIGITAL_UP;
 static constexpr auto BTN_PLUS  = pros::E_CONTROLLER_DIGITAL_A;
@@ -277,10 +277,9 @@ static void handleButtons(Phase phase, std::uint32_t now) {
         if (!menuOpen) cancelTune();
     }
 
-    // A press shows up as new only once, to whichever task asks first, and the
-    // driver loop asks about A every 10 ms for the claw. So only ask about
-    // these when the menu will use them: while it's open (the driver loop
-    // leaves A alone then), or before a match (the driver loop isn't running).
+    // A press shows up as new only once, to whichever task asks first. The
+    // driver loop reads none of these buttons; only ask about them when the
+    // menu will use them: while it's open, or before a match.
     bool listen = menuOpen || phase == Phase::PreMatch;
     bool next  = listen && controller_1.get_digital_new_press(BTN_NEXT);
     bool plus  = listen && controller_1.get_digital_new_press(BTN_PLUS);

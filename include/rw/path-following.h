@@ -2,7 +2,7 @@
 #include "path.h"
 #include "motor-control.h"
 
-// Settings (defaults in path-following.cpp, override in custom/src/robot-config.cpp)
+// Settings (defaults in path-following.cpp, override in custom/src/robot-config.cpp, or src/rw-config.cpp on PROS)
 extern double drive_kS, drive_kV, drive_kA, drive_motor_rpm, drive_velocity_kP;
 extern double profile_max_speed, profile_max_accel, profile_turn_speed, profile_turn_accel;
 extern double path_lookahead, path_max_lateral_accel;

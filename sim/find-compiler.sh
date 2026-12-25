@@ -1,5 +1,5 @@
-# Finds a C++ compiler for this computer. Used by sim/run-sim.sh, sim/fit-profile.sh and
-# tests/run-tests.sh after they move to the project folder. Sets CXX and CXXFLAGS.
+# Finds a C++ compiler for this computer. Used by sim/run-sim.sh and sim/fit-profile.sh
+# after they move to the project folder. Sets CXX and CXXFLAGS.
 CXX="${CXX:-c++}"
 if ! command -v "$CXX" >/dev/null 2>&1; then
   echo "No C++ compiler found (looked for \"$CXX\"). Install one, then run this again:"

@@ -91,10 +91,10 @@ constexpr int RELOCATE_AFTER = 3;
 // RELOCATE_SIGMAS times it, but never less than RELOCATE_MIN_IN or more than
 // RELOCATE_MAX_IN. (Before 2026-12-23 that was a fixed 6 in, so once the
 // position was out by more than 6 in no wall could bring it back.)
-constexpr double DRIFT_PER_IN = 0.05;     // TODO: practice. The 3D simulator's runs drift 2-3 in in 40-60 in
+constexpr double DRIFT_PER_IN = 0.05;     // particle filter only. TODO: practice. The 3D simulator's runs drift 2-3 in in 40-60 in
 constexpr double RELOCATE_SIGMAS = 3;
 constexpr double RELOCATE_MIN_IN = 6, RELOCATE_MAX_IN = 30;
-constexpr double FIXED_SPREAD_IN = 1.0;   // how far out the position may be just after a wall has set it
+constexpr double FIXED_SPREAD_IN = 1.0;   // particle filter only: how far out the position may be just after a wall has set it
 // Slip: RW's odometry takes the distance from the drive encoders and the turn
 // from the IMU. When the encoders say the robot turned more (or less) than the
 // IMU did, a side's wheels have slipped or spun: on the tiles, or lifted off them
@@ -160,7 +160,7 @@ struct Particle {
 };
 Particle cloud[PARTICLES];
 std::atomic<bool> enabled{false};
-// How far out the position may be along x and along y (above); read by scoreOnGoal() through mclUncertainty()
+// How far out the position may be along x and along y (above); what mclUncertainty() returns
 std::atomic<double> spreadX{START_SPREAD_IN}, spreadY{START_SPREAD_IN};
 std::atomic<double> headingFix{0};       // the guesses' heading correction, weighted: degrees to add to the IMU's
 double headingSpread = HEADING_START_DEG;  // how far out the heading may be, degrees
@@ -237,8 +237,9 @@ void tellSim(const DistanceSensor&, int) {}
 #endif
 
 // Looks along one sensor's beam from where the robot thinks it was when the
-// reading was taken. False if the reading can't be used: the beam isn't near
-// square to a wall, or something could be in its way before the wall.
+// reading was taken. False if the reading can't be used: the beam is more than
+// MAX_INCIDENCE_DEG off square to the wall, or the reading looks like it came
+// off something in its way before the wall.
 bool plan(const DistanceSensor& m, double x, double y, double heading, double reading, Beam& b) {
     double imuHeading = heading;
     heading += headingFix;
@@ -527,7 +528,7 @@ void step() {
 //    things equally changes nothing.
 //  - A matched reading moves the position along the line it measures (toward a wall's axis, or toward the thing),
 //    by as much as its noise against the position's own uncertainty says: a lot when the robot has just skidded,
-//    little when it was sure already. The move is paid out MAX_STEP_IN at a time, so a drive never sees a jump.
+//    little when it was sure already. The move is paid out MAX_STEP_EKF at a time, so a drive never sees a jump.
 //  - A thing the beams keep going through where it should stand has been taken or knocked away: it is dropped.
 //  - A wall that says the position is out by more than its uncertainty allows, RELOCATE_AFTER readings running,
 //    is believed, as the particle filter does it.
@@ -909,7 +910,7 @@ void stepEkf() {
     spreadX = std::sqrt(P[0][0]);
     spreadY = std::sqrt(P[1][1]);
     headingFix = headingCorrection * 180 / M_PI;
-    // Pay out what is owed, MAX_STEP_IN at a time
+    // Pay out what is owed, MAX_STEP_EKF at a time
     double payX = std::clamp(owedX, -MAX_STEP_EKF, MAX_STEP_EKF), payY = std::clamp(owedY, -MAX_STEP_EKF, MAX_STEP_EKF);
     movePosition(true, payX);
     movePosition(false, payY);

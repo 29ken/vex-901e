@@ -22,7 +22,7 @@
 vex::competition Competition;
 #endif
 
-// Auton selector internals (src/auton-selector.cpp)
+// Auton selector internals (sim/rw/auton-selector.cpp)
 extern const char* auton_names[];
 extern int auton_count;
 extern int selected_auton;
@@ -143,7 +143,7 @@ int main(int argc, char** argv) {
   Options opt = parse(argc, argv);
   rwsim::adoptMainThread();
 
-  // The simulated robot comes from custom/src/robot-config.cpp
+  // The simulated robot comes from src/rw-config.cpp
   rwsim::RobotSetup robot;
   robot.left_ports = left_chassis.simPorts();
   robot.right_ports = right_chassis.simPorts();
@@ -188,10 +188,11 @@ int main(int argc, char** argv) {
   belief.mcl_y = &mcl_y;
   rwsim::setup(robot, opt.world, belief);
 
-  // Pre-autonomous: runPreAutonomous() calibrates the IMU and starts odometry and the selector
+  // Pre-autonomous: initialize() calibrates the IMU and starts odometry (initDrive()) and fills RW's auton list
+  // (registerSimAutons())
   startRobot();
 
-  // A holonomic drive or H-drive, if runPreAutonomous() set one up
+  // A holonomic drive or H-drive, if initialize() set one up
   std::string drive_type = "tank drive";
   double strafe_ratio = (strafe_distance_in > 0 ? strafe_distance_in : wheel_distance_in) / wheel_distance_in;
   if (holonomicMotor(0)) {
@@ -206,7 +207,7 @@ int main(int argc, char** argv) {
   }
 
 #ifdef RW_SIM_PROS
-  // --ports: what the code says about the robot, for sim3d/tools/wire.py
+  // --ports: what the code says about the robot, for sim3d/tools/wire.py (in the 3D simulator's repo)
   if (opt.ports) {
     std::printf("PORTS {\"motors\":[");
     bool first = true;

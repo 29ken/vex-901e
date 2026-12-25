@@ -65,7 +65,7 @@ double vertical_tracker_diameter = 2.125;
 
 // Distance Reset setup
 // If you are not using all four distance sensors, just set the unused ones to 0
-// If you are not using distance resets these values will be ignored
+// Our MCL (src/sub/mcl.cpp) uses the left, right and back offsets below
 // Add your sensor offsets here (where the sensor's face is, relative to the robot's center)
 // If a sensor is dead-center but 6.5" forward relative to the robot's center:
 // double front_sensor_offsetX = 0.0;
@@ -119,7 +119,7 @@ double chase_power = 2;
 // ============================================================================
 
 // Multiplies the IMU heading. Many V5 IMUs read a little off over full turns (e.g. 357 for 360).
-// Find yours with measureImuScale(), 1.0 = no correction
+// Find yours with Cal turn in the controller's menu (it prints the number), 1.0 = no correction
 double imu_scale = 1.0005;
 
 // End a motion early once the robot has been stuck (not moving or turning) for this long, in msec.
@@ -140,14 +140,14 @@ double distance_reset_corner_margin = 18;
 // MCL (startMcl(), which nothing calls yet): particle count (more = smoother but slower, up to 1000),
 // longest distance reading it trusts (inches), and how far behind the distance sensor readings are (msec).
 // If the position lags while driving toward or away from a wall, adjust the delay.
-// The selector screen shows how long each MCL update takes; lower the particle count if it's more than a few msec
+// (RW's selector screen would show how long each MCL update takes; this project runs neither it nor startMcl().)
 int mcl_particles = 200;
 double mcl_max_range = 60;
 double distance_sensor_delay_msec = 40;
 
-// Multiplies every distance sensor reading (resets and MCL). V5 distance sensors often read 1-3% long.
-// To measure yours: put the robot a tape-measured distance from a wall (2-4 ft), then use
-// (measured distance) / (what the sensor reads). 1.0 = no correction
+// Leave at 1.0. Our MCL (src/sub/mcl.cpp) multiplies every distance reading by this and by that sensor's own
+// scale (SCALE_RIGHT / SCALE_BACK / SCALE_LEFT in include/mcl.hpp, found on the brain's Distance page), so a
+// correction here too would be counted twice. RW's own resets and MCL would use it as well; nothing calls them.
 double distance_sensor_scale = 1.0;
 
 // Motion profiles and path following (driveProfiled, turnProfiled, followPath, followPathRamsete).

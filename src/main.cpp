@@ -10,6 +10,8 @@
 #include "mcl.hpp"
 #include "toggle.hpp"
 
+static pros::adi::Pneumatics defensePiston(DEFENSE_PISTON_PORT, false);  // the toggle defense's piston; false: its solenoid is off when the program starts
+
 // Caps every motor at TEST_VOLTAGE_MV (config.hpp). At 0 it sets the full
 // 12 V back, in case the motors kept a cap from an earlier test run.
 static void limitMotorVoltage() {
@@ -71,7 +73,7 @@ void opcontrol() {
         } else {
             liftManual(0);
         }
-        // Down arrow: the lift goes back to 0 by itself. R1 or R2 takes over again.
+        // Down arrow: the lift goes back down by itself, as far as LIFT_BOTTOM. R1 or R2 takes over again.
         if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN)) {
             liftHome();
         }
@@ -96,6 +98,13 @@ void opcontrol() {
         // 4. Toggle (include/toggle.hpp). L2: the flaps spin for as long as it is held.
         bool spin = master.get_digital(pros::E_CONTROLLER_DIGITAL_L2);
         spinFlaps(spin ? 127 : 0);
+
+        // 5. Toggle defense. B: its piston goes the other way on every press
+        //    (out, then back in). The piston is double acting, so the solenoid
+        //    pushes it both ways: on sends the air to one side, off to the other.
+        if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)) {
+            defensePiston.toggle();
+        }
 
         pros::delay(10);  // inside da loop
     }

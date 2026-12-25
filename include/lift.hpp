@@ -19,13 +19,13 @@ void liftManual(int power);
 // Moves the lift to a point and returns straight away, so the robot can drive
 // while the lift moves.
 void liftTo(double position);
-// Brings the lift back down to 0.
+// Brings the lift back down, as far as LIFT_BOTTOM.
 void liftHome();
 // Where the lift is now, from the motor encoders. NAN if neither motor answers.
 double liftPosition();
 
 // Tuning.
-// liftTo(): power per degree left to go, so full power until 127 / LIFT_KP = 64
+// liftTo(): power per degree left to go, so full power until 127 / LIFT_KP = about 40
 // degrees from the point. If it overshoots or bounces with a piece in the
 // claw, lower this toward 0.5. TODO: practice
 inline constexpr double LIFT_KP = 3.2;  // (full power until 40 degrees from the point: 1.08 in at 0.0272 in a degree. It is in degrees, so a different LIFT_INCHES_PER_DEGREE changes how the lift stops: tune it again then)

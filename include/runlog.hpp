@@ -5,7 +5,8 @@
 //
 // One file per run, /usd/run_NNN.csv (NNN counts up; the last number used is
 // kept in /usd/run_count.txt). It only records: with no card in the brain, or
-// in the simulator, nothing is written and the robot drives exactly the same.
+// in the simulator unless RUN_LOG_DIR names a folder, nothing is written and
+// the robot drives exactly the same.
 //
 // Lines in the file:
 //   # ...                      header: the auton's name, battery, when it started
@@ -16,7 +17,7 @@
 //                              (in, -1 = sees nothing)
 //   E,t,text                   every line the code prints to the terminal during
 //                              the run (step times, grabs, "Goal seat",
-//                              "Wall contact", "MCL", ...)
+//                              "Wall stack", "MCL", ...)
 //
 // Put a FAT32 microSD card in the brain before turning it on, and don't pull it
 // out while a program is running.

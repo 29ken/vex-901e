@@ -42,7 +42,7 @@ void (*async_motion)() = nullptr;
 // ============================================================================
 // NEWER SETTINGS (DEFAULTS)
 // These have defaults here so custom folders from older versions still build.
-// To change one, define it again in custom/src/robot-config.cpp, e.g. "double imu_scale = 1.0035;"
+// To change one, define it again in custom/src/robot-config.cpp (src/rw-config.cpp on PROS), e.g. "double imu_scale = 1.0035;"
 // ============================================================================
 RW_DEFAULT double imu_scale = 1.0;                 // Multiplies the IMU reading, see measureImuScale()
 RW_DEFAULT double stall_exit_msec = 0;             // End a motion after the robot is stuck this long (0 = off)
@@ -68,7 +68,7 @@ void driveChassis(double left_power, double right_power) {
   hw::driveVolts(left_power, right_power);
 }
 
-// stopChassis() is in src/vexcode/hardware.cpp (pros/rw/hardware.cpp on PROS), since it takes the platform's brake type
+// stopChassis() is in src/vexcode/hardware.cpp (sim/rw/hardware.cpp on PROS), since it takes the platform's brake type
 
 /*
  * Resets the rotation position of both chassis motors to zero.
@@ -237,7 +237,7 @@ void asyncMotionThread() {
  * Example:
  *   runAsync([]{ moveToPoint(24, 48, 1, 2000); });
  *   waitUntilTraveled(20);             // 20 inches into the move...
- *   intake_motor.spin(fwd, 12, volt);  // ...start the intake
+ *   intake_motor.move_voltage(12000);  // ...start the intake
  *   waitForMotion();
  */
 void runAsync(void (*motion)()) {
@@ -342,9 +342,9 @@ void setPose(double x, double y, double heading_deg) {
 
 /*
  * measureImuScale
- * Helper for tuning imu_scale. Run it (e.g. from runDriver), line the robot up with a tile edge,
- * spin it by hand exactly `turns` full turns clockwise, and line it up again. The Brain screen
- * shows the scale to put in custom/src/robot-config.cpp. Never returns.
+ * Helper for tuning imu_scale. Run it (e.g. from runDriver, or opcontrol() on PROS), line the robot up
+ * with a tile edge, spin it by hand exactly `turns` full turns clockwise, and line it up again. The Brain
+ * screen shows the scale to put in custom/src/robot-config.cpp (src/rw-config.cpp on PROS). Never returns.
  * - turns: Number of full turns you will spin the robot (more turns = more accurate, 5-10 is good).
  */
 void measureImuScale(int turns) {
@@ -951,7 +951,7 @@ void swing(double swing_angle, double drive_direction, double time_limit_msec, b
 }
 
 /*
- * heading_correction
+ * correctHeading
  * Continuously adjusts the robot's heading to maintain a straight course.
  * Uses a PID controller to minimize the error between the current heading and the target heading.
  */
@@ -986,7 +986,7 @@ void correctHeading() {
  * - use_vertical: true if a vertical (forward) tracking wheel is installed.
  *   Without one, the drivetrain encoders measure forward motion instead.
  * Holonomic drives and H-drives without a horizontal tracking wheel measure sideways motion with
- * their wheels instead (see strafeEncoderDegrees() in src/holonomic.cpp).
+ * their wheels instead (see strafeEncoderDegrees() in src/holonomic.cpp, or sim/rw/holonomic.cpp on PROS).
  */
 void runOdometry(bool use_horizontal, bool use_vertical) {
   resetChassis();
@@ -1082,7 +1082,8 @@ void trackYOdomWheel() { runOdometry(false, true); }
 
 /*
  * startOdometry
- * Starts the odometry thread for the tracking wheels enabled in custom/src/robot-config.cpp.
+ * Starts the odometry thread for the tracking wheels enabled in custom/src/robot-config.cpp
+ * (src/rw-config.cpp on PROS).
  */
 void startOdometry() {
   // Only once: a second odometry thread would count every movement twice
@@ -1220,7 +1221,7 @@ void moveToPoint(double x, double y, int dir, double time_limit_msec, bool exit,
   pid_heading.setDerivativeTolerance(0);
   pid_heading.setArrive(false);
 
-  // Reset the chassis
+  // Start the timer and the loop variables
   double start_time = hw::timeMsec();
   double left_output = 0, right_output = 0, correction_output = 0, prev_left_output = 0, prev_right_output = 0;
   double exittolerance = 1;
@@ -1307,7 +1308,7 @@ void moveToPoint(double x, double y, int dir, double time_limit_msec, bool exit,
  * Drives the robot in a boomerang-shaped path to a target point.
  * - x, y: Coordinates of the target point.
  * - a: Final angle of the robot to target (in degrees).
- * - dlead: Distance to lead the target by (in inches, set higher for curvier path, don't set above 0.6).
+ * - dlead: How far to lead the target, as a fraction of the distance to it (set higher for curvier path, don't set above 0.6).
  * - time_limit_msec: Maximum time allowed for the maneuver (in milliseconds).
  * - dir: Direction to move in (1 for forward, -1 for backward).
  * - exit: If true, stops the robot at the end; if false, allows chaining.
@@ -1461,7 +1462,7 @@ void boomerang(double x, double y, int dir, double a, double dlead, double time_
 /*
  * runMcl
  * MCL thread: while the robot drives, uses the distance sensors to keep x_pos/y_pos
- * from drifting. The particle filter itself is in src/mcl.cpp. Start it with startMcl().
+ * from drifting. The particle filter itself is in src/mcl.cpp (sim/rw/mcl.cpp on PROS). Start it with startMcl().
  * Uses the same sensors, offsets, and checks as the distance reset functions.
  */
 void runMcl() {

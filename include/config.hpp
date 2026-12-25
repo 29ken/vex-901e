@@ -37,6 +37,10 @@ inline constexpr std::int8_t RATCHET_MOTOR = 10;
 // cartridge here makes every flip stop in the wrong place. TODO: check
 inline constexpr int RATCHET_MOTOR_RPM = 200;
 
+// The toggle defense's piston: the brain's three-wire port ('A' to 'H') that
+// its solenoid's cable is plugged into. 'A' is only a placeholder. TODO: check
+inline constexpr char DEFENSE_PISTON_PORT = 'A';
+
 // How far the claw rises for one degree of the lift motors, inches. 901E, 2026-12-23: the real lift reaches its
 // top, about 36 in up (it stacks six high on an alliance goal), in about 1.3 s, and "should be even faster" than
 // the 3D simulator had it. At 0.0272 the simulated lift, a piece in the claw, climbs 25.7 in/s: 36 in in about
@@ -52,7 +56,7 @@ inline constexpr double LIFT_DEG_PER_IN = 1 / LIFT_INCHES_PER_DEGREE;
 // raise the lift with R1 until it lines up, then read "Lift" on the brain
 // screen. TODO: every one of these is a placeholder until practice.
 inline constexpr double LIFT_GRAB = 0;             // picking up from the floor or a wall stack
-inline constexpr double LIFT_CARRY = 1.57 * LIFT_DEG_PER_IN;          // holding something while driving
+inline constexpr double LIFT_CARRY = 1.57 * LIFT_DEG_PER_IN;          // holding something while driving. Not used at the moment
 inline constexpr double LIFT_ALLIANCE_GOAL = 3.93 * LIFT_DEG_PER_IN;  // claw over a red/blue goal (3.25 in tall)
 inline constexpr double LIFT_NEUTRAL_GOAL = 9.82 * LIFT_DEG_PER_IN;   // claw over a black goal and the pin it starts with (the pin's top is 9.1 in up; 5.9 in up the cup met the pin's side)
 inline constexpr double LIFT_PER_PIN = 3.27 * LIFT_DEG_PER_IN;       // extra over a goal that carries a pin of ours on its stake (the pin's top is 3.3 in above the stake's)

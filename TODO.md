@@ -1,515 +1,361 @@
 # 901E practice plan (V4 robot)
 
-Branch `main` on GitHub (`v4-ken` is merged into it). Work down the page in order:
-each step needs the ones before it. "Paste into" says which line of code a measured
-number replaces. Re-upload after each block of pasted numbers.
+The newest code is `main`. The autons have only ever run in the
+simulator, so expect the first real runs to be off, and tune from there. Work
+down sections 0 to 7 in order. When a step gives you a number, put it in the
+named setting and upload again.
 
-Everything below was only ever run in the simulator. Expect the first real
-runs to be off, and tune from there.
+`sim3d/` and the `SIM3D_...` settings named below are in the 3D simulator's own
+repository, [vex-3d-simulator](https://github.com/29ken/vex-3d-simulator).
 
-## Roller claw: do these first (added 2026-12-17)
+## 0. Bring
 
-Red Left 4, Red Left 5 and Red Solo AWP were re-done for the roller claw from
-the CAD ("V4 Roller Claw (draft from photos)") and the official field CAD. The
-other routes (Left 3, Right 2, Skills) are still the old clamping claw's: in the
-roller-claw simulator they only score the preload.
+- [ ] This Mac, a tape measure, and masking tape to mark where the robot stops.
+- [ ] A microSD card formatted FAT32 (16 or 32 GB), in the brain before it is
+      switched on. Every auton run then saves itself as `run_NNN.csv`. Don't pull
+      the card out while a program is running.
 
-### What the routes assume (none of it measured on our robot yet)
+## 1. First check (15 min)
 
-Solo AWP ends 14.7 to 14.8 s of the 15 in the simulator, so every one of these
-matters. Each is a number in the code; measure it and change it.
+**Every time, before starting the program:** lift all the way down, and the
+toggle flaps turned by hand to where they are clear of everything. The code
+counts both from where they are when it starts.
 
-- [ ] **Drive pace: 57 in/s top speed, 150 in/s^2.** Read off 11111Y's match
-      video (their robot cruises at about 55 to 60 in/s), on Ken's word that
-      ours can match it or come close. `TOP_SPEED` in `src/auton/auton.hpp`,
-      `profile_max_accel` in `src/rw-config.cpp`. The simulator's drive is not
-      fitted to our robot: that needs `Cal: feedforward` and `Cal: drive log`
-      (section 2). The drive's free speed is 64.9 in/s.
-- [ ] **A toggle flip: 0.5 s** (`FLIP_MS` in `src/sub/toggle.cpp`). Worked
-      out, not timed: the 200 rpm ratchet motor turns the flaps at a third of
-      its speed, half a turn of the flaps is one flip, so 0.45 s, plus
-      starting up.
-- [ ] **Letting go of a piece: 0.15 s** (`CLAW_LET_GO_MS`). 11111Y's robot
-      sits on a goal for 0.15 to 0.2 s.
-- [ ] **Pulling a wall stack in: 0.10 s after the push** (`CLAW_PULL_IN_MS`).
-      With the push the robot is at the wall about 0.3 s; 11111Y's is still
-      there for 0.2 to 0.33 s.
-- [ ] **Picking a loose piece up at 45 in/s** (`GRAB_SPEED` in
-      `src/auton/moves.cpp`). 11111Y's robot takes one at about 55. Our
-      rollers' rims move at about 40 in/s with no load, so this is not known
-      to work. At 30 in/s Solo AWP ends about 0.1 s later.
-- [ ] **Lift speed: 1100 degrees a second** (`LIFT_SPEED_DPS`), a rough figure.
-- [ ] **The second toggle** (Solo AWP): the robot backs onto the bottom wall
-      with the last wall stack in the claw and the lift at the third-piece
-      height, and flips with its centre 6 in right of the field's centre line.
-      In the simulator it reaches the wall about 5 degrees off square and the
-      press flattens it within 0.2 s, while the flaps are already turning.
-      Not known: whether the flaps reach the toggle from there, whether they
-      flip it while the robot is still squaring up, and whether anything
-      fouls with the lift up. The lift should hold its height during a flip
-      (its own two motors hold it; the ratchet motor only spins the flaps
-      that way), but that has never been run.
-      With the simulator's wall set to grip instead of slide, the robot ends
-      the flip 0.5 to 1.2 in to the left of its spot (6 runs, all 5 pieces
-      still scored). If the real robot does the same, move the spot:
-      `BOTTOM_TOGGLE_RIGHT_HALF` in `src/auton/auton.hpp`.
-- [ ] **How many flips turn a toggle to our colour: 1, for red and for blue**
-      (`TOGGLE_FLIPS_RED`, `TOGGLE_FLIPS_BLUE` in `src/auton/moves.cpp`). By the
-      official field CAD red's toggles are the mirror image of blue's (the same
-      three-sided bar, turned end for end), so the number should be the same
-      for both. Whether it is 1 or 2 isn't known: the CAD has no colours, and
-      it depends on which way the flaps roll the bar. Check on a red toggle
-      and on a blue one.
-- [ ] **The Right autons assume the robot turns left as well as it turns
-      right.** They are the Left routes mirrored, so every turn and every swing
-      at a wall stack goes the other way. Run "Test: turn" both ways; if a
-      Left route works and its Right twin doesn't, that is where to look.
-      What isn't mirrored on the field (official field CAD): the red loader is
-      on the left wall only, by red's corner (a Right route has nothing in its
-      place on the bottom wall, so more room, not less); the goals' AprilTag
-      numbers; the wall panels' numbers.
-- [ ] **The simulator's walls and brakes** are simple models. The backing onto
-      the toggle, the wall-stack pushes and every stop depend on them.
+- [ ] The controller says MOTORS 6/6 OK. Push the robot by hand: X, Y and H on
+      the brain screen change the right way.
+- [ ] **First drive at low power:** `TEST_VOLTAGE_MV` = 3000 in
+      `include/config.hpp` caps every motor at 3 V. Try every button (README,
+      "Controls"). **Set it back to 0 afterwards.**
+- [ ] **To watch an auton slowly:** set `AUTON_SPEED` in `include/config.hpp` to
+      0.5 (half speed; it is 1 now, full speed). Slowed, a route takes longer than 15 s, so run it in
+      Programming Skills mode (60 s). **Set it back to 1 before a match**, and
+      before timing a route or tuning its speeds.
+- [ ] **Toggle ratchet, robot off:** raise the lift by hand and the flaps stay
+      still (clicking); lower it and they turn. The other way round means the
+      pawls are on backwards.
+- [ ] **Toggle ratchet, robot on:** hold L2. The flaps turn and the lift does
+      not move. If the lift moves, make `RATCHET_MOTOR` negative
+      (`include/config.hpp`).
+- [ ] **Flap angle:** hold L2 until "Flaps" on the brain screen reads 180. The
+      flaps should be exactly half a turn on. If not, `RATCHET_MOTOR_RPM`
+      (`include/config.hpp`) or `RATCHET_TURNS_PER_FLAP_TURN`
+      (`include/toggle.hpp`) is wrong. (The ratio was 3 until 2026-12-22;
+      the V4 CAD's teeth give 2.)
+- [ ] **Flip a real toggle:** how many half turns of the flaps turn it red, and
+      how many turn it blue? `TOGGLE_FLIPS_RED` and `TOGGLE_FLIPS_BLUE` in
+      `src/auton/moves.cpp` (both 2). Time one flip: `FLIP_MS` in
+      `src/sub/toggle.cpp` (500). Watch which way the flaps' tips behind the
+      robot move. The code and the 3D simulator assume up from below, so the
+      other alliance's colour comes up first and ours takes two flips; if one
+      sweep already shows our colour, set both to 1. Also see that the toggle
+      ends seated on its mounts
+      (`sim3d/README.md`, "What the runs showed", point 5).
+- [ ] **Toggle defense piston:** put the three-wire port its solenoid's cable is
+      in (A to H on the brain) in `DEFENSE_PISTON_PORT` (`include/config.hpp`;
+      'A' is only a placeholder). With air in the tank, press B: the frame folds
+      out. B again: it folds back in. If it is out as soon as the program
+      starts, swap the two tubes on the piston.
+- [ ] **Lift ends:** the string doesn't start winding the wrong way at the
+      bottom. Nothing slows the lift at the top, so don't hold R1 into the stop.
+- [ ] **Open the claw with the lift down.** In the CAD the lowest wheels would
+      touch the front braces.
 
-- [ ] **The claw's code drives the roller motor now** (`src/sub/claw.cpp`,
-      port 15, a 5.5W) but has only been tried briefly on the robot: see
-      "Ratchet claw, first run" below. The routes call `clawGrab()` for
-      "rollers pulling in / holding" and `clawRelease()` for "let go". The
-      claw has no distance sensor: a wall stack counts as taken when the
-      motor's current says it gripped.
-- [ ] **Where a held piece sits** ahead of the robot's centre (`CLAW_REACH` in
-      `auton.hpp`, 6.25). Worked out from the wheels (roller axes at 7.42,
-      piece pulled through to rest behind them), not measured. If the piece
-      stays pinched between the wheels instead it is about 7.3: every score
-      would then land an inch long. Hold a Cup+Pin in the claw over a goal
-      and measure.
-- [ ] **How far off centre the rollers still take a piece.** The routes assume
-      a sure catch within 1.2 in either side and likely to 2.0.
-- [ ] **How fast it can drive through a loose piece** (`GRAB_SPEED`, 45 in/s) and
-      how long the rollers need to pull a wall stack in (`CLAW_PULL_IN_MS`, 100).
-- [ ] **Wall stacks.** The robot can't square up to the wall any more: the
-      wheels stick out 1.28 in past the frame, and the cups either side of the
-      stack are in the way of the frame. It runs in at 60 degrees off square,
-      swings to 22, and pushes straight in until the brace nearest the wall is
-      about to touch (`grabWallStack` in `moves.cpp`). By hand first: put the
-      robot 22 degrees off square with that brace's tip on the wall and the
-      stack between the rollers. Do the rollers take it? What happens to the
-      cup beside it (the brace ends 0.3 in into where it stands)?
-      - Left 4 and Left 5 stop at the line-up point and turn to face down the
-        run-in first, so they drive it straight. Stack off-centre the same way
-        every run there: move that route's line-up point, or the angle it
-        turns to (210 or 330), in `routes.cpp`.
-      - Solo AWP has no time to stop and curves in. Stack off-centre the same
-        way every run there: `WALL_CURVING_IN_ENDS_WIDE` (1.2, tuned to the
-        simulator).
-      - Stops short of the stack, or presses on the wall and slides: `WALL_PUSH_STOP_SHORT`.
-- [ ] **Backing out from a wall stack.** The robot can't turn on the spot
-      between the wall and the goal: the gap is 19.94 in and the robot sweeps
-      18.50 in (front corners 9.25 in from the turning centre), 1.44 in to
-      spare in all. So it reverses round the circle it swung in on, tail first
-      along the wall, until it is 125 degrees off square (`BACK_OUT_TO_TURN`
-      in `src/auton/auton.hpp`): 9.0 in of travel, ending about 11.4 in from
-      the wall and 10.5 in along it from the stack, nearly facing the goal,
-      where a turn clears the goal by 3.3 in and the wall by 2.1 on paper.
-      100 degrees is the least that leaves room to turn. Watch the first runs
-      from above.
-      - Touches the wall as it turns: lower `BACK_OUT_TO_TURN` toward 100.
-      - The brace nearest the wall pushes the cup beside the stack about 1.5 in
-        along the wall on the way out. Does the cup get in the way?
-      - The tightest part is the way in: in the simulator the frame passes the
-        goal 0.2 in clear at the least in Left 4 and Left 5, 0.7 in Solo AWP.
-- [ ] **Does the claw open wide with the lift down?** In the CAD the lowest
-      wheels would touch the front braces.
+## 2. Drive (30 min). Before any auton
 
-## 0. Before you leave for practice
+`Cal turn` and `Cal dist` were done on 2026-12-11. Redo them (controller menu,
+X) only if the wheels or the gearing change. The other runs are in the auton
+picker.
 
-- [ ] Bring: this Mac with the branch, a tape measure, an SD card in the brain,
-      masking tape for marking where the robot stops.
-- [ ] Decide how the code gets onto the robot (this Mac, or push the branch).
-- [ ] **SD card**: a microSD card formatted FAT32 (16 or 32 GB cards come that
-      way), in the brain before it is switched on. Every auton run then saves
-      itself to `run_NNN.csv` on the card: where the robot thought it was 20
-      times a second, the lift, the claw, the distance sensors, and every
-      line the terminal would have shown. Nothing to turn on. Without a card
-      the robot drives the same and saves nothing. Don't pull the card out
-      while a program is running.
-- [ ] Not written yet (tell Claude if you want it before practice):
-      - a brain-screen page that lists what is plugged into each port.
-- [ ] **Rules to confirm in the current game manual** (v2.2 at
-      manuals.vex.com/v5; these two were last read in v1.1):
-      - May a drive team member hold the loader up while the robot takes a
-        piece? Match loading is designed around that.
-      - The custom plastic limit. The CAD has 13 custom polycarbonate pieces;
-        the old rule allows 12.
-      The scoring and win-point rules were re-read in v2.2 on 2026-12-17: see
-      "What the pieces are worth" below.
-- [ ] **Fusion**: the front sleds are cut back flush with the drive channel and
-      the official loader is placed in front of the robot ("Loader check").
-      Neither edit is saved: save the document or undo them.
-
-## 1. Ports and a first check (15 min)
-
-- [x] Plug everything in and fill in the port numbers:
-      - `src/rw-config.cpp`: drive motors, IMU (14), the three
-        distance sensors.
-      - `include/config.hpp`: lift motors, `CLAW_MOTOR` (the ratchet claw, port 15), `RATCHET_MOTOR` (the toggle, port 10).
-        The lift's height comes from its motors' encoders (no lift sensor), so
-        start the program with the lift down.
-      - `include/config.hpp`: `RATCHET_MOTOR` and the ratchet motor's
-        cartridge in `RATCHET_MOTOR_RPM`. The lift motors are 200 rpm (green);
-        if that changes, change the gearset in `src/sub/lift.cpp`.
-- [ ] **First motor test at low power:** `TEST_VOLTAGE_MV` in
-      `include/config.hpp` caps every motor (3000 = 3 V of 12). Sticks drive,
-      R1/R2 lift (the toggle's ratchet motor helps on the way up), Down arrow lift to 0, L1 held claw intake, L1 click claw
-      open, L2 (held) spins the flaps. The brain screen
-      shows "TEST" while it is on. **Set it back to 0 afterwards.**
-- [ ] **Ratchet claw, first run** (never run on the robot; every number in
-      `include/claw.hpp` is a guess):
-      - Hold L1: the ratchet should spin clockwise (intake). Click L1: the
-        claw should open. If they are swapped, make `CLAW_MOTOR` negative.
-      - Intake onto a piece: the terminal prints `Claw: gripped`, the motor
-        drops to a light grip and the lift comes up a little. If it never
-        grips, lower `CLAW_SPIKE_MA` (900, a guess for a 5.5W motor); if it "grips" on nothing, raise it. If
-        the piece slips, raise `CLAW_GRIP_POWER`; change how far the lift
-        comes up with `CLAW_GRIP_LIFT`.
-      - Open: it should stop pushing within a moment of reaching its stop. If
-        the claw sags shut, raise `CLAW_OPEN_HOLD_POWER`; if the motor gets
-        hot sitting open, lower it.
-- [ ] **Ratchet check, robot off:** raise the lift by hand: the toggle flapper
-      should stay still (pawls clicking). Lower it by hand: the flapper should
-      turn. If it is the other way round, the pawls are on backwards for the
-      code.
-- [ ] **Ratchet check, robot on:** hold L2. The flapper should turn
-      and the lift should NOT move. If the lift moves, make `RATCHET_MOTOR`
-      negative.
-- [ ] **Every time, before starting the program:** turn the flapper by hand to
-      where the flaps are clear of everything. The code reads the flapper from
-      the ratchet motor's encoder, which starts at 0 with the program, so that
-      position is where every flip stops.
-- [ ] **Encoder check:** hold L2 until "Flaps ... deg" on the brain screen
-      reads 180: the flapper should really be half a turn on, and at 360 back
-      where it started. If not, `RATCHET_MOTOR_RPM` is the wrong cartridge, or `RATCHET_TURNS_PER_FLAP_TURN` in
-      `include/toggle.hpp` isn't 3.
-- [ ] Does one flip (half a turn of the flapper) flip a toggle back-on? And
-      side-on (the side flaps are single, so it may need a full turn)?
-- [ ] Check: the controller says MOTORS 6/6 OK. Push the robot by hand: X, Y
-      and H on the brain screen change the right way.
-
-## 2. Drive calibration (30 min). Do all of it before any auton
-
-Controller menu: X opens it, UP steps through it, A starts.
-
-- [ ] **Cal turn**: spin the robot exactly 360 degrees by hand, press A.
-      Paste into `rw-config.cpp`: `imu_scale`.
-- [ ] **Cal dist**: push the robot exactly 24 in, press A.
-      Paste into `rw-config.cpp`: `wheel_distance_in`.
-- [ ] **Turn PID**, then **Move PID**, by hand, with the two test autons in the
-      auton picker (no pieces needed):
-      - **`Test: turn`**: 90 right twice, 90 left twice, 180 right, 180 left,
-        45 right, 45 left, with a pause between. About 13 s, close to Timed
-        Run's 15 s, so run it in the controller's **Programming Skills** mode
-        to be safe.
-      - **`Test: drive`**: 24 in forward and back, twice. About 8 s; Timed Run
-        is fine.
-      - How teams tune (LemLib's and EZ-Template's guides agree): start with I
-        and D at 0; raise P until it overshoots and bounces once or twice;
-        raise D until the bounce stops; repeat, a little more P then more D,
-        until no amount of D stops it, then go back to the last good pair. Use
-        I only as a last resort, if it still ends short.
-      - After each move the terminal (and the SD card) gets a line like
-        `Test turn +90.0 deg: ended -0.65 deg off, overshot 0.00, settled
-        within 1.0 deg after 0.47 s`.
-      - Change one number in `rw-config.cpp` (`turn_kp`, `turn_kd`, `turn_ki`
-        or `distance_kp`, `distance_kd`, `distance_ki`), upload, run again.
-        Raise P until it just overshoots, raise D until the overshoot is gone,
-        add a little I only if it keeps ending short. Aim for: overshoot under
-        about 1 deg / 0.3 in, and the shortest settle time.
-      - `Test: drive` reports the distance the robot measures itself, so do
-        Cal dist first and check one run against a tape measure.
-- [ ] Auton **`Cal: feedforward`** (auton picker), 4 ft clear in front and
-      behind. Copy the three numbers from the brain into `drive_kS`,
-      `drive_kV`, `drive_kA` in `rw-config.cpp`. It never ends: stop the
-      program once the numbers show. If our brain pages cover them, read them
-      from the PROS terminal. **The curved autons (Red Left 4/5) will not drive
-      properly without this.**
-- [ ] Auton **`Cal: drive log`**, 4 ft clear all round, about 15 s. Saves
+- [ ] **`Cal: feedforward`**, 4 ft clear in front and behind. Copy the three
+      numbers into `drive_kS`, `drive_kV`, `drive_kA` in `src/rw-config.cpp`. It
+      never ends: stop the program once the numbers show. The 4, 5 and AWP
+      routes drive their curves with these.
+- [ ] **`Cal: drive log`**, 4 ft clear all round, about 15 s. Saves
       `rw_drive_log.csv` to the SD card. On the Mac:
-      `sh sim/fit-profile.sh rw_drive_log.csv`. Keep the file: Claude re-runs
-      the route search against it so the simulator drives like our robot.
-
-How the pieces fit together (and where the robot's weight comes in):
-
-- **The drive model** (`drive_kS`, `drive_kV`, `drive_kA`, from
-  `Cal: feedforward`): how many volts give how much speed and acceleration. It
-  is measured on the real robot, so its weight is included. Run it again if
-  the weight changes much.
-- **The limits** (top speed, acceleration, cornering): how hard the routes may
-  push. They come from the drive log: the real top speed, how fast the robot
-  really speeds up, and whether the wheels slip. A heavier robot gets lower
-  limits. Every auton uses 57 in/s and 150 in/s^2, taken from 11111Y's video
-  until our own drive log says what this robot can do.
-- **The PIDs** (Turn PID, Move PID): corrections for what is left over. They
-  make moves land where they should; they do not make the robot faster. Tune by hand
-  (P, then D, then I).
+      `sh sim/fit-profile.sh rw_drive_log.csv`. **The most important run here:**
+      the routes assume 57 in/s and 150 in/s^2, read off 11111Y's video
+      (`TOP_SPEED` in `src/auton/auton.hpp`, `profile_max_accel` in
+      `src/rw-config.cpp`). In the simulator, with slower acceleration or less
+      grip than that, no run came out clean.
+- [ ] **(Optional) Pull test, for the wheels' grip.** The drive log can't measure
+      it. Bring a luggage scale, strong cord and zip ties.
+      - **Weigh** the robot with the same luggage scale, battery in and lift down:
+        cord under the two inner drive rails, front and back, never by the claw
+        or the lift.
+      - **Hook on at the back:** tie the cord to the back ends of the two inner
+        drive rails (about 1 in off the floor, 7.5 in apart). The CAD has an
+        upright screw with a nylon spacer inside each end. Join the cords in an
+        even V about 2 ft behind the robot and hook the scale there, clear of the
+        ramp plate, the flaps and the chain.
+      - **Pull** on clean tiles with Brakes on HOLD (controller menu) and the
+        sticks let go. Keep the scale low and level, pull straight back, and
+        slowly harder. Film the scale and a wheel: read the force just as the
+        robot slides with its wheels not turning. Do it 5 times and take the
+        lowest.
+      - **If the wheels turn**, the motors gave out (they should hold about 18 lb,
+        calculated). Robot off, zip-tie all four wheels to the rails, and pull
+        again. Cut the ties before driving.
+      - **Grip** in in/s^2 = pull force / weight * 386. 12 lb on a 15 lb robot is
+        309.
+      - Keep `profile_max_accel` (`src/rw-config.cpp`, 150) at or below about 40%
+        of the grip: the routes needed that in the simulator. 150 needs a grip of
+        about 350, a pull of about 0.9 times the robot's weight.
+      - Lowering it costs time: at 120, Solo AWP ended at 15.1 s in the
+        simulator, too late.
+      - **Sideways too**, for the 3D simulator: cord round the middle of one
+        side rail, about 1 in up, and pull straight out to the side, slowly. The
+        omni wheels' rollers turn: read the force once it rolls steadily.
+        Sideways grip = that force / weight. The 3D simulator guesses 0.2
+        (`SIM3D_SIDE_GRIP`, `sim3d/README.md`).
+- [ ] **`Test: turn`** (13 s, use Programming Skills mode) and **`Test: drive`**
+      (8 s). Each prints how far off a move ended, its overshoot and its settle
+      time. Change `turn_kp` / `turn_kd`, then `distance_kp` / `distance_kd`, in
+      `src/rw-config.cpp`:
+      - Raise P until it overshoots, raise D until that stops, and repeat until D
+        can't stop it. Go back to the last good pair. Add a little I only if it
+        keeps ending short.
+      - Aim for under 1 degree and 0.3 in of overshoot, and the shortest settle time.
+      - Turns go both ways in the test: the Right autons are the Left ones
+        mirrored, so left turns have to be as good as right ones.
 
 ## 3. Lift and claw (20 min)
 
-- [ ] **Lift heights**: raise by hand with R1, read "Lift" on the brain screen.
-      Paste into `include/config.hpp`:
-      - `LIFT_GRAB`, `LIFT_CARRY`
+- [ ] **Lift heights:** raise by hand with R1 and read "Lift" on the brain
+      screen. In `include/config.hpp` (all guesses now):
+      - `LIFT_GRAB` (`LIFT_CARRY` is in the file too, but nothing uses it: skip it)
       - `LIFT_ALLIANCE_GOAL`: claw over an empty red goal
-      - `LIFT_NEUTRAL_GOAL`: claw over a black goal **with its starting yellow
-        pin on it** (every black goal starts with one)
-      - `LIFT_PER_PIECE`: how much higher for each piece already stacked
-- [ ] **Lift speed**: time the lift from the bottom to the third-piece height
-      and back down, with a piece in the claw. Paste units per second into
-      `LIFT_SPEED_DPS` in `src/auton/auton.hpp` (1100 is a guess for 200 rpm motors).
-- [ ] **Lift gain** (`LIFT_KP` 2.0 in `include/lift.hpp`), used by `liftTo()`
-      and `liftHome()` (the Down arrow). Watch one auton lift move
-      with a piece: if it overshoots or bounces, lower it toward 0.5.
-- [ ] **Claw**: how long it takes to close on a Cup+Pin and to open
-      (`CLAW_PULL_IN_MS`, `CLAW_LET_GO_MS` in `auton.hpp`, 100 and 150).
-- [ ] **Claw on a cup**: close the claw on a cup by hand. A cup is about 2.3 in
-      across at jaw height, an inch narrower than a pin's collar, and the CAD
-      only shows the jaws open.
-- [ ] **Match loading** (driver period): with a drive team member holding the
-      loader up, drive in and take a piece.
-      - The loader's black rail stays on the wall, 4.65 in wide and 1.3 in
-        out. The jaws meet it with the claw about 1.8 to 2.2 in from the wall,
-        and the piece sits 1.7 to 2.0 in out: it should reach, only just. The
-        robot stops about an inch off the wall, not against it.
-      - The Loader Aligner centres the robot to about an inch. The jaws need
-        closer than that, so finish lining up by eye.
-      - The aligner's flat plate has to flip up out of the raised loader's way.
+      - `LIFT_NEUTRAL_GOAL`: claw over a black goal with its starting yellow pin
+      - `LIFT_PER_PIN`, `LIFT_PER_CUP_PIN`: how much higher for each pin or
+        Cup+Pin already stacked
+      - The claw's height off the tiles at two "Lift" readings far apart.
+        Inches / degrees is `LIFT_INCHES_PER_DEGREE` (0.0272 now, an estimate:
+        every lift height is worked out from it), and `SIM3D_LIFT_IN_PER_DEG`
+        in the 3D simulator (`sim3d/README.md`).
+- [ ] **Does the lift hold?** With a Cup+Pin in the claw, raise it with R1 to the
+      black-goal height and let go. If it sinks at all, the autons will drop
+      pieces short. `src/sub/lift.cpp` already calls `lift.brake()` (HOLD)
+      whenever the lift's power is 0.
+      In the 3D simulator the lift sinks 0.5 to 1.6 in during a route.
+- [ ] **Lift speed:** time it from the bottom to the third-piece height with a
+      piece in the claw. Degrees per second into `LIFT_SPEED_DPS` in
+      `src/auton/auton.hpp` (1100). If the lift bounces when it arrives, lower
+      `LIFT_KP` in `include/lift.hpp` toward 0.5.
+- [ ] **Where a held piece sits:** hold a Cup+Pin in the claw over a goal and
+      measure from the robot's centre to the piece's centre. `CLAW_REACH` in
+      `src/auton/auton.hpp` (6.25). Every score is off by whatever this is off by.
+- [ ] **The claw running empty:** hold the claw's intake with nothing in it for
+      2 s and read the claw motor's current (and speed). Over `CLAW_SPIKE_MA`
+      (900, `include/claw.hpp`) while slower than `CLAW_SQUEEZE_RPM` (25) means
+      the code says "gripped" on nothing and drops
+      the rollers to `CLAW_GRIP_POWER` before the piece arrives. The autons start
+      the claw at the start of each approach, so this decides every grab after the
+      preload. In the 3D simulator it reads about 680 mA (`sim3d/README.md`, "The
+      claw"), but that rests on estimates.
+- [ ] **Measure the claw, for its CAD** (5 min, a ruler). In Ken's video the real
+      claw isn't the size of "V4 Roller Claw (draft from photos)":
+      - [ ] pivot shaft to roller shaft, middle to middle (CAD 3.90 in, the video
+            looks like 2.65)
+      - [ ] between the flex wheels on one shaft, middle to middle (CAD 3.1 in top
+            to middle and 2.3 in middle to lowest; IMG_5754.mov looks like 3.6 and
+            1.6)
+      - [ ] how soft a flex wheel is: press one on a kitchen scale until it reads
+            2 lb and measure how far the rim squashes (the 3D simulator guesses
+            0.3 in: `SIM3D_WHEEL_STIFF`)
+      - [ ] between the two roller shafts, the claw shut and fully open (the video:
+            about 3.0 and 6.2 in)
+- [ ] **One auton grab of a loose Cup+Pin**, with `grabLoosePiece` as the routes
+      run it (the claw starts at the start of the approach): does the claw still
+      pull the piece in when it gets there, or are the arms shut and the rollers
+      stopped?
+- [ ] **Does one flip turn the toggle one face or two?** With the claw motor's
+      strength on the ratchet motor too, the 3D simulator turns it two, to the
+      other alliance's colour. If the real one does that, flip with less voltage.
+- [ ] **Does a pin slide down in the claw?** Take a standing pin off the tiles,
+      mark on the pin where the rollers touch it, raise the lift and drive a
+      little. Ken says the real claw holds the preload properly (2026-12-22). In
+      the 3D simulator it now slides about 0.15 in and leans about 5 degrees
+      (before a fix there, about 1.3 in and up to 19 degrees). If the real one does slide, a
+      higher `LIFT_ALLIANCE_GOAL` gives more room.
+- [ ] **Letting go of a Cup+Pin:** grip one, lift it, open the claw over a goal.
+      Does it let go at once? In the one 3D run where the claw took a Cup+Pin,
+      the arms jammed on it at 14 and 11 degrees; the code took the stall as
+      "open" and the robot backed away with the piece.
+- [ ] **Lift heights over what is already on a goal:** a black goal starts with a
+      yellow pin (its top 9.1 in up), and a Cup+Pin on a goal adds about 6.7 in.
+      `LIFT_NEUTRAL_GOAL` is 9.82 in. On top of a goal's height, `LIFT_PER_PIN`
+      (3.27 in) is added for a pin of ours on it, and `LIFT_PER_CUP_PIN` (6.74 in)
+      for each Cup+Pin.
+- [ ] **For the 3D simulator, three quick measurements** (`sim3d/README.md`,
+      "Estimates"): the claw arm's drag (hold the claw motor still and pull an arm
+      round on its shaft with the luggage scale at a known distance: force x
+      distance); a cup on a tile, tilt the tile until it slides (friction = tan
+      of the angle); a known weight on a flap's tip, how far it drops.
+- [ ] **Catch width:** how far off centre do the rollers still take a piece? The
+      routes count on 1.2 in either side.
+- [ ] **Claw times:** how long it needs to pull a piece in (`CLAW_PULL_IN_MS`,
+      100) and to let go (`CLAW_LET_GO_MS`, 110), in `src/auton/auton.hpp`.
+- [ ] **Driving through a loose piece:** does it catch at 45 in/s? If not, lower
+      `GRAB_SPEED` in `src/auton/moves.cpp`. 30 costs Solo AWP about 0.1 s.
+- [ ] **A wall stack by hand:** robot 28 degrees off square (`WALL_GRAB_DEG`), the tip of the
+      brace nearest the wall touching it, the stack between the rollers. Do the
+      rollers take it? Does the cup beside it get in the way? A bare cup touches
+      each wall stack on both sides; in the 3D simulator the closed rollers hit
+      them and the stack is never taken with them there.
+- [x] **Into a wall stack's swing:** no longer applies. The grab doesn't swing
+      onto the stack any more (it drives straight in, `src/auton/moves.cpp`), and
+      `WALL_SWING_ENTRY_IPS` is gone.
+- [ ] **Turning on a goal:** arriving at an angle, the robot can pivot on the
+      goal instead of sitting in its notch; then the log says "Goal seat: still
+      turning" and no reset is made. If the log says that while the claw is
+      really in the notch, raise `SEATED_STEADY_DEG` (1 degree in 50 ms).
+- [ ] **Pressing into a goal:** does the robot ride up on the goal's base (the
+      front aligners clear it by nothing in the CAD)? In the 3D simulator it can,
+      and then sits on it with its wheels spinning.
+- [ ] **Match loading:** with a drive team member holding the loader up, drive in
+      and take a piece.
+
+If the claw needs retuning (`include/claw.hpp`): never grips, lower
+`CLAW_SPIKE_MA`; grips on nothing, raise it; a piece slips, raise
+`CLAW_GRIP_POWER`; it sags shut, raise `CLAW_OPEN_HOLD_POWER`, or lower that if
+the motor gets hot.
 
 ## 4. Distance sensors (20 min)
 
-Brain screen, middle button = Distance page.
+Brain screen, middle button = Distance page. "Left" and "right" are seen from
+behind the robot, looking toward the claw.
 
-- [ ] Each sensor: park its lens a tape-measured distance from a wall (set the
-      distance with left/right), robot square to the wall, wait 2 s. Paste its
-      "x" number into `include/mcl.hpp`: `SCALE_RIGHT` / `BACK` / `LEFT` /
-      `FRONT`
-      (the terminal prints the line ready to paste).
-- [ ] Offsets: put the robot at a known spot and check the page's x/y. If it
-      is off, the sensor offsets in `rw-config.cpp` are wrong.
-- [ ] **When the sensors are used**: all through every auton, by our own MCL
-      (`include/mcl.hpp`, never run on the robot). It reads the right, back
-      and left sensors while the robot drives and eases x and y toward what
-      they say, a fraction of an inch at a time. It measures from the walls
-      only; goals, loaders, wall stacks, loose Cup+Pins and toggles are in the
-      way (a piece until it is taken). The goal seat, wall contact and
-      back-on-the-wall resets still set the position outright.
-      - Every auton ends with one line on the terminal:
-        `MCL: N readings used, moved the position +x in in x and +y in in y`.
-        Save it from a few runs. A handful of readings means the sensors are
-        mostly being refused; several inches moved means the odometry or a
-        sensor's scale or offset is off.
-      - A line `MCL: back sensor, 3 readings running: y moved +4.0 in` is the
-        position being put right in one go (wheels slipped against a wall).
-        Expected at the toggle back-in; anywhere else, tell Claude.
-      - To switch it off for a test: comment out `mclEnable(true)` in
-        `startAtToggle()` (`src/auton/moves.cpp`).
-      - RW's own MCL stays off: in the simulator it lost a score on Red Left 5.
-- [ ] If the field has clear walls: try each sensor at 6, 12, 24, 36 in and at
-      0, 10, 20, 30 degrees off square. Note where readings go wrong and set
-      `MAX_OFF_SQUARE_DEG` in `src/sub/mcl.cpp` (12 now).
+- [ ] **Front sensor's port:** put the real one in `front_sensor(21)` in
+      `src/rw-config.cpp`. 21 is only a free port. Autons don't need this sensor;
+      the run log records it.
+- [ ] **Left and right:** cover the right-hand sensor. If "left" drops instead
+      of "right", swap ports 2 and 8 in `src/rw-config.cpp`.
+- [ ] **Back sensor's side:** the CAD has it 2.5 in left of the middle. If it is
+      on the right, take the minus off `back_sensor_offsetX` in
+      `src/rw-config.cpp`.
+- [ ] **The brace in front of the back sensor:** take the left toggle-defense
+      brace off, park square to a wall about 2 ft away, and compare "back" with a
+      tape measure. The toggle's chain is right beside the beam, so this shows
+      whether that is seen too. If it reads right, cut the short brace: 6 holes
+      of 1x1 angle, bolted 4 holes down the upright and 3 holes along the
+      crossbar from the corner screw. Then check "back" again.
+- [ ] **Save the short brace in the V4 CAD** (Cmd+S in Fusion), or undo it.
+- [ ] **Scales:** set the tape distance with left/right, park one sensor's lens
+      that far from a wall, square to it, and wait 2 s. Put its "x" number in
+      `SCALE_RIGHT` / `SCALE_BACK` / `SCALE_LEFT` in `include/mcl.hpp`.
+- [ ] **Can they see the walls, and at what angle? (the cone)** The MCL now
+      uses readings at any angle up to `MAX_INCIDENCE_DEG` (60) off square, and
+      takes a sensor to see a cone `BEAM_HALF_DEG` (14, a guess) either side of
+      where it points, reporting the nearest thing in it. Against a wall at an
+      angle that is the edge of the cone nearest square, not the middle. To
+      measure both: park one sensor's lens a known distance D from a wall,
+      square to it (tape, square to the wall), then turn the robot on the spot
+      by 0, 10, 20, 30, 40, 50 and 60 degrees (IMU) and write down the reading
+      at each. Do D = 12 and 24 in. While the cone's edge is still square or
+      past it (angle up to BEAM_HALF_DEG) the reading stays about D; past that
+      it is D / cos(angle - BEAM_HALF_DEG). Find the BEAM_HALF_DEG that fits
+      (the 3D simulator: `SIM3D_BEAM_HALF_DEG`) and put it in
+      `src/sub/mcl.cpp`, and `CONE_TAN` = tan of it. The angle where readings
+      jump about or go to 9999 is where the beam glances off: set
+      `MAX_INCIDENCE_DEG` 5 to 10 degrees under it. The walls are clear
+      plastic at the sensors' height, so this may well be lower than 60.
+- [ ] **Slip, driving normally:** run an auton with nothing in the way. The
+      MCL's line at the end says "the wheels slipped N in (M steps)". On clean
+      driving N should be under about 1 in; if it is more, the encoders and the
+      IMU disagree in ordinary turns: raise `SLIP_IGNORE_DEG` in
+      `src/sub/mcl.cpp` until it is. Then push the robot by hand against a wall
+      while it drives: N should grow.
+- [ ] **Goal seats:** in a run's log, each score says "Goal seat:" and either
+      resets the position or says why not ("still moving", "still turning",
+      "RW had the claw"). Check a few against where the robot really was.
+- [ ] **Where the sensors sit:** with the robot's back flat on a wall, "back"
+      should read about 5.7 in; with a side flat on it, that side should read
+      about 2.2 in. Off by an inch or more: measure that sensor and correct its
+      offset in `src/rw-config.cpp`. (X and Y on this page come from the wheels,
+      so they don't test this.)
 
-## 5. Field measurements (15 min)
+## 5. The field (15 min)
 
-- [ ] **Loose Cup+Pins**: tape-measure where each one sits from the two nearest
-      walls. The code has them from a video, good to about 3 in, and the claw
-      only takes 1.4 in. Red Left 3 and Red Right 2 use them
-      (`VIDEO_YELLOW_BY_CORNER`, `VIDEO_YELLOW_BY_MIDFIELD` in
-      `src/auton/routes.cpp`). The 4, 5 and Solo AWP routes use the official
-      field CAD's positions (`YELLOW_BY_CORNER` and the rest in
-      `src/auton/auton.hpp`): check those against the real field too. Inches
-      from the field centre; the walls are at 70.25.
-- [ ] **Wall stacks**: wall face to the centre of the stack (`STACK_FROM_WALL`,
-      1.62 from the official field CAD) and the stack's centre to the centre
-      of the goal in front of it (21.54 in the CAD).
-- [ ] **Start position**: back of the robot on the wall at the toggle, on the
-      half toward red's corner, with the drivetrain's outer side in line with
-      the end of the toggle's triangular bar (robot centre 6.78 in from the
-      toggle's middle, `START_ALONG_WALL` in `src/auton/auton.hpp`). The
-      flapper must not touch the toggle at the start (<SG1>). Check at the
-      field: the robot's back sits flat on the wall there (nothing on the
-      robot catches the toggle's mount, which sticks 2.1 in out of the wall
-      just past the bar's end), and one flip from there still flips the
-      toggle. If you set up by a different mark, measure the robot centre's
-      distance from the toggle's middle and put it in `START_ALONG_WALL`.
-- [ ] Which way up are the cups? Game manual v2.2 has the wall stacks' cups
-      gray half up and the loose Cup+Pins' cups clear half up; the scoring
-      counts below assume that. Check on a set-up field.
-- [ ] How long does a real toggle flip take (run an auton's start and time it)?
-      Paste into `FLIP_MS` in `src/sub/toggle.cpp` (500, worked out from the
-      motor's speed; the simulator uses it).
+- [ ] **Start position (changed 2026-12-22):** back flat on the wall, with the
+      side of the drivetrain in line with the inner edge of the mount under the
+      toggle's bar. Before, it was the end of the bar, 1.92 in further out: there
+      the outer flap has the mount's shelf under it, and in the 3D simulator it
+      jammed. Nothing on the robot catches the toggle's mount, the flaps don't
+      touch the toggle (<SG1>), and one flip from there turns it. If you set up by
+      another mark, put the robot centre's distance from the toggle's middle in
+      `START_ALONG_WALL` in `src/auton/auton.hpp` (4.86).
+- [ ] **Pieces:** check these against the real field. They come from the official
+      field CAD, in inches from the field's centre (walls at 70.25), in
+      `src/auton/auton.hpp`: `YELLOW_BY_CORNER`, `YELLOW_BY_MIDFIELD`, and
+      `STACK_FROM_WALL` (1.62, wall face to the stack's centre).
+- [ ] **Cups:** wall stacks gray half up, loose Cup+Pins clear half up. The
+      points in the README count on it.
 
-## 6. Run the autons, slowest and simplest first
+## 6. Run the autons
 
-For each: run it 3-5 times, mark where the robot stops with tape, and read the
-terminal (it prints each step's time and what the claw sensor saw).
+Run each one 3 to 5 times, mark where the robot stops with tape, and read the
+terminal. The simulator has no real pieces, rollers or other robots, so these
+runs are the first test of every grab. (The 3D simulator, `sim3d/`, has the
+pieces and the claw's rollers, but its numbers are estimates.)
 
-- [ ] **Red Right 2** (2 pieces, sim 8.4 s) and **Red Left 3** (3 pieces, sim
-      12.4 s). Straight moves with turns: the easiest check that calibration is
-      good. Does the claw land on the goal (`CLAW_REACH`, 6.25)? Does the piece drop
-      and the robot clear the goal backing off (`BACK_OFF`)?
-- [ ] **Red Left 4** (4 pieces, sim: ends 12.35 s). Straight legs with stops,
-      and two wall stacks: it has time to spare and spends it on accuracy.
-      Its weak spot is the second wall stack, 46 in from the last goal the
-      robot sat on: each degree the robot is placed off at the start moves it
-      0.8 in there (in the simulator 1 degree still scores all 4 and passes
-      the black goal 0.2 in clear; 2 degrees touches that goal). Place it
-      square. First with `TOP_SPEED` lowered from 57 to about 25 in
-      `src/auton/auton.hpp`. Then raise it in steps until grabs stop landing every
-      time, and back off one step.
-      - Loose piece missed the same way every run: move that grab's aim point
-        in `routes.cpp` (the comment beside it says where the piece really stands).
-      - Scattered: that path is too fast; lower the speed number on its points.
-      - Wall stack off-centre the same way every run: the line-up point before
-        it in `routes.cpp`, or the angle the robot turns to there (210 or 330).
-      - The swing ends too near or too far from the stack: `WALL_SWING_RADIUS`.
-      - Tight when it turns after backing out from a wall stack: `BACK_OUT_TO_TURN`.
-- [ ] **Red Left 5** (5 pieces, sim: ends 14.0 s). Same tuning as
-      Red Left 4. Both its wall stacks come straight after a goal, so a robot
-      placed 2 degrees off at the start still scores all 5 in the simulator.
-      After the corner Cup+Pin it backs only 8 in off the red
-      goal, turns sharply and drives straight at the Midfield Cup+Pin, so it
-      stays out of the bottom quadrant, where the partner works: the frame
-      goes at most 5.8 in over the line before the pickup and 7.6 in in the
-      turn after it (the older loop went 30.5 in over). Watch at the field:
-      - the stop after the pickup, from about 40 in/s with a piece in the claw.
-- [ ] **Red Solo AWP** (5 pieces and both toggles, sim: ends 14.7 to 14.8 s).
-      Red Left 4's first three deliveries, then the bottom black goal and the
-      bottom toggle. Run it once Red Left 4 works. See "Solo AWP" below.
-- [ ] Blue versions: the same routes turned 180 degrees. Check one.
-- [ ] Right versions (Red Right 4, Red Right 5, Red Right AWP): the same routes
-      mirrored, from the bottom wall's toggle. Sim: the same as the Left ones.
-      Check one once its Left twin works.
+- [ ] **Red Left 4, slowly first:** set `TOP_SPEED` in `src/auton/auton.hpp` to
+      25 (it still fits in 15 s), then raise it in steps until grabs start
+      missing, and go back one step. Place the robot square: over all 12 routes in
+      the simulator, 1 degree off spoiled 1 run in 6, and 2 degrees 2 in 3.
+      At full speed, watch the first bend into the red goal: does the robot slide
+      wide of it? Tape where the preload lands. The 3D simulator can't tell yet
+      whether omni wheels slide about 7 in wide there or hardly at all (its two
+      sideways models, `sim3d/README.md`); this run decides. In the 3D simulator,
+      lowering `path_max_lateral_accel` didn't help: a turn made while moving
+      slides about 4 in per radian at any speed. A turn on the spot doesn't slide.
+- [ ] **Red Left 5.** Watch the stop after the Midfield Cup+Pin, at the partner's
+      quadrant.
+- [ ] **Red Solo AWP**, once Left 4 works. It ends at 14.7 s of the 15, so it
+      needs the full speed. Watch the second toggle: do the flaps reach it, and
+      does anything catch with the lift up? If the robot ends up to one side,
+      move `BOTTOM_TOGGLE_RIGHT_HALF` in `src/auton/auton.hpp`. Tell the partner
+      before the match: don't flip the bottom toggle (the code always flips it
+      and can't see its colour), end off the wall, and stay out of the right half
+      of the bottom quadrant from about 9 s.
+- [ ] **One Right and one Blue auton.** They are the Red Left routes mirrored and
+      turned, so if only the Right one misses, look at the left turns.
+
+What to watch, and what to change:
+
+| You see | Change |
+|---|---|
+| A loose piece missed the same way every time | That grab's aim point in `routes.cpp` |
+| Loose pieces missed at random | Lower the speed number on that path's points |
+| Wall stack off-centre the same way, Left 4 or 5 | The line-up point before it in `routes.cpp`, or the angle it turns to there (210 or 330) |
+| Wall stack off-centre the same way, Solo AWP | The line-up before it in `routes.cpp`: the angle it turns to (210), or the point it drives through |
+| Bumps the wall at a wall stack | Raise `WALL_STOP_OFF_WALL` |
+| The drive in at a wall stack ends short of it | Lower `WALL_STOP_OFF_WALL` |
+| Touches the wall as it turns after a wall stack | Lower `BACK_OUT_TO_TURN` (125) toward 100 |
+| "Goal seat" lines, but the robot isn't really pressed on the goal | Measure the goal's centre ahead of the robot's when pressed on: `GOAL_FROM_CENTRE_WHEN_SEATED` (6.2) |
+| The last `MCL:` line has a handful of readings | The sensors are mostly being ignored: section 4 |
+| The last `MCL:` line moved the position several inches | The drive's distance, or a sensor's scale or offset, is off |
+| `MCL: ... readings running ... may be out by` away from the second toggle | The wheels slipped, or a robot was in the beam: tell Claude |
+
+`BACK_OUT_TO_TURN` is in `src/auton/auton.hpp`; the other names in capitals are
+at the top of `src/auton/moves.cpp`.
 
 ## 7. Bring back
 
-- [ ] Every number you pasted (or just commit the files).
-- [ ] `rw_drive_log.csv`.
-- [ ] Every `run_NNN.csv` from the SD card, with a note of which run was which
-      (the first line of each file names the auton) and where each run ended
-      versus where it should have. These replace copying the terminal output.
+- [ ] Every number you changed (commit the files).
+- [ ] `rw_drive_log.csv`, and every `run_NNN.csv` with a note of where that run
+      really ended.
 - [ ] A video of one wall-stack grab from above, if you can.
 
-## Autons in the code (simulator numbers)
+## Later
 
-| Auton | Pieces placed | Sim result |
-|---|---|---|
-| Red/Blue Left 3 | preload, corner Cup+Pin → red goal; Midfield Cup+Pin → black goal | 3 placed, ends 12.4 s |
-| Red/Blue Left 4, Right 4 | preload, wall stack → red goal; other wall stack → black goal; Midfield Cup+Pin → red goal | 4 placed, ends 12.35 s (20 of 20 runs, red and blue) |
-| Red/Blue Left 5, Right 5 | preload, wall stack, corner Cup+Pin → red goal; Midfield Cup+Pin, other wall stack → black goal | 5 placed, ends 14.0 s (20 of 20 runs, red and blue) |
-| Red/Blue Right 2 | bottom toggle, preload, corner Cup+Pin → bottom red goal | 2 placed, ends 8.4 s |
-| Skills | Red Left 3, then the bottom toggle | 16.7 s of 60; the rest isn't planned |
-| Red/Blue Solo AWP, Right AWP | preload, wall stack → red goal; other wall stack → left black goal; Midfield yellow Cup+Pin, bottom wall stack → bottom black goal; bottom toggle | 5 placed and both toggles, ends 14.7 to 14.8 s (20 of 20 runs, red and blue) |
-| `Cal: feedforward`, `Cal: drive log` | set-up runs, not match autons | |
-
-### What the pieces are worth (game manual v2.2, read 2026-12-17)
-
-A pin half counts when it can be seen: not down inside a goal, and not inside
-the gray half of a cup (<SC3>). So a goal shows one half for every pin on it.
-A red half is ours anywhere. A yellow half is ours only where that quadrant's
-toggle is red. A blue half scores for blue, whoever put it there. Each black
-goal starts with a yellow pin on it.
-
-The win point (<SC8>): 6 halves and 2 goals with 2 or more at an ordinary
-event; 7 halves and 3 goals with 2 or more at an event that qualifies for
-Worlds (Signature events, region championships). Neither robot may end
-touching the wall, and a toggle a robot is touching doesn't count.
-
-| Auton on its own | Halves for us | Goals with 2+ | Win point |
-|---|---|---|---|
-| Left 4 | 5 | 2 | no |
-| Left 5 | 6 | 2 | ordinary events (partner only has to leave the wall) |
-| Solo AWP, partner only stays off the wall | 7 | 3 | Signature events |
-
-Solo AWP's 7: red goal 2 (preload, wall stack), left black goal 2 (its
-starting pin, wall stack), bottom black goal 3 (its starting pin, Cup+Pin,
-wall stack). It flips both toggles itself. 11111Y's robot was given the win
-point for the same pieces in the same order (their match of 2026-12-08).
-
-The Cup+Pins on the Midfield's edges have red and blue pins. On a goal the
-blue half shows through the cup's clear half and scores 5 for blue, so no
-route takes them. The Solo AWP route before 2026-12-17 took two of them: it
-came to 5 halves on 2 goals (no win point) and gave blue 10 points.
-
-The older manual (v2.0) did not say a half inside a goal is hidden; v2.2 does.
-Check the sentence in <SC3> on the live manual before a Signature event.
-
-## Not done yet
-
-- [ ] **Solo AWP** (ends 14.7 to 14.8 s in the simulator, 20 of 20 runs on red
-      and on blue, at 57 in/s). See "What the routes assume" at the top.
-      - **Order**: 11111Y's, piece for piece. One difference: their robot
-        places the last wall stack and then backs onto the toggle; ours backs
-        onto the toggle with the stack in the claw and places it afterwards,
-        so it ends on the goal side and off the wall.
-      - **No time to spare**: 0.2 to 0.3 s. It ends backed 2 in off the last
-        piece with the claw open.
-      - **Partner**: has to end off the wall, and keep out of the right half
-        of the bottom quadrant (bottom black goal, its wall stack, the right
-        half of the bottom toggle) from about 9 s on. Ask Ken: what happens
-        if the partner has already flipped the bottom toggle?
-      - **Preload**: either way up counts. Yellow half up is worth 10, red
-        half up 5.
-- [x] **Red Left 5 under 15 s** in the simulator (ends 14.0 s at 57 in/s,
-      stopping to line up before each wall stack; 15.2 s at 45 in/s and
-      100 in/s^2, so it needs most of the assumed drive pace).
-- [x] **Left 4 and Left 5 clear of the goals** (2026-12-17): the frame passed
-      the red goal's base 0.3 in clear at 2.4 s and brushed a goal once in
-      each route. Now no pass is closer than 0.8 in (Left 4) or 0.95 in
-      (Left 5), measured to the corners of the goal's base, in 20 runs each.
-- [x] **Red Left 5 out of the partner's quadrant** (2026-12-17): see section 6.
-- [ ] **Goal-seat reset** (new, never run on the robot): every score presses
-      lightly onto the goal while the claw opens, then sets the robot's
-      position from the goal. At practice: watch that the robot really ends
-      pressed onto the goal, and measure how far the goal's centre is ahead of
-      the robot's centre when seated (`GOAL_FROM_CENTRE_WHEN_SEATED` in `src/auton/moves.cpp`, 6.0 is
-      from the CAD). The terminal prints "Goal seat: ..." each time.
-- [ ] **Wall stacks** (roller claw): the swing is cut off 3 degrees before its
-      grab heading (`WALL_SWING_STOP_EARLY_DEG`) and coasts the rest, then it
-      pushes in for up to `WALL_PUSH_MS` (500). See the roller claw section at
-      the top.
-- [ ] Toggle / ratchet code is written but has never run on the robot.
-- [ ] The `MCL: ...` lines from a few auton runs (section 4).
-- [ ] The lift has no slow-down or learned stop at the top any more, and
-      coming down at speed it coasts a few degrees past `LIFT_BOTTOM`. Check
-      the string doesn't start winding the wrong way at the bottom, and don't
-      hold R1 into the top stop.
-
-## Known limits
-
-- **The yellow Cup+Pin by the Midfield stands on the Midfield's corner.**
-  Picking it up puts the robot's nose up to 4.7 in inside the Midfield for
-  under a second (Left 4, Left 5 and Solo AWP). That is allowed, but <SG8>
-  gives no protection there if an opponent is doing the same.
-- **The solo AWP has no spare piece and 0.2 to 0.3 s of spare time** in the
-  simulator, at speeds this robot has not been shown to reach. One missed
-  piece, or a toggle that doesn't flip, and it is not the win point.
-- **A goal's base reaches 3.22 in from its centre on the diagonals**, 2.81 to
-  its flats. The wall-stack numbers for the 4, 5 and Solo AWP routes are
-  worked out with 3.22; the older routes' moves use 2.81.
-- **The robot can't turn on the spot between a wall stack and its goal.** The
-  gap is 19.94 in and the robot's front corners sweep a circle 18.50 in across,
-  so there is 1.44 in to spare in all. After a grab it backs out round a 5 in
-  circle along the wall until it has room, then turns (see "Backing out from a
-  wall stack" above). In the simulator the robot's outline stays 1.1 in or more
-  from the goal from the grab until it faces the goal, and 0.6 in or more on
-  the way in. Those are measured against a circle through the goal's corners,
-  with the robot's real outline from the CAD.
-- **The wall-stack grab is by position alone.** Nothing feels the wall or the
-  stack, the robot is more than 12 degrees off square there so the distance
-  sensors can't fix its position, and the room at the stack is 0.2 to 1.5 in
-  (goal behind, wall ahead, a cup either side). A missed wall stack costs the
-  rest of that route. A sensor in the claw could end the push instead.
-- **The claw's U-opening has 0.19 in to spare each side of a goal.** A score
-  that arrives off line puts an arm on the goal.
-- **No tracking wheels.** The robot can't see itself slide sideways in fast
-  bends. That error builds through each curve and is only corrected when it
-  seats on a goal or backs onto a wall.
-- **RW's curve follower is new** and, by RW's own notes, not tried on many
-  robots.
+- [ ] **Use the claw's grip in autons:** skip the goal when the claw is empty
+      (now the rollers only stop before it, and the robot still drives in). The
+      wall-stack push already ends when the motor feels the piece. First see
+      whether `Claw: gripped` can be trusted on the robot.
+- [x] **The rest of Skills:** done: `skills()` in `routes.cpp` is a full 60 s run.
+- [ ] **The older routes** (Left 3, Right 2) stay on the picker for now,
+      but were written for the old clamping claw: don't pick one at a match. Their
+      `simpleGrab()` still waits 80 ms for a claw sensor that is gone.
+- [x] **Distance sensor map:** done: the bare cups are on it, and the loose
+      Cup+Pins are at the field CAD's positions (`src/sub/mcl.cpp`). No difference
+      in the simulator.
+- [ ] **A brain-screen page** that lists what is plugged into each port.

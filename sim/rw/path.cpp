@@ -1,5 +1,5 @@
 // Motion profiles, paths, pure pursuit and RAMSETE. Pure math with no VEX calls, so it can be
-// tested on a computer. The robot side is in src/path-following.cpp.
+// tested on a computer. The robot side is in src/path-following.cpp (sim/rw/path-following.cpp on PROS).
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

@@ -30,7 +30,7 @@ double liftPosition() {
 static int powerNow(double position, std::uint32_t now) {
     std::lock_guard<pros::Mutex> hold(mutex);
     if (pros::competition::is_disabled()) {
-        // The motors ignore commands: L1/L2 held at the buzzer doesn't carry
+        // The motors ignore commands: R1/R2 held at the buzzer doesn't carry
         // over, and a move in progress waits.
         manualPower = 0;
         moveStart = now;

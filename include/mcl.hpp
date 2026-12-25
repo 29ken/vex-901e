@@ -5,8 +5,8 @@
 // (Still named MCL: it began as a particle filter, which is kept, LOCALISER in mcl.cpp.)
 //
 // Now an EKF (extended Kalman filter): one estimate of where the robot is and how sure it is, moved with the
-// odometry and corrected by every sensor reading it can explain, 30 times a second, at any angle to a wall:
-//  - The four walls are landmarks, at whatever angle the beam meets them.
+// odometry and corrected by every sensor reading it can explain, 30 times a second, at an angle to a wall too:
+//  - The four walls are landmarks, with the beam up to 60 degrees off square to them (MAX_INCIDENCE_DEG in mcl.cpp).
 //  - So are the things standing at known places: goals, wall stacks, loose Cup+Pins and bare cups, each with
 //    the size the sensor at its height sees. About half of all readings in a route land on one of these and
 //    only a third on a wall, so the walls alone left the position unchecked most of the time.
@@ -14,8 +14,9 @@
 //    (mclPlaced()), and a thing the beams keep going through is dropped too (it has been moved).
 //  - A reading that fits nothing, or two things equally well, changes nothing. Neither does one that says the
 //    position is more than 3 in out; a wall saying so three readings running is believed.
-// Corrections are paid out a fraction of an inch at a time, so a move in progress never sees a jump. Setting
-// the position from something solid (setPose() when pressed on a goal or a wall) still works.
+// Corrections from the readings are paid out a fraction of an inch at a time, so a move in progress never sees a
+// jump from them. The slip fix, the half-width limit at the walls and the tyre model (mcl.cpp) move the position
+// at once. Setting the position from something solid (setPose() when pressed on a goal or a wall) still works.
 // 3D simulator, Red Left 5 over 24 runs: position error 0.72 in on average, under 1 in 74% of the time and
 // under 2 in 98%; the particle filter on the walls alone: 1.53 in, 30% and 76%. What is left is mostly the
 // robot sliding outward in a fast bend (2 to 3 in for half a second), which neither can see until the next
@@ -31,7 +32,8 @@
 
 // Starts the background task. Call once from initialize().
 void initMcl();
-// On for an auton, off after it. Turning it on puts every piece back on the field.
+// On for an auton, off after it. Turning it on puts every piece back on the field, but a cup mclTaken() marked
+// as knocked stays knocked (not measured from) until the program restarts.
 void mclEnable(bool on);
 // A piece the robot has taken (field coordinates): no longer in the way of a beam.
 void mclTaken(double x, double y, double within = 3);  // a piece was picked up there: it and anything listed within `within` inches of it are no longer where the map has them

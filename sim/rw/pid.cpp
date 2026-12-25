@@ -110,7 +110,7 @@ double PID::update(double input) {
   previous_error = current_error; 
   
   if (fabs(current_error) >= integral_range && integral_range != 0) { 
-    // integral = 0 if proportinal > proportional_range
+    // integral = 0 if |error| >= integral_range
     sum_error = 0;
   } else { 
     sum_error += current_error;

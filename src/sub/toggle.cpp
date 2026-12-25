@@ -51,7 +51,7 @@ constexpr double FLAP_SPACING = 180;        // degrees between rest angles
 constexpr double FLAP_PARK_TOLERANCE = 35;
 constexpr double FLAP_STOP_EARLY = 8;       // degrees: cuts the power this far before the rest angle; the flaps coast the rest
 constexpr int FLIP_TIMEOUT_MS = 2000;       // gives up: jammed, or the motor's encoder isn't counting
-constexpr int FLIP_MS = 500;                // a flip in the simulator, and with no encoder. TODO: time a real flip
+constexpr int FLIP_MS = 500;                // a flip in the 2D simulator (it has no flaps), and with no encoder. TODO: time a real flip
 static std::atomic<bool> flipBegun{false};
 static std::atomic<double> flipBegunAt{0};
 void flipToggleBegin() {

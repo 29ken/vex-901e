@@ -4,7 +4,7 @@
 //   routes.cpp         The routes. Start here: every point a route drives through is in this file.
 //   moves.cpp          The moves the routes are built from (grab, score, wall stack, toggle), with
 //                      every number you would tune at practice in one block at the top.
-//   moves_simple.cpp   Older stop-turn-drive moves. Only Red Left 3, Red Right 2 and Skills use them.
+//   moves_simple.cpp   Older stop-turn-drive moves. Only Red Left 3 and Red Right 2 use them.
 //   practice.cpp       Set-up and test runs (Cal: ..., Test: ...).
 //   auton.hpp          This file: the robot's size, where things are on the field, the list of moves.
 //
@@ -50,7 +50,8 @@ struct Pt {
 };
 
 // The points a route gives a move are RW's Waypoint: {x, y}, or {x, y, 0.6} to pass
-// that point no faster than 0.6 of TOP_SPEED. They are written for Red Left.
+// that point no faster than 0.6 of the move's top speed (TOP_SPEED unless the move has
+// its own, as a wall stack's run does). They are written for Red Left.
 
 // ---- The robot (Fusion model "Override Season V4"), inches from the robot's centre ----
 // The centre is the middle of the four drive wheels: the point RW tracks.
@@ -125,7 +126,7 @@ constexpr Pt START_LEFT_TOGGLE{-WALL + ROBOT_BACK, -START_ALONG_WALL};    // on 
 constexpr Pt START_BOTTOM_TOGGLE{-START_ALONG_WALL, -WALL + ROBOT_BACK};  // on the bottom wall, facing 0
 constexpr Pt BOTTOM_TOGGLE_RIGHT_HALF{START_ALONG_WALL, -WALL + ROBOT_BACK};  // the other half of the bottom toggle (the partner starts on the left half)
 
-// ---- moves.cpp: the moves of Red Left 4, Red Left 5 and Solo AWP -----------------------
+// ---- moves.cpp: the moves of Red Left 4, Red Left 5, Solo AWP and Skills ---------------
 // The fastest a path is driven, in/s. RW's path follower needs the drive's
 // feedforward measured on the real robot ("Cal: feedforward") before this means anything.
 constexpr double TOP_SPEED = 57;
@@ -150,8 +151,8 @@ void runFor(double seconds);              // after startAtToggle(): the run is t
 bool grabFromLoader(Pt piece, double facingWall, double nextLift, std::vector<Waypoint> approach = {});
 // Picks up a loose Cup+Pin without stopping, then starts the lift up to `nextLift`.
 void grabLoosePiece(Pt piece, double nextLift, std::vector<Waypoint> through = {});
-// Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out
-// round a tight circle, tail first along the wall, until it is `backOutDeg` off square to the wall.
+// Takes a Cup+Pin stack off a wall, starts the lift up to `nextLift`, and backs out tail first
+// along the wall (a pivot, a short straight, a second pivot) until it is `backOutDeg` off square to the wall.
 constexpr double BACK_OUT_TO_TURN = 125;     // room to turn on the spot there, and it is nearly facing the goal already
 constexpr double BACK_OUT_ALONG_WALL = 90;   // parallel to the wall: for backing on along it onto a toggle
 bool grabWallStack(Pt stack, double nextLift, std::vector<Waypoint> through = {}, double backOutDeg = BACK_OUT_TO_TURN);  // false: the rollers never stalled on a stack
@@ -159,7 +160,7 @@ void backOffRolling(double inches);  // straight back off a goal, still rolling,
 void backOntoWallStackRun(Pt stack);  // from a goal just scored on: straight back onto the line of the run at this wall stack, then faces down it
 // Curves into a goal, stops with the claw over it and lets go.
 void scoreOnGoal(Pt goal, double liftHeight, std::vector<Waypoint> through = {});
-// Backs straight off the goal it just scored on, then reverses through the points. Ends still rolling.
+// Backs straight off the goal it just scored on, then reverses through the points, and stops.
 void backAway(double inchesStraight, std::vector<Waypoint> thenThrough = {}, double pathSpeed = 0);  // pathSpeed: the reverse path's top speed, in/s (0: BACK_AWAY_PATH_SPEED)
 void backUpStraight(double inches);     // a short straight reverse by the wheels, then stopped
 void quickHolds(bool on);  // the short waits at goals, stops and turns, for a route short of time (moves.cpp); startAtToggle() turns them off
@@ -167,10 +168,10 @@ void quickHolds(bool on);  // the short waits at goals, stops and turns, for a r
 constexpr bool LEAVE_EARLY = true;
 constexpr int LEAVE_WHEN_OVER = 2;
 void backOntoToggleAndFlip(Pt robotCentreAtToggle, double heading, int leave = 0);  // LEAVE_EARLY: the flaps start as it arrives and it returns once the toggle is over; they park by themselves. LEAVE_WHEN_OVER: the same, but the flaps start once it is on the wall
-// Stops dead and holds still for a moment, before a turn in a tight spot.
 void slowTo(double inPerSec, int maxMs);  // brakes until the drive is under inPerSec, or maxMs
+// Stops dead and holds still for a moment, before a turn in a tight spot.
 void stopAndHold();
-// Turns on the spot to face a goal or a piece: RW's turnToPoint.
+// Turns on the spot to face a goal or a piece: RW's turnToAngle.
 void turnToFace(Pt routePoint);
 
 // Drives one smooth curve from where the robot is through the points: RW's followPath.
@@ -195,7 +196,7 @@ constexpr double LIFT_SPEED_DPS = 1100;            // rough lift speed, degrees 
 constexpr double LIFT_CLOSE_ENOUGH_TO_SCORE = 0.52 * LIFT_DEG_PER_IN;  // degrees: within this the robot may drive onto the goal, the lift finishes on the way. TODO: practice
 constexpr double LIFT_CLOSE_ENOUGH_TO_GRAB = 0.13 * LIFT_DEG_PER_IN;   // degrees: grabbing needs the claw right down
 
-// ---- moves_simple.cpp: the moves of Red Left 3, Red Right 2 and Skills -----------------
+// ---- moves_simple.cpp: the moves of Red Left 3 and Red Right 2 -------------------------
 void rollOffWall();                           // after startAtToggle(): drives OFF_WALL out and on into the next move
 void simpleGrab(Pt piece, double nextLift);   // turn, drive to a loose Cup+Pin, stop, grab
 void simpleScore(Pt goal, double liftHeight); // turn, drive to a goal, let go, back off to where it can turn
